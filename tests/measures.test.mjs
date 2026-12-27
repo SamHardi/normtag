@@ -2,7 +2,7 @@
 import test from "node:test"; import assert from "node:assert/strict";
 import { drawLabel } from "../site/label.js"; import { toItem, full, check, SIDES } from "../site/spec.js"; import { measures } from "../site/draw.js";
 const near = (a, b, t) => assert.ok(Math.abs(a - b) < 0.011, `${t}: ${a} is not ${b}`);
-const LIST = [...["M2", "M3", "M4", "M6"].flatMap((thread) => ["cap", "button", "pan", "countersunk", "cheese", "hex", "none"].flatMap((head) => (head === "none" ? [undefined] : ["hex", "torx", "phillips", "slot"]).map((drive) => ({ type: "screw", thread, head, ...(drive ? { drive } : {}) })))),
+const LIST = [...["M2", "M3", "M4", "M6"].flatMap((thread) => ["cap", "button", "pan", "countersunk", "cheese", "hex", "none"].flatMap((head) => (head === "none" ? [undefined] : ["hex", "torx", "cross", "slot"]).map((drive) => ({ type: "screw", thread, head, ...(drive ? { drive } : {}) })))),
   { type: "screw", use: "wood", diameter: 4 }, { type: "screw", use: "drywall", diameter: 3.5 }, { type: "nail", diameter: 2.5 }, { type: "nail", diameter: 1.4 }];
 test("lines for screws and nails", () => {
   let n = 0, heads = 0;

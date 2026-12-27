@@ -217,6 +217,7 @@ function headLists() {
   setDrive(drives.map((d) => ({ value: d, name: DRIVES[d], note: note(d), icon: () => face(hole(d)) })), drive);
   return { part: shape(head), front: hole(drive), drive };
 }
+let frontMenu; // the same for the front views
 let sideMenu; // writes the list of side views, with what automatic draws for the part in the form
 function lists() {
   const { part, front, drive } = headLists(), nail = type() === "nail", view = VIEWS[type()], each = (rings) => rings.map((p) => [p]);
@@ -231,9 +232,12 @@ function lists() {
     return { value, name, note: value !== "auto" ? "" : drawn === "lines" ? "Now as lines" : "Now in full", icon: () => (as === "shape" ? profile(part) : little(sides[as](), 9, 6.2)) };
   }), view.side);
   sideMenu("shape");
-  const solid = nail || drive === "none", choices = [{ value: "head", name: solid ? "Head" : "Head + hole", icon: () => face(front) }];
-  if (drive !== "none") choices.push({ value: "hole", name: "Hole only", icon: () => face(front, false) });
-  choices.push({ value: "none", name: "None", icon: () => little([], 6.6, 6.2) }); setFront(choices, view.front === "hole" && drive === "none" ? "head" : view.front);
+  frontMenu = (drawn) => {
+    const now = { head: ["Now head", () => face(front)], hole: ["Now hole", () => face(front, false)], none: ["Now nothing", () => little([], 6.6, 6.2)] }, choices = [{ value: "head", name: "Automatic", note: now[drawn][0], icon: now[drawn][1] }];
+    if (drive !== "none") choices.push({ value: "hole", name: "Hole only", icon: now.hole[1] });
+    choices.push({ value: "none", name: "None", icon: now.none[1] }); setFront(choices, view.front === "hole" && drive === "none" ? "head" : view.front);
+  };
+  frontMenu("head");
 }
 
 // ---------- own sizes
@@ -366,7 +370,10 @@ function preview() {
     if (sample) { labels = [spec]; editing = 0; sample = false; if (before) before.i = 0; say(`${name} is your first label. The examples are gone.`); } else labels = labels.with(editing, spec);
     render(); $("editing-name").textContent = `Editing ${name}.`;
   }
-  $("alike").hidden = sample || !turned() || !others().length; if (turned()) sideMenu(draw(spec).mode === "lines" ? "lines" : "shape"); show(spec); if (own) $("drawing").replaceChildren(drawing(spec));
+  $("alike").hidden = sample || !turned() || !others().length; if (turned()) { // what automatic chose, whatever is chosen for the other view
+    const auto = (k) => { const { [k]: _, ...rest } = spec; return draw(rest); }, face = auto("front"); sideMenu(auto("side").mode === "lines" ? "lines" : "shape"); frontMenu(!face.front.length ? "none" : face.alone ? "hole" : "head");
+  }
+  show(spec); if (own) $("drawing").replaceChildren(drawing(spec));
 }
 const views = ({ side, front }) => `${side ?? "auto"} ${front ?? true}`, others = () => { const now = views(read()); return labels.filter((l, i) => i !== editing && ["screw", "nail"].includes(l.type) && views(l) !== now); };
 $("alike").addEventListener("click", () => {

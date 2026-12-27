@@ -75,7 +75,7 @@ main { display: grid; grid-template: "stage make" auto "list make" minmax(0, 1fr
 .sheet { position: relative; } .dim { --c: var(--mark); display: block; width: 13px; height: 7px; border: solid var(--c); border-width: 0 1.5px; background: linear-gradient(var(--c), var(--c)) center / 100% 1.5px no-repeat; } .dim.up { width: 7px; height: 13px; border-width: 1.5px 0; background-size: 1.5px 100%; }
 .dim[data-size=head] { --c: #58b4ff; } .dim[data-size=shank] { --c: #54cf8c; } .dim[data-size=tool] { --c: #cf97ff; }
 .sheet .dim { position: absolute; } .dim.at-left { right: calc(100% + 6px); } .dim.at-right { left: calc(100% + 6px); } .dim.at-top { bottom: calc(100% + 6px); } .dim.at-bottom { top: calc(100% + 8px); } .dim.at-left.lane-1 { right: calc(100% + 16px); } .dim.at-right.lane-1 { left: calc(100% + 16px); } .dim.at-right.lane-2 { left: calc(100% + 26px); }
-#facts dt { display: flex; align-items: center; } #facts .dim { flex: none; margin-right: 9px; } #facts .dim.up { margin: 0 12px 0 3px; } #facts .off { visibility: hidden; }
+#facts dt { display: flex; align-items: center; } #facts .dim { flex: none; margin-right: 9px; } #facts .dim.up { margin: 0 12px 0 3px; } #facts .off { visibility: hidden; } @media (max-width: 1240px) { #facts .off { display: none; } }
 .notes { grid-column: 2; min-height: 30px; padding-top: 6px; font-size: .875rem; line-height: 1.45; color: var(--on-bench-soft); } .notes .cut { color: var(--on-bench); } .notes .ways { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; } .notes .link { color: var(--mark-light); }
 
 /* the line between the preview and the list, to drag. --view = the width of the preview, set in app.js */

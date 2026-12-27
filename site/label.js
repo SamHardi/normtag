@@ -261,10 +261,10 @@ export function drawLabel(item, height, width = LABEL.width) {
   return { ...item, notes, losses, alone, mode, kind, label: text, side, front: seen, words, art: [...side, ...seen, ...words], cut, height, width };
 }
 
-/** What shows this part whole when its drawing is not: { lines: true } = as length and width on this label, { width } = on a wider label. */
+/** What shows this part whole when its drawing is not: { lines: true } = as length and width on this label, { width } = on a wider label, with the head from the front as well if a label has room for it. */
 export function ways(item, height, width = LABEL.width) {
-  const asked = (it) => ((it.side ?? "auto") === "auto" ? "shape" : it.side), whole = (it, w) => { const o = drawLabel(it, height, w); return !o.losses.length && o.mode === asked(it); }; const now = drawLabel(item, height, width); if (item.kind !== "screw" || (!now.losses.length && now.mode === asked(item))) return {};
-  return { ...(now.mode !== "lines" && ["shape", "outline"].includes(asked(item)) && whole({ ...item, side: "lines" }, width) ? { lines: true } : {}), ...(((w) => (w ? { width: w } : {}))(WIDTHS.find((w) => w > width && whole(item, w)))) };
+  const asked = (it) => ((it.side ?? "auto") === "auto" ? "shape" : it.side), whole = (it, w) => { const o = drawLabel(it, height, w); return !o.losses.length && o.mode === asked(it); }; const now = drawLabel(item, height, width), faced = (o) => item.front === false || item.front === "hole" || item.s.shape === "none" || (o.front.length > 0 && !o.alone); if (item.kind !== "screw" || (!now.losses.length && now.mode === asked(item) && faced(now))) return {};
+  return { ...(now.mode !== "lines" && ["shape", "outline"].includes(asked(item)) && whole({ ...item, side: "lines" }, width) ? { lines: true } : {}), ...(((w) => (w ? { width: w } : {}))(WIDTHS.find((w) => w > width && whole(item, w) && faced(drawLabel(item, height, w))) ?? (now.losses.length || now.mode !== asked(item) ? WIDTHS.find((w) => w > width && whole(item, w)) : 0))) };
 }
 
 // ---------- meshes

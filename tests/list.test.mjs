@@ -85,3 +85,8 @@ test("automatic draws lines where the full shape has no room, full shape stays t
   }
   assert.equal(drawLabel(toItem({ type: "screw", thread: "M3", length: 16 }), 11).mode, "shape"); assert.doesNotMatch(drawLabel(toItem(fromText("M4x12 pan phillips")), 11).notes.join(), /Length only/);
 });
+test("a head without room from the front: the hole alone, and the width that shows it whole", () => {
+  const spec = { type: "screw", use: "wood", diameter: 4, length: 30, head: "countersunk", drive: "cross" }, at = (side, w) => drawLabel(toItem({ ...spec, side }), 11, w);
+  for (const side of ["auto", "shape", "lines"]) { assert.ok(at(side, 36).alone); assert.equal(ways(toItem({ ...spec, side }), 11).width, 78); const wide = at(side, 78); assert.ok(!wide.alone && wide.front.length > 1); }
+  assert.deepEqual(ways(toItem({ ...spec, length: 12 }), 11), {}); assert.equal(ways(toItem({ ...spec, side: "lines", front: "hole" }), 11).width, undefined);
+});
