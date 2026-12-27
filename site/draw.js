@@ -31,13 +31,15 @@ export function ruler(width) {
     ...marks.filter((i) => i % step === 0 && i).map((i) => svg("text", { x: i, y: 4.2 * u, "font-size": 1.5 * u }, i === step ? `${i} mm` : String(i))));
 }
 
-/** Where the sizes of a part can be seen on its label: [{ size, edge, from, to }], in mm from the middle, y upwards. edge = the side of the label where the line stands: the nearest one. A size that is not drawn, or not whole, is left out. */
+/** Where the sizes of a part can be seen on its label: [{ size, edge, from, to }], in mm from the middle, y upwards. edge = the side of the label where the line stands: the bottom for every width, so that the ruler reads it, and the nearest side for a height. A size that is not drawn, or not whole, is left out. */
 export function measures(l) {
   const { s, mode } = l, list = [], lost = (...w) => l.losses.some((x) => w.includes(x.word)), box = (rings) => { const p = rings.flat(), x = p.map((q) => q[0]), y = p.map((q) => q[1]); return { x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; };
   const upright = (size, y, d, b) => list.push({ size, edge: b.x0 + l.width / 2 < l.width / 2 - b.x1 ? "left" : "right", from: y - d / 2, to: y + d / 2 });
+  const flat = (size, x, d) => list.push({ size, edge: "bottom", from: x - d / 2, to: x + d / 2 });
   if (l.kind === "nut" || l.kind === "washer") {
     const [outer, hole] = l.side[0], b = box([outer]), h = box([hole]), d = l.kind === "nut" ? s.flats : s.outer;
-    if (!l.cut) upright("head", b.y1 - d / 2, d, b); upright("shank", (h.y0 + h.y1) / 2, s.hole, b); return list;
+    const x = (h.x0 + h.x1) / 2;
+    if (Math.abs(b.x1 - b.x0 - d) < 0.02) flat("head", x, d); else if (!l.cut) upright("head", b.y1 - d / 2, d, b); flat("shank", x, s.hole); return list;
   }
   if (l.kind !== "screw") return list;
   const headed = s.shape !== "none", drawn = l.side.length > 0, b = drawn && box(l.side.flat()), whole = ["shape", "outline"].includes(mode);
@@ -46,15 +48,17 @@ export function measures(l) {
   else if (drawn && mode !== "length") upright("shank", (b.y0 + b.y1) / 2, s.d, b);
   if (l.front.length && headed) {
     const f = box(l.front.flat()), x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
-    if (!l.alone && !list.some((m) => m.size === "head")) upright("head", y, s.head, f);
-    if (s.drive === "slot") upright("tool", y, s.socket, f); else if (s.drive !== "none") list.push({ size: "tool", edge: "top", from: x - s.socket / 2, to: x + s.socket / 2 });
+    if (!l.alone && !list.some((m) => m.size === "head")) { if (s.shape === "hex") upright("head", y, s.head, f); else flat("head", x, s.head); }
+    if (s.drive === "slot") upright("tool", y, s.socket, f); else if (s.drive !== "none") flat("tool", x, s.socket);
   }
   return list;
 }
 
-/** The label with a coloured line for every size, outside of it: on the label they would look printed. The small ones stand next to the label, the others behind them. */
+/** The label with a coloured line for every size, outside of it: on the label they would look printed. The small ones stand next to the label, the others behind them. Below the label the small ones stand on the ruler, and lines that are clear of each other stand side by side. */
 export function sheet(l, list) {
-  const lines = ["left", "right", "top", "bottom"].flatMap((edge) => list.filter((m) => m.edge === edge).sort((a, b) => a.to - a.from - (b.to - b.from)).map((m, lane) => {
+  const lanes = [], free = (m) => { const i = lanes.findIndex((r) => r.every((o) => m.from > o.to + 0.8 || m.to < o.from - 0.8)), n = i < 0 ? lanes.push([]) - 1 : i; lanes[n].push(m); return n; };
+  const lines = ["left", "right", "bottom"].flatMap((edge) => list.filter((m) => m.edge === edge).sort((a, b) => a.to - a.from - (b.to - b.from)).map((m, i) => {
+    const lane = edge === "bottom" ? free(m) : i;
     const up = edge === "left" || edge === "right", full = up ? l.height : l.width, line = el("i", { class: `dim ${up ? "up" : ""} at-${edge} lane-${lane}`, "data-size": m.size, "aria-hidden": "true" });
     line.style[up ? "top" : "left"] = `${(100 * (up ? full / 2 - m.to : full / 2 + m.from)) / full}%`; line.style[up ? "height" : "width"] = `${(100 * (m.to - m.from)) / full}%`; return line;
   }));
@@ -70,7 +74,7 @@ export function little(shapes, w, h) {
 
 /** Drawing with letters: which size is measured where. */
 export function drawing(spec) {
-  const s = toItem(spec).s, t = spec.type, lines = [], dim = (a, b, letter, side, far) => lines.push([a, b, letter, side, far]);
+  const s = toItem({ ...spec, show: undefined }).s, t = spec.type, lines = [], dim = (a, b, letter, side, far) => lines.push([a, b, letter, side, far]);
   let shapes, box, u;
   if (t === "screw" || t === "nail") {
     const h = s.head / 2, front = spec.front !== false && s.shape !== "none", fw = front ? frontWidth(s) : 0, all = whole(s.shape);
@@ -85,9 +89,9 @@ export function drawing(spec) {
       if (s.drive === "slot") dim([c + fw / 2, w], [c + fw / 2, -w], "E", "right"); else dim([c - w, -h], [c + w, -h], "E", "bottom");
     }
   } else {
-    const wide = t === "nut" ? (2 * s.flats) / Math.sqrt(3) : s.outer, h = (s.flats ?? s.outer) / 2, r = s.hole / 2;
+    const wide = s.flats ?? s.outer, h = t === "nut" ? s.flats / Math.sqrt(3) : s.outer / 2, r = s.hole / 2;
     u = Math.max(wide / 9, h / 4); shapes = [(t === "nut" ? nut : washer)(s, 0, 0)]; box = [0, wide, h];
-    dim([wide / 2, h], [wide / 2, -h], "A", "left", wide / 2); dim([wide / 2 - r, -h], [wide / 2 + r, -h], "B", "bottom");
+    dim([0, h], [wide, h], "A", "top"); dim([wide / 2 - r, -h], [wide / 2 + r, -h], "B", "bottom");
   }
   return measured(shapes, lines, [box[0], box[1], -box[2], box[2]], u, "Drawing that shows where each size is measured");
 }

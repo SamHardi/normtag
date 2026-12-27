@@ -32,7 +32,7 @@ for (const h of HEIGHTS) for (const [m, s] of Object.entries(SIZES)) test(`M${m}
     if (l.front.length > 1) { const o = box(l.front[0][0]), key = box(l.front[1][0]); near(o[1] - o[0], s.head, 0.01); near(o[3] - o[2], s.head, 0.01); near(key[1] - key[0], s.socket); heads.push(`M${m}x${L} ${h}`); }
     assert.ok(inMesh(l));
   }
-  const n = draw(`M${m} nut`, h), nb = box(n.side[0][0]), hole = box(n.side[0][1]); near(nb[3] - nb[2], s.flats); near(nb[1] - nb[0], (2 * s.flats) / Math.sqrt(3)); near(hole[1] - hole[0], s.d, 0.01); assert.ok(!n.cut);
+  const n = draw(`M${m} nut`, h), nb = box(n.side[0][0]), hole = box(n.side[0][1]); const corners = (2 * s.flats) / Math.sqrt(3), stands = corners <= h - 1 + 1e-6; near(nb[1] - nb[0], stands ? s.flats : corners); near(nb[3] - nb[2], stands ? corners : s.flats); near(hole[1] - hole[0], s.d, 0.01); assert.ok(!n.cut);
   const w = draw(`M${m} washer`, h), wb = box(w.side[0][0]), wh = box(w.side[0][1]); near(wb[1] - wb[0], s.outer, 0.01); near(wh[1] - wh[0], s.hole, 0.01); assert.equal(w.cut, s.outer > h - 1 + 1e-9); if (!w.cut) near(wb[3] - wb[2], s.outer, 0.01);
 });
 test("the whole head from the front is there for every M2, M2.5 and M3. For M4 up to 20 as well, unless the room went to the whole screw", () => {

@@ -137,7 +137,8 @@ export function headFront(s, x, y, whole = true) {
     cross: () => { const a = w / 2, b = Math.min(Math.max(0.35, w * 0.13), w * 0.3); const c = 0.6 * b; return [[a, -c], [a, c], [b, b], [c, a], [-c, a], [-b, b], [-a, c], [-a, -c], [-b, -b], [-c, -a], [c, -a], [b, -b]].map(([p, q]) => [x + p, y + q]); } }[s.drive];
   return [...(HEAD_LINE ? [[ring(0), ring(HEAD_LINE)]] : []), ...(key ? [[key()]] : [])];
 }
-export const nut = (s, x, y, floor = -99) => { const R = s.flats / Math.sqrt(3); return [cutBelow(ngon(x + R, y, R, 6), floor), circle(x + R, y, s.hole / 2)]; };
+/** stands: on a corner, so that it is as wide as its flats and a ruler below it reads that size. */
+export const nut = (s, x, y, floor = -99, stands = true) => { const R = s.flats / Math.sqrt(3), c = x + (stands ? s.flats / 2 : R); return [cutBelow(ngon(c, y, R, 6, stands ? Math.PI / 6 : 0), floor), circle(c, y, s.hole / 2)]; };
 export const washer = (s, x, y, floor = -99) => [cutBelow(circle(x + s.outer / 2, y, s.outer / 2, 96), floor), circle(x + s.outer / 2, y, s.hole / 2)];
 
 // ---------- one label
@@ -149,13 +150,13 @@ function large(text, height, max, x) {
   const words = write(text, cap, x ?? -textWidth(text, cap) / 2, -cap / 2), ys = words.flat(2).map((p) => p[1]), off = Math.min(0, top - Math.max(...ys)) || Math.max(0, -top - Math.min(...ys)); // accents and tails stay on the label
   return off ? words.map((rings) => rings.map((r) => r.map(([a, b]) => [a, b + off]))) : words;
 }
-/** item comes from spec.js: kind, text, length and s, the sizes. side = auto (shape, or lines where the shape would be cut), shape, outline, lines, length, width or none. front = false: left out, "hole": the tool hole without the edge of the head. The picture always comes after the words, never to the left of them. art = side (side view, nut or washer) + front (head from the front) + words. notes: what is not as asked. alone: the tool hole stands without its head. losses: those of the notes that say something is missing, words: short. cut: the picture is not complete. */
+/** item comes from spec.js: kind, text, length and s, the sizes. side = auto (shape, or lines where the shape would be cut), shape, outline, lines, length, width or none. front = false: left out, "hole": the tool hole without the edge of the head. show = "drawing": without words. Text alone comes here as kind text. The picture always comes after the words, never to the left of them. art = side (side view, nut or washer) + front (head from the front) + words. notes: what is not as asked. alone: the tool hole stands without its head. losses: those of the notes that say something is missing, words: short. cut: the picture is not complete. */
 export function drawLabel(item, height, width = LABEL.width) {
   const notes = [...(item.notes || [])], W = width / 2 - MARGIN_X, top = height / 2 - MARGIN_Y, floor = -top, tallest = height - 2 * MARGIN_TALL, E = 1e-6, room = 2 * W, s = item.s; const auto = (item.side ?? "auto") === "auto"; let mode = auto ? "shape" : item.side; const v = mode === "length" ? lengthLine : s; // v = what is seen from the side, s = the real part
   if (mode === "outline" && s.shape === "none") mode = "lines"; const shaped = mode === "shape" || mode === "outline", view = (...a) => (mode === "outline" ? headLines(...a) : sideView(...a).map((p) => [p])); // outline takes the same room as the whole shape
   let text = known(item.text), kind = item.kind, side = [], seen = [], words = [], cut = false, alone = false; const losses = [], lose = (word, note) => { losses.push({ word, note }); notes.push(note); };
   const lost = [...new Set([...item.text].filter((c) => !GLYPHS[c]))].join(" ");
-  if (lost) notes.push(`Not in the font, left out: ${lost}`);
+  if (lost && item.show !== "drawing") notes.push(`Not in the font, left out: ${lost}`);
   const shorten = (max) => { const full = text; while (text && textWidth(text, TEXT) > max + E) text = text.slice(0, -1).trimEnd(); if (text !== full) { cut = true; lose("text cut", `Too long: "${full.slice(text.length).trim()}" is left out.`); } };
   const keyed = kind === "screw" && s.drive !== "none" && s.shape !== "none" && item.front !== false, asked = kind === "screw" && item.front !== false && !(keyed && item.front === "hole"); // asked: the whole head from the front. keyed: there is a tool hole to show, with or without the head
   const size = (whole) => { const b = bounds(headFront(s, 0, 0, whole)); return [b[2] - b[0], b[3] - b[1]]; }, holeGaps = keyed && s.drive === "cross" ? [3, 2] : [2]; // a cross close to a number reads as a plus
@@ -178,7 +179,16 @@ export function drawLabel(item, height, width = LABEL.width) {
   const tooLong = (L, under, drawn) => { cut = true; lose("shortened", view(v, 0, 0, under, drawn).length > 1 || mode === "lines" ? `Too long for the label: a piece is left out. The real length is ${mm(L)} mm.` : `Too long for the label: ${mm(L - under + drawn)} of ${mm(L)} mm drawn, cut at the zigzag.`); };
   const headCut = (off) => { cut = true; lose("head cut", `The head is ${mm(v.head)} mm wide: ${mm(off)} mm is cut off at the zigzag.`); };
 
-  if (kind === "screw" && mode === "lines") { // text, below it the length with the width at the head, front view at the right
+  const bare = item.show === "drawing"; // no words: the drawing has the label for itself
+  if (bare && kind === "screw") { // side view at the left, front view at the right, both in the middle, or the side view low and the front view high
+    const L = item.length, line = mode === "lines", none = mode === "none" || mode === "width", under = shaped && whole(v.shape) ? L - v.height : L, start = shaped || mode === "length" ? v.height : 0, drawn = Math.min(under, room - start), h = line ? s.d / 2 : v.head / 2, over = 2 * h - tallest;
+    const at = (y) => (none ? (mode === "width" ? [[widthLine(s.d, -W + WIDE / 2, 0)]] : []) : line ? sizeLines(s.d, L, -W, y, drawn).map((p) => [p]) : view(v, -W, y, under, drawn).map(([p, ...white]) => [cutBelow(p, -tallest / 2), ...white]));
+    const boxes = (y) => { if (mode === "width") return [bounds(at(0))]; if (none) return []; const a = line ? LINE / 2 : v.d / 2, q = line ? Math.min(TICK, s.d) / 2 : h, e = -W + start + drawn; return [[-W, y - a, e, y + a], [-W, y - h, -W + (line ? Math.max(LINE, wideOf(drawn)) : Math.max(start, LINE)), y + h], ...(line || mode === "length" ? [[e - LINE, y - q, e, y + q]] : [])]; };
+    const mid = over > E ? tallest / 2 - h : 0, places = none || over > E ? [mid] : [0, h - top, h - tallest / 2]; let y = mid, front = null;
+    for (const all of [...(asked ? [true] : []), ...(keyed ? [false] : [])]) for (const p of places) if (!front && (front = seat(all, boxes(p), [0, 0, -99, 0]))) { y = p; if (all) seen = front; else holeOnly(front); }
+    side = at(y); if (!front) noFront(); if (!none && over > E) headCut(over); if (!none && drawn < under) tooLong(L, under, drawn);
+    if (!side.length && !seen.length) { kind = "text"; notes.push("Nothing to draw here, so the label says what it is."); }
+  } else if (kind === "screw" && mode === "lines") { // text, below it the length with the width at the head, front view at the right
     const L = item.length, t = s.d / 2, drawn = Math.min(L, room), k = LINE / 2, q = Math.min(TICK, s.d) / 2, ys = write(text, TEXT, 0, 0).flat(2).map((p) => p[1]), past = (d) => (d > 0.15 ? d : 0), tail = past(-Math.min(0, ...ys)), high = past(Math.max(TEXT, ...ys) - TEXT), w = textWidth(text, TEXT);
     let most = WIDE; const wide = () => Math.max(LINE, wideOf(drawn, most)), boxes = (x, y) => [[x, y - k, x + drawn, y + k], [x, y - t, x + wide(), y + t], [x + drawn - LINE, y - q, x + drawn, y + q]], done = (x, y, wx, foot, front, whole) => { side = sizeLines(s.d, L, x, y, drawn, most).map((p) => [p]); words = write(text, TEXT, wx, foot); if (whole) seen = front; else if (front) holeOnly(front); else noFront(); if (drawn < L) tooLong(L, L, drawn); return true; };
     const round = Math.max(0, -Math.min(0, ...ys)); // round digits reach a little below the line
@@ -234,12 +244,12 @@ export function drawLabel(item, height, width = LABEL.width) {
       if (drawn < under) tooLong(L, under, drawn);
     }
   } else if (kind === "nut" || kind === "washer") {
-    const wide = kind === "nut" ? (2 * s.flats) / Math.sqrt(3) : s.outer, tall = kind === "nut" ? s.flats : s.outer;
-    const over = tall - tallest, y = over > 0 ? tallest / 2 - tall / 2 : 0, left = room - wide - GAP_X;
-    if (textWidth(text, TEXT) > left && item.short) { notes.push(`No room for the word "${text.split(" ")[1]}" beside the real size, so the label says ${item.short}.`); text = item.short; }
+    const corners = kind === "nut" && (2 * s.flats) / Math.sqrt(3), stands = corners <= tallest + E, [wide, tall] = !corners ? [s.outer, s.outer] : stands ? [s.flats, corners] : [corners, s.flats]; // a big nut lies on a flat: it is less high that way
+    const over = tall - tallest, y = over > 0 ? tallest / 2 - tall / 2 : 0, left = bare ? Infinity : room - wide - GAP_X;
+    if (!bare && textWidth(text, TEXT) > left && item.short) { notes.push(`No room for the word "${text.split(" ")[1]}" beside the real size, so the label says ${item.short}.`); text = item.short; }
     shorten(left);
     if (over > E) { cut = true; lose("cut", `${mm(tall)} mm is taller than the label: ${mm(over)} mm is cut off at the zigzag.`); }
-    side = [(kind === "nut" ? nut : washer)(s, W - wide, y, -tallest / 2)]; words = write(text, TEXT, -W, -TEXT / 2);
+    side = [(kind === "nut" ? nut : washer)(s, bare ? -wide / 2 : W - wide, y, -tallest / 2, stands)]; words = bare ? [] : write(text, TEXT, -W, -TEXT / 2);
   }
   if (kind === "text") {
     if (textWidth(text, TEXT) > room) {

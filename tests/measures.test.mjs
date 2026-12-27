@@ -18,6 +18,6 @@ test("lines for screws and nails", () => {
   assert.ok(n > 2000 && heads > 1000, `${n} ${heads}`);
 });
 test("lines for nuts and washers, none for a text", () => {
-  for (const type of ["nut", "washer"]) for (const thread of ["M2", "M3", "M5", "M6"]) for (const h of [9, 11, 16]) { const spec = { type, thread }, l = drawLabel(toItem(spec), h), f = full(spec), list = measures(l), of = (k) => list.find((m) => m.size === k); if (l.kind === "text") { assert.equal(list.length, 0); continue; } /* too big: words only */ near(of("shank").to - of("shank").from, f.hole, thread); if (l.cut) assert.equal(of("head"), undefined); else near(of("head").to - of("head").from, f.flats ?? f.outer, thread); }
+  for (const type of ["nut", "washer"]) for (const thread of ["M2", "M3", "M5", "M6"]) for (const h of [9, 11, 16]) { const spec = { type, thread }, l = drawLabel(toItem(spec), h), f = full(spec), list = measures(l), of = (k) => list.find((m) => m.size === k); if (l.kind === "text") { assert.equal(list.length, 0); continue; } /* too big: words only */ near(of("shank").to - of("shank").from, f.hole, thread); assert.equal(of("shank").edge, "bottom"); if (type === "washer" || (h === 11 && thread !== "M6")) assert.equal(of("head").edge, "bottom", `${type} ${thread} ${h}`); if (l.cut && type === "nut") assert.equal(of("head"), undefined); else near(of("head").to - of("head").from, f.flats ?? f.outer, thread); }
   assert.deepEqual(measures(drawLabel(toItem({ type: "text", text: "Hinges" }), 11)), []);
 });

@@ -27,6 +27,7 @@ const past = [];        // for Undo: { labels, size, sample, what, key, at }, at
 
 /** Before a change. Changes with the same key that follow each other, such as typing, are one step. */
 function remember(what, key) {
+  if (lost) { lost = false; try { localStorage.removeItem(`${STORE}-before`); } catch { /* it stays */ } } // from here on the list that was lost is a step of Undo, or not wanted
   const last = past.at(-1);
   if (key && last?.key === key) last.what = what; else past.push({ labels, size, sample, what, key, at: editing });
   if (past.length > 100) past.shift();
@@ -34,15 +35,19 @@ function remember(what, key) {
 function change(next, what, message = `${what}.`) { remember(what); labels = next; sample = false; render(); say(message); }
 function undo() {
   if (!$("paste").hidden && $("source").getAttribute("aria-invalid") === "true") { box(); return say("Back to your list as it was."); } // a wrong line was never in the list
-  const last = past.pop(), open = editing >= 0; if (!last) return;
+  const last = past.pop(), open = editing >= 0; if (!last) return; const back = lost; lost = false; if (back) try { localStorage.removeItem(`${STORE}-before`); } catch { /* it stays */ }
   ({ labels, size, sample } = last); stop(); clipFields(); sizeWrong("height", ""); sizeWrong("width", ""); render();
   if (open && last.at >= 0 && labels[last.at]) load(labels[last.at], last.at, true); else preview(); // the label stays open
-  say(`Back to before: ${last.what}.`);
+  say(back ? `Your ${count(labels.length)} are back.` : `Back to before: ${last.what}.`);
 }
 
+let saved = 0; // when this tab wrote the list
+let behind = false; // another tab has a newer version of this page: its list must not be written over
+let lost = false; // a longer list was found that another tab had cut
 let kept = true; // false once the browser refused to keep the list
 function keep() {
-  try { if (sample) localStorage.removeItem(STORE); else localStorage.setItem(STORE, writeJson(labels, size)); } catch {
+  if (behind) return;
+  try { const text = sample ? null : writeJson(labels, size); if (text === localStorage.getItem(STORE)) return; saved = Date.now(); if (text === null) localStorage.removeItem(STORE); else localStorage.setItem(STORE, text); } catch {
     if (kept) setTimeout(() => say("This browser does not keep your list. Download it, or copy it as JSON, before you close the page."), 0);
     kept = false;
   }
@@ -56,6 +61,10 @@ function recall() {
   return !read.errors.length;
 }
 const whole = recall();
+/** A tab with an older version of this page does not know everything in the list, and saves it without that. The whole list was put aside: Undo brings it back. */
+if (whole) try {
+  const r = readJson(localStorage.getItem(`${STORE}-before`) ?? ""); lost = !r.errors.length && r.labels.length > labels.length && !sample; if (lost) past.push({ labels: r.labels, size: r.size ?? size, sample: false, what: "the list that was cut", at: -1 });
+} catch { /* nothing there */ }
 
 let toastTimer;
 function say(text, ...more) {
@@ -128,6 +137,7 @@ const GROUPS = { // lists that go together, and what was chosen last in each
   },
 };
 const VIEWS = { screw: { side: "auto", front: "head" }, nail: { side: "auto", front: "head" } }; // how screws and nails are shown
+let shows = "both", usually = "both"; // what is on the label: both, text or drawing. usually = what it was before a label was opened
 let tool; // the tool hole the person chose. It stays for every head that has it
 const option = (value, text) => el("option", { value }, text);
 const num = (id) => ($(id).value === "" ? undefined : +$(id).value);
@@ -173,11 +183,12 @@ function pictures() {
   const { side, front } = VIEWS[type()], hole = type() === "screw" && $("drive").value !== "none", bare = $("head").value === "none";
   return { ...(side === "auto" ? {} : { side }), ...(bare || front === "head" || (front === "hole" && !hole) ? {} : { front: front === "hole" ? "hole" : false }) };
 }
+const content = () => (shows === "both" ? {} : { show: shows }); // for the label: only where it is not both
 /** The part without its length and own sizes. */
 function base() {
-  if (!turned()) return { type: type(), ...sized() };
+  if (!turned()) return { type: type(), ...sized(), ...content() };
   const head = $("head").value, screw = type() === "screw";
-  return { type: type(), ...(screw && !metric() ? { use: group() } : {}), ...sized(), head, ...(screw && head !== "none" ? { drive: $("drive").value } : {}), ...pictures() };
+  return { type: type(), ...(screw && !metric() ? { use: group() } : {}), ...sized(), head, ...(screw && head !== "none" ? { drive: $("drive").value } : {}), ...pictures(), ...content() };
 }
 
 // ---------- lists with drawings
@@ -267,7 +278,7 @@ function read() {
   const spec = { type: t, ...(b.use ? { use: b.use } : {}), ...(called ? { [key]: b[key] } : {}) };
   if (turned()) Object.assign(spec, { length: own.length, head: b.head });
   for (const [k, v] of Object.entries(own)) if (k !== "length" && v !== undefined && (!called || k === "drive" || v !== norm[k])) spec[k] = v;
-  if (turned()) Object.assign(spec, pictures()); const text = $("own-text").value.trim(); return text ? { ...spec, text } : spec;
+  if (turned()) Object.assign(spec, pictures()); Object.assign(spec, content()); const text = $("own-text").value.trim(); return text ? { ...spec, text } : spec;
 }
 
 // ---------- several lengths at once: the same part, one label for each length that is ticked
@@ -323,13 +334,13 @@ $("build").addEventListener("submit", (e) => {
 $("add").addEventListener("click", (e) => { if (e.detail > 1 && editing < 0) e.preventDefault(); }); // a double click is one label
 
 // ---------- the preview
-const NAMES = Object.fromEntries([...Object.values(OWN).flat(), ["head", "Head"], ["text", "The text"], ["thread", "Sizes"], ["diameter", "Sizes"], ["drive", "Tool hole"]]);
+const NAMES = Object.fromEntries([...Object.values(OWN).flat(), ["head", "Head"], ["text", "The text"], ["thread", "Sizes"], ["diameter", "Sizes"], ["drive", "Tool hole"], ["show", "The label"]]);
 /** The sizes of a part. seen = those with a line at the label: they get the same line here, in the same colour and direction. */
 function facts(spec, seen) {
   const f = full(spec), hole = f.drive && f.drive !== "none";
   const list = { screw: [["Head", f.headWidth, "head"], ["Shank", f.shank, "shank"], ["Length", f.length, "length"], ...(hole ? [[DRIVES[f.drive], f.driveWidth, "tool"]] : [])], nail: [["Head", f.headWidth, "head"], ["Shank", f.shank, "shank"], ["Length", f.length, "length"]], nut: [["Across flats", f.flats, "head"], ["Hole", f.hole, "shank"]], washer: [["Outside", f.outer, "head"], ["Hole", f.hole, "shank"]], text: [] }[spec.type];
   const mark = (size) => { const m = seen.find((x) => x.size === size); return el("i", { class: `dim ${m && ["left", "right"].includes(m.edge) ? "up" : ""} ${m ? "" : "off"}`, "data-size": size, "aria-hidden": "true" }); };
-  return list.filter(([, v]) => v !== undefined).map(([k, v, size]) => el("div", {}, el("dt", {}, mark(size), k), el("dd", {}, `${v} mm`)));
+  return list.filter(([, v]) => v !== undefined).map(([k, v, size]) => el("div", {}, el("dt", {}, ...(seen.length ? [mark(size)] : []), k), el("dd", {}, `${v} mm`)));
 }
 /** Shows a label big, with a ruler. act: whether its notes offer a way out. */
 function show(spec, act = true) {
@@ -354,6 +365,7 @@ function preview() {
   $("thread-name").textContent = own ? `Closest ${what}` : t === "washer" ? "For screw" : metric() ? "Thread" : "Diameter, mm"; $("thread-help").hidden = own || t === "text";
   $("thread-help").textContent = metric() ? "Not sure? Measure across the thread: a little less than 3\u00a0mm is M3." : t === "nail" ? "Not sure? Measure how thick the nail is, or read the box." : "Not sure? Measure across the thread, where it is widest, or read the box.";
   if (turned() && $("head").value === "none") $("drive").parentElement.hidden = $("front").parentElement.hidden = true;
+  if (turned() && shows === "text") $("side").parentElement.hidden = $("front").parentElement.hidden = true; if ($("own-text")) $("own-text").closest("label").hidden = shows === "drawing"; gear();
   $("own").hidden = !own; $("lengths").hidden = !lots; if (lots) lengthBoxes(); $("length").hidden = lots; $("length-name").textContent = lots ? "Lengths, mm" : "Length"; $("other-row").hidden = lots || $("length").value !== "other";
   $("several").textContent = lots ? "One length only" : "Several lengths at once"; $("several").setAttribute("aria-expanded", lots); $("several").hidden = editing >= 0;
 
@@ -370,11 +382,27 @@ function preview() {
     if (sample) { labels = [spec]; editing = 0; sample = false; if (before) before.i = 0; say(`${name} is your first label. The examples are gone.`); } else labels = labels.with(editing, spec);
     render(); $("editing-name").textContent = `Editing ${name}.`;
   }
-  $("alike").hidden = sample || !turned() || !others().length; if (turned()) { // what automatic chose, whatever is chosen for the other view
+  $("alike").hidden = sample || !turned() || shows === "text" || !others().length; if (turned() && shows !== "text") { // what automatic chose, whatever is chosen for the other view
     const auto = (k) => { const { [k]: _, ...rest } = spec; return draw(rest); }, face = auto("front"); sideMenu(auto("side").mode === "lines" ? "lines" : "shape"); frontMenu(!face.front.length ? "none" : face.alone ? "hole" : "head");
   }
   show(spec); if (own) $("drawing").replaceChildren(drawing(spec));
 }
+/** The gear above the form: text and drawing, or one of them. */
+function gear() {
+  $("show-text").checked = shows !== "drawing"; $("show-drawing").checked = shows !== "text"; $("gear").classList.toggle("on", shows !== "both"); const off = type() === "text"; $("gear").classList.toggle("off", off || !$("paste").hidden); if (off) pop(false);
+  $("shows-all").hidden = sample || !unlike().length;
+}
+const unlike = () => labels.filter((l, i) => i !== editing && l.type !== "text" && (l.show ?? "both") !== shows);
+function pop(on) { $("shows").hidden = !on; $("gear").setAttribute("aria-expanded", on); }
+$("gear").addEventListener("click", () => { pop($("shows").hidden); if (!$("shows").hidden) $("show-text").focus({ focusVisible: false }); });
+for (const [id, other] of [["show-text", "drawing"], ["show-drawing", "text"]]) $(id).addEventListener("change", (e) => { shows = e.target.checked ? "both" : other; typing = ""; if (answer) idle(); preview(); }); // the last one off turns the other one on
+$("shows-all").addEventListener("click", () => {
+  const n = unlike().length, bare = ({ show, ...l }) => l, put = (l) => { const o = { ...bare(l), ...content() }; if (check(o).length) { delete o.side; delete o.front; } return o; };
+  change(labels.map((l) => (l.type === "text" || (l.show ?? "both") === shows ? l : put(l))), "the same content for all", `${count(n, "other label")} changed the same way.`); session++; preview(); $("show-text").focus();
+});
+document.addEventListener("pointerdown", (e) => { if (!$("shows").hidden && !e.target.closest("#shows, #gear")) pop(false); });
+$("shows").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.relatedTarget.closest("#shows, #gear")) pop(false); });
+for (const id of ["shows", "gear"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("shows").hidden) { e.stopPropagation(); pop(false); $("gear").focus(); } });
 const views = ({ side, front }) => `${side ?? "auto"} ${front ?? true}`, others = () => { const now = views(read()); return labels.filter((l, i) => i !== editing && ["screw", "nail"].includes(l.type) && views(l) !== now); };
 $("alike").addEventListener("click", () => {
   const n = others().length, { side, front } = read(), put = ({ side: a, front: b, ...l }) => ({ ...l, ...(side ? { side } : {}), ...(front === undefined || l.head === "none" ? {} : { front }) });
@@ -383,7 +411,7 @@ $("alike").addEventListener("click", () => {
 
 // ---------- editing
 function load(spec, i, quiet = false) {
-  open("build"); setSeveral(false); idle(); if (!quiet || before?.i !== i) before = { i, labels, sample }; before.at ??= i; editing = i; session++; $("cancel").hidden = false; touched.clear(); away = {};
+  open("build"); setSeveral(false); idle(); if (editing < 0) usually = shows; shows = full(spec).show ?? "both";  if (!quiet || before?.i !== i) before = { i, labels, sample }; before.at ??= i; editing = i; session++; $("cancel").hidden = false; touched.clear(); away = {};
   loose = spec.type !== "text" && !spec[by(spec)]; opened = spec.type === "washer" ? spec.hole : undefined; document.querySelector(`[name=type][value=${spec.type}]`).checked = true;
   if (spec.type === "text") $("words").value = spec.text;
   else {
@@ -396,7 +424,7 @@ function load(spec, i, quiet = false) {
   $("editing").hidden = false; $("tabs").hidden = true; $("editing-name").textContent = `Editing ${draw(spec).label}.`; render(); preview();
   if (quiet) return; if (phone.matches) $("editing").scrollIntoView({ block: "center" }); $("editing").focus({ preventScroll: true });
 }
-function stop() { editing = -1; $("cancel").hidden = true; loose = false; $("editing").hidden = true; $("tabs").hidden = false; if ($("own-text")) $("own-text").value = ""; if (type() === "text") $("words").value = ""; idle(); }
+function stop() { if (editing >= 0) shows = usually; editing = -1; $("cancel").hidden = true; loose = false; $("editing").hidden = true; $("tabs").hidden = false; if ($("own-text")) $("own-text").value = ""; if (type() === "text") $("words").value = ""; idle(); }
 /** Puts the label back as it was when it was opened, then leaves it. This is one more step for Undo: nothing is lost. */
 function cancel() {
   const old = before.labels[before.at], now = labels[editing], name = draw(old).label; if (same(old, now)) { load(now, editing, true); return leave("Nothing changed."); } // a wrong value in the form goes
@@ -448,6 +476,7 @@ $("build").addEventListener("focusin", (e) => {
 // ---------- the tabs, and the list as text
 function open(name) {
   for (const n of ["build", "paste"]) { const on = n === name; $(n).hidden = !on; $(`tab-${n}`).setAttribute("aria-selected", on); $(`tab-${n}`).tabIndex = on ? 0 : -1; }
+  pop(false); gear();
 }
 for (const n of ["build", "paste"]) {
   const go = (name) => { if (name === "paste") { if (editing >= 0) { stop(); render(); } open(name); box(); } else { open(name); preview(); } };
@@ -580,7 +609,7 @@ function lineTo(y) {
 /** The usual size: the preview takes 30 % of the height. The welcome and long notes come on top of that, so that the preview does not move when they go. */
 function usualView() {
   own = false; if (phone.matches) return; const at = bench.getBoundingClientRect(), more = $("intro").hidden ? 0 : $("intro").offsetHeight + parseFloat(getComputedStyle($("intro")).marginTop);
-  lineTo(at.top + at.height * 0.3 + more + Math.max(0, $("notes").offsetHeight - 36)); if (view < 300) setView(300); // smaller than that the labels in the list would be bigger
+  lineTo(at.top + at.height * 0.3 + 12 + more + Math.max(0, $("notes").offsetHeight - 36)); if (view < 300) setView(300); // smaller than that the labels in the list would be bigger
 }
 function keepView() { try { if (own) localStorage.setItem(`${STORE}-view`, view); else localStorage.removeItem(`${STORE}-view`); } catch { /* the usual size next time */ } }
 $("split").addEventListener("pointerdown", (e) => {
@@ -598,7 +627,12 @@ addEventListener("resize", roomy); try { view = +localStorage.getItem(`${STORE}-
 
 /** The same page in another tab changed the list: show that one, or the last tab to save would erase it. */
 addEventListener("storage", (e) => {
-  if (e.key !== STORE || e.newValue === null) return; stop(); past.length = 0; /* an older list must not replace the new one */ recall(); clipFields(); render(); preview(); say("Your list was changed in another tab. This is the new one.");
+  if (e.key !== STORE || e.newValue === null || behind) return; const now = readJson(e.newValue), n = now.labels.filter((l) => !check(l).length).length;
+  if (now.errors.length) { behind = true; return say("Your list was changed by a newer version of this page. Reload this tab to go on."); }
+  if (Date.now() - saved < 3000 && n < labels.length) { // an answer to what this tab just saved: an older version of the page, in another tab, that does not know all of it
+    try { localStorage.setItem(`${STORE}-before`, writeJson(labels, size)); } catch { /* full */ } return say("NormTag is open in another tab with an older version, and that tab cuts your list. Close or reload it, then change something here to save.");
+  }
+  stop(); past.length = 0; /* an older list must not replace the new one */ recall(); clipFields(); render(); preview(); say("Your list was changed in another tab. This is the new one.");
 });
 
 for (const [spec, text] of [
@@ -607,6 +641,6 @@ for (const [spec, text] of [
   [{ type: "screw", thread: "M4", length: 12, head: "button" }, "Only the tool hole, where the whole head has no room."],
 ]) $("samples").append(el("figure", {}, picture({ ...drawLabel(toItem(spec), 11) }), el("figcaption", {}, text)));
 showTables($("sizes"), $("sources"));
-fill(); lists(); ownFields(); clipFields(); render(); preview(); if (!whole) say("A part of your saved list could not be read. This is what was left. The old list stays in this browser as fastener-labels-before.");
+fill(); lists(); ownFields(); clipFields(); render(); preview(); if (lost) say(`A longer list was found, with ${count(past[0].labels.length)}. Undo brings it back.`); if (!whole) say("A part of your saved list could not be read. This is what was left. The old list stays in this browser as fastener-labels-before.");
 if (own) setView(view); roomy(); info();
 $("broken").remove();

@@ -7,7 +7,7 @@ Choose screws, nails, nuts and washers, or give your own sizes, and download pri
 ![The page](docs/preview.jpg)
 
 - Label shape: [Cullenect Labels](https://github.com/CullenJWebb/Cullenect-Labels) v2 by Cullen J Webb (MIT), 36 x 11 x 1.2 mm.
-- Round the big label a coloured line shows where each size is measured, the same line stands in the table of sizes. The lines are not printed.
+- Round the big label a coloured line shows where each size is measured, the same line stands in the table of sizes. Widths stand on the ruler, to read them there. The lines are not printed.
 - Label size: 36, 78, 120 or 162 mm wide, for bins of 1 to 4 units (42 x units - 6), or any width from 15 to 170 mm. 11 mm high, or any height from 9 to 30 mm. 11.15 mm is offered for a firmer hold: the ribs of the slot stand 10.9 mm apart, so they grip a slightly higher label more.
 - For bins with another slot: thickness of the label, and depth, height and place of the groove that clicks behind the ribs.
 - Threads M2 to M6. Screw heads: socket cap (hex ISO 4762, Torx ISO 14579), button (ISO 7380-1, from M3), pan (Phillips ISO 7045, Torx ISO 14583, slot ISO 1580), countersunk (hex ISO 10642, Phillips ISO 7046-1, Torx ISO 14581, slot ISO 2009), cheese (slot ISO 1207), hex (ISO 4017). Nuts (ISO 4032), washers (ISO 7089), and plain text.
@@ -15,6 +15,7 @@ Choose screws, nails, nuts and washers, or give your own sizes, and download pri
 - Nails: flat head and lost head (EN 10230-1), large head for roofing felt, and drywall nails (DIN 18182-2).
 - One part in several lengths at once: tick the lengths, one label is made for each. Those already in the list are not added twice.
 - Side view: automatic (the full shape, or lines where it has no room), always the full shape, the head as an outline with a line for the shank (the stroke at its end is as high as the shank is thick), thin lines for length and width (the width is the letter I at the head, the length goes from its left end to the last stroke), or nothing. Front view: automatic (the head and its tool hole, or the hole only where the head has no room), the tool hole only, or nothing. The menus say what automatic drew. A screw can also have no head.
+- The gear above the form: text and drawing, the text alone (written for you, as in M3 washer), or the drawing alone. For every kind of part, one label or all of them.
 - Custom sizes for parts that are not standard, with a drawing that shows what to measure. Tool holes: hex, Torx, Phillips, square, slot or none.
 - The list as text, one label per line, to change, add or delete lines by hand: `M3x6, 8, 10`, `4x40 wood`. The labels follow at once. What words cannot say stands in brackets with the names of the JSON, as in `M3x20 button [side lines, headWidth 7]`. Shop names (SHCS, button head cap screw), standard numbers (DIN 912, ISO 7380), cells from a spreadsheet and numbers of pieces are understood too. JSON pasted there becomes lines, for scripts and AI agents, see below. "Copy list" copies these lines, to keep them or to share them: pasted back into the box, they make the same labels. The label size is not in them, it is in the JSON.
 - Undo for every change, also for "Clear all". The list is kept in the browser.

@@ -9,7 +9,7 @@ export const EXAMPLE = [{ type: "screw", thread: "M3", length: 20, head: "cap" }
 const mm = (min, max, about) => ({ min, max, about });
 export const SIDES = { auto: "Automatic", shape: "Full shape", outline: "Head + lines", lines: "Lines", length: "Length only", width: "Width only", none: "None" };
 const PICTURES = { side: { about: "seen from the side: auto = the whole part, or lines where it has no room, shape = always the whole part, cut where it has no room, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: auto", list: Object.keys(SIDES), also: [true, false] }, front: { about: "the head from the front: true = the head with its tool hole, \"hole\" = only the tool hole, which needs less room, false = left out. Left out: true, and only the tool hole where the head has no room", list: [true, false, "hole"] } };
-const TEXT = { text: { about: "what the label says. Left out: written for you, such as M3x20" } };
+const TEXT = { show: { about: "what is on the label: both = the text and the drawing, text = the text alone, drawing = the drawing alone. Left out: both", list: ["both", "text", "drawing"] }, text: { about: "what the label says. Left out: written for you, such as M3x20" } };
 export const KEYS = {
   screw: { use: { about: "what the screw is for, metal if left out. wood and drywall screws have a pointed tip and go by diameter, not by thread", list: Object.keys(USES) }, thread: { about: "for metal: sets every size from the norm", list: THREADS.map((t) => `M${t}`) }, diameter: mm(1, 8, "for wood and drywall: sets every size"), length: mm(2, 200, "under the head to the tip, for a countersunk or bugle head the whole screw"), head: { about: "shape of the head. Left out: cap for metal, countersunk for wood, bugle for drywall. none = a rod or a screw without a head", list: [...Object.keys(SHAPES), "none"] },
     shank: mm(1, 8, "diameter of the shank"), headWidth: mm(2, 18, "diameter of the head, for a hex head across flats"), headHeight: mm(0.5, 12, "height of the head"), drive: { about: "hole for the tool, none = a head without a hole. Left out: the usual one for this head. With own sizes it is needed as soon as there is a driveWidth", list: Object.keys(DRIVES) }, driveWidth: mm(0.5, 12, "width of that hole, for a slot its thickness"),
@@ -38,8 +38,8 @@ export function standard(spec) {
   return { shank: s.d, headWidth: h[0], headHeight: h[1], drive: known, ...(h[2] && (!drive || known === drive) ? { driveWidth: h[2] } : {}) }; // a tool hole the norm does not know: the head is known, its hole is not
 }
 const pointed = (spec) => spec.type === "screw" || spec.type === "nail"; // seen from the side
-export const full = (spec) => ({ ...(pointed(spec) ? { head: usualHead(spec) } : {}), ...standard(spec), ...spec, ...(pointed(spec) ? { side: spec.side === false ? "none" : spec.side === true || spec.side === "auto" ? undefined : spec.side } : {}) });
-export const isCustom = (spec) => { const s = standard(spec); return Object.keys(KEYS[spec.type]).some((k) => !["use", "thread", "diameter", "length", "head", "text", "side", "front"].includes(k) && spec[k] !== undefined && spec[k] !== s[k]); };
+export const full = (spec) => ({ ...(pointed(spec) ? { head: usualHead(spec) } : {}), ...standard(spec), ...spec, ...(spec.show === "both" ? { show: undefined } : {}), ...(pointed(spec) ? { side: spec.side === false ? "none" : spec.side === true || spec.side === "auto" ? undefined : spec.side } : {}) });
+export const isCustom = (spec) => { const s = standard(spec); return Object.keys(KEYS[spec.type]).some((k) => !["use", "thread", "diameter", "length", "head", "text", "side", "front", "show"].includes(k) && spec[k] !== undefined && spec[k] !== s[k]); };
 
 /** What is wrong with a description: [[key, message], ...]. Empty = fine. */
 export function check(spec) {
@@ -67,11 +67,12 @@ export function check(spec) {
   if (miss.length) { const norm = key === "thread" && HEADS[f.head] && Object.values(HEADS[f.head].drives)[0].norm;
     return [spec[key] === undefined ? [key, `is missing. Give a ${key}, or ${some(miss)}`] : ["head", `${norm ? `${norm} has no ${spec.thread}` : `has no standard sizes for ${spec.thread ?? `${spec.diameter} mm`}`}. Choose another ${spec.type === "nail" ? "kind" : "head"} or give ${some(miss)}`]]; }
   if (pointed(spec)) {
+    if (f.show === "drawing" && f.side === "none" && (bare || f.front === false)) bad.push(["show", "is only the drawing, and both views are left out"]);
     if (bare) return bad;
     if (f.headWidth < f.shank) bad.push(["headWidth", `must not be smaller than the shank, ${f.shank} mm`]);
     if (whole(f.head) && f.length < f.headHeight + 0.5) bad.push(["length", `is for the whole ${spec.type} and must be longer than the head`]);
     if (spec.driveWidth !== undefined && f.drive === undefined) bad.push(["drive", `is missing: say which hole driveWidth is for, ${some(Object.keys(DRIVES).filter((d) => d !== "none"))}`]);
-    const drive = f.drive ?? "none"; if (drive !== "none" && f.front !== false) {
+    const drive = f.drive ?? "none"; if (drive !== "none" && f.front !== false && f.show !== "text") {
       const wide = { hex: 2 / Math.sqrt(3), square: Math.SQRT2 }[drive] || 1, max = Math.floor((drive === "slot" ? Math.min(f.headWidth / 2, f.headWidth - 2) : (f.headWidth - (drive === "cross" ? 1.8 : 2)) / wide) * 10 + 1e-6) / 10; // the outline of 0.6 and 0.4 of white stay all round, 0.3 at the narrow ends of a cross
       if (f.driveWidth === undefined) bad.push(["driveWidth", spec.thread ? `is missing: no standard for this head with ${DRIVES[drive]}` : "is missing"]); else if (f.driveWidth > max) bad.push(["driveWidth", `must be ${max} mm at most in a head of ${f.headWidth} mm`]);
     }
@@ -103,7 +104,7 @@ function unread(text) {
 }
 /** For drawLabel. */
 export function toItem(spec) {
-  const f = full(spec), text = spec.text ?? autoText(spec), base = { kind: spec.type, text, size: size(spec.thread) };
+  const f = full(spec), text = spec.text ?? autoText(spec), base = { kind: spec.type, text, size: size(spec.thread), show: f.show ?? "both" }; if (f.show === "text") return { ...base, kind: "text" };
   const tip = by(spec) === "diameter"; Object.assign(base, pointed(spec) ? { kind: "screw", length: f.length, side: f.side ?? "auto" } : {}); // tip: pointed
   if (f.head === "none") return { ...base, front: false, s: { d: f.shank, head: f.shank, height: 0, shape: "none", drive: "none", tip } };
   if (pointed(spec)) return { ...base, front: f.front, s: { d: f.shank, head: f.headWidth, height: f.headHeight, shape: spec.type === "nail" && f.head === "drywall" ? "flat" : f.head, drive: f.drive ?? "none", socket: f.driveWidth, tip } };
@@ -112,8 +113,9 @@ export function toItem(spec) {
 }
 export function describe(spec) {
   const f = full(spec), hole = (f.drive ?? "none") === "none" || f.front === false ? [] : [DRIVES[f.drive].replace("Hex socket", "hex").replace(/^S/, "s")], own = spec.type !== "text" && (isCustom(spec) || !spec[by(spec)]) ? ["custom sizes"] : [];
+  if (f.show) own.push(`${f.show} only`);
   if (!pointed(spec)) return [{ nut: "Nut", washer: "Washer", text: "Text" }[spec.type], ...own].join(", ");
-  if (f.side === "none" && (f.front === false || f.head === "none")) return ["Text only", ...own].join(", ");
+  if (!f.show && f.side === "none" && (f.front === false || f.head === "none")) return ["Text only", ...own].join(", ");
   if (spec.type === "nail") return [f.head === "drywall" ? "Drywall nail" : `${NAILS[f.head].name} nail`, ...own].join(", ");
   const head = f.head === "none" ? "No head" : `${SHAPES[f.head]} head`; return [...(tipped(spec) ? [`${USES[spec.use].name} screw`, ...(f.head === usualHead(spec) ? [] : [head.toLowerCase()])] : [head]), ...(f.head === "none" ? [] : hole), ...own].join(", ");
 }

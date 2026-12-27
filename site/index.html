@@ -23,6 +23,7 @@
   <symbol id="i-board" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9 2.5h6a1 1 0 0 1 1 1V4h2a2 2 0 0 1 2 2v13.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2v-.5a1 1 0 0 1 1-1zM8 6H6v13.5h12V6h-2v1.5H8zm0 4.5h8v1.7H8zm0 3.8h8V16H8z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9.5 4 4 9.2l5.5 5.2v-4H15a3.8 3.8 0 0 1 0 7.6H8v2h7a5.8 5.8 0 0 0 0-11.6H9.5z"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM11 7h2v2h-2zm0 4h2v6h-2z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10.1 5.0L10.3 2.3L13.7 2.3L13.9 5.0L15.6 5.6L17.7 4.0L20.0 6.3L18.4 8.4L19.0 10.1L21.7 10.3L21.7 13.7L19.0 13.9L18.4 15.6L20.0 17.7L17.7 20.0L15.6 18.4L13.9 19.0L13.7 21.7L10.3 21.7L10.1 19.0L8.4 18.4L6.3 20.0L4.0 17.7L5.6 15.6L5.0 13.9L2.3 13.7L2.3 10.3L5.0 10.1L5.6 8.4L4.0 6.3L6.3 4.0L8.4 5.6zM12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/></symbol>
   <symbol id="i-size" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 7h20v10H2zm2 2v6h16V9h-2v3h-1.6V9H14v4h-1.6V9H10v3H8.4V9H6v3H4.4V9z"/></symbol>
 </svg>
 <a class="skip" href="#count">Skip to your labels</a>
@@ -50,11 +51,21 @@
   </section>
 
   <section class="make" aria-label="Make labels">
+    <div class="head">
     <div class="tabs" id="tabs" role="tablist" aria-label="How to describe the labels">
       <button type="button" role="tab" id="tab-build" aria-controls="build" aria-selected="true">Choose a part</button>
       <button type="button" role="tab" id="tab-paste" aria-controls="paste" aria-selected="false" tabindex="-1">Edit as a list</button>
     </div>
     <p id="editing" class="editing" tabindex="-1" hidden><b id="editing-name"></b> <span>Cancel undoes changes.</span></p>
+    <button type="button" id="gear" class="gear" aria-label="What is on the label" title="What is on the label" aria-expanded="false" aria-controls="shows"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
+    <div id="shows" class="pop" role="group" aria-label="What is on the label" hidden>
+      <p class="name">On the label</p>
+      <label class="switch"><span>Text</span><input type="checkbox" id="show-text" role="switch" checked></label>
+      <label class="switch"><span>Drawing</span><input type="checkbox" id="show-drawing" role="switch" checked></label>
+      <p class="help">For screws, nails, nuts and washers. One of the two always stays on.</p>
+      <button type="button" id="shows-all" class="link" hidden>Do the same for all my labels</button>
+    </div>
+    </div>
 
     <form id="build" role="tabpanel" aria-labelledby="tab-build" autocomplete="off" novalidate>
       <div class="fields">
