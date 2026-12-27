@@ -22,6 +22,7 @@ let size = usualSize(); // of the label itself: height, width, clip
 let welcome;            // this visit began with the examples
 let sample = true;      // the list is only our examples: they are not kept, and make room for the first own label
 let editing = -1, session = 0; // which label is in the form, and a number for each time a label is opened
+let before = null;      // for Cancel: { i, labels, sample } when the label was opened
 const past = [];        // for Undo: { labels, size, sample, what, key, at }, at = the label that was open
 
 /** Before a change. Changes with the same key that follow each other, such as typing, are one step. */
@@ -43,7 +44,7 @@ let kept = true; // false once the browser refused to keep the list
 function keep() {
   try { if (sample) localStorage.removeItem(STORE); else localStorage.setItem(STORE, writeJson(labels, size)); } catch {
     if (kept) setTimeout(() => say("This browser does not keep your list. Download it, or copy it as JSON, before you close the page."), 0);
-    kept = false; $("editing-note").textContent = "";
+    kept = false;
   }
 }
 /** What this browser has kept. Returns false when a part of it could not be read. */
@@ -100,7 +101,7 @@ function render() {
   const n = labels.length, max = plateMax(size.height, size.width), plates = Math.ceil(n / max);
   $("count").textContent = !n ? "Your labels" : sample ? count(n, "example") : count(n);
   $("jump").hidden = sample || !n; $("jump").textContent = count(n); $("jump").title = "Go to your list";
-  $("labels").classList.toggle("wide", size.width > 60); $("empty").hidden = n > 0; $("clear").hidden = !n; welcome ??= sample; $("intro").hidden = !sample && !(phone.matches && welcome); // on a phone it stands above: the page would jump
+  $("labels").classList.toggle("wide", size.width > 60); $("empty").hidden = n > 0; $("clear").hidden = $("copy-list").hidden = !n; welcome ??= sample; $("intro").hidden = !sample && !(phone.matches && welcome); // on a phone it stands above: the page would jump
   $("get3mf").disabled = $("getstl").disabled = $("getstl-2").disabled = !n; $("get3mf").textContent = plates > 1 ? `Download 3MF (${plates} plates)` : "Download 3MF";
   $("plates").hidden = !sample && plates < 2;
   $("plates").textContent = sample ? "They make room for your own when you add your first label." : `One plate holds ${max} of them. The download has one file for each of the ${plates} plates.`;
@@ -285,10 +286,10 @@ function lengthBoxes() {
 let answer = 0; // the timer while the button says that a label was added
 /** The button says how many labels it adds. Labels that are in the list already are not added twice. */
 function tally() {
-  const t = editing < 0 && many() && ticked(), n = t ? t.add.length : 1, off = editing < 0 && (faulty || (!n && !answer));
+  const t = editing < 0 && many() && ticked(), n = t ? t.add.length : 1, off = faulty || (editing < 0 && !n && !answer);
   $("add").setAttribute("aria-disabled", off); // not disabled: it would lose the focus
   $("known").textContent = t && t.known.length ? `Already in your list: ${t.known.join(", ")} mm.` : "";
-  if (editing >= 0) $("add").replaceChildren("Done"); else if (!answer) $("add").replaceChildren(t && t.fit.length && !n ? "All in your list " : n > 1 ? `Add ${count(n)} ` : t && t.fit.length > 1 ? "Add 1 label " : "Add ", el("b", { "aria-hidden": "true" }, "+"));
+  if (editing >= 0) $("add").replaceChildren("Save"); else if (!answer) $("add").replaceChildren(t && t.fit.length && !n ? "All in your list " : n > 1 ? `Add ${count(n)} ` : t && t.fit.length > 1 ? "Add 1 label " : "Add ", el("b", { "aria-hidden": "true" }, "+"));
 }
 function idle() { clearTimeout(answer); answer = 0; tally(); }
 
@@ -309,7 +310,7 @@ function fly(i) {
   ghost.animate([{ transform: start }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3, .7, .1, 1)" }).finished.then(done, done);
 }
 $("build").addEventListener("submit", (e) => {
-  e.preventDefault(); if (editing >= 0) return leave(); if ($("add").getAttribute("aria-disabled") === "true") return $("wrong").textContent && document.querySelector("#build [aria-invalid=true]")?.focus();
+  e.preventDefault(); if ($("add").getAttribute("aria-disabled") === "true") return $("wrong").textContent && document.querySelector("#build [aria-invalid=true]")?.focus(); if (editing >= 0) return leave();
   const specs = many() ? ticked().add : [read()]; if (!specs.length) return; const name = specs.length > 1 ? count(specs.length) : draw(specs[0]).label;
   const from = add(specs, name); fly(from + specs.length - 1);
   clearTimeout(answer); $("add").replaceChildren(`${name} added, ${labels.length} in the list`); answer = setTimeout(idle, 2000); // on a phone the list is out of sight
@@ -359,7 +360,7 @@ function preview() {
 
   if (editing >= 0 && !same(spec, labels[editing])) {
     remember(`change of ${draw(labels[editing]).label}`, typing && `edit ${session} ${typing}`); const name = draw(spec).label;
-    if (sample) { labels = [spec]; editing = 0; sample = false; say(`${name} is your first label. The examples are gone.`); } else labels = labels.with(editing, spec);
+    if (sample) { labels = [spec]; editing = 0; sample = false; if (before) before.i = 0; say(`${name} is your first label. The examples are gone.`); } else labels = labels.with(editing, spec);
     render(); $("editing-name").textContent = `Editing ${name}.`;
   }
   $("alike").hidden = sample || !turned() || !others().length; if (turned()) sideMenu(draw(spec).mode === "lines" ? "lines" : "shape"); show(spec); if (own) $("drawing").replaceChildren(drawing(spec));
@@ -372,7 +373,7 @@ $("alike").addEventListener("click", () => {
 
 // ---------- editing
 function load(spec, i, quiet = false) {
-  open("build"); setSeveral(false); idle(); editing = i; session++; touched.clear(); away = {};
+  open("build"); setSeveral(false); idle(); if (!quiet || before?.i !== i) before = { i, labels, sample }; before.at ??= i; editing = i; session++; $("cancel").hidden = false; touched.clear(); away = {};
   loose = spec.type !== "text" && !spec[by(spec)]; opened = spec.type === "washer" ? spec.hole : undefined; document.querySelector(`[name=type][value=${spec.type}]`).checked = true;
   if (spec.type === "text") $("words").value = spec.text;
   else {
@@ -385,10 +386,18 @@ function load(spec, i, quiet = false) {
   $("editing").hidden = false; $("tabs").hidden = true; $("editing-name").textContent = `Editing ${draw(spec).label}.`; render(); preview();
   if (quiet) return; if (phone.matches) $("editing").scrollIntoView({ block: "center" }); $("editing").focus({ preventScroll: true });
 }
-function stop() { editing = -1; loose = false; $("editing").hidden = true; $("tabs").hidden = false; if ($("own-text")) $("own-text").value = ""; if (type() === "text") $("words").value = ""; idle(); }
+function stop() { editing = -1; $("cancel").hidden = true; loose = false; $("editing").hidden = true; $("tabs").hidden = false; if ($("own-text")) $("own-text").value = ""; if (type() === "text") $("words").value = ""; idle(); }
+/** Puts the label back as it was when it was opened, then leaves it. This is one more step for Undo: nothing is lost. */
+function cancel() {
+  const old = before.labels[before.at], now = labels[editing], name = draw(old).label; if (same(old, now)) { load(now, editing, true); return leave("Nothing changed."); } // a wrong value in the form goes
+  remember(`cancel of the change of ${name}`); past.at(-1).at = -1; let i = editing;
+  if (before.sample && labels.length === 1) { ({ labels, sample } = before); i = before.at; } else labels = labels.with(i, old); // the examples come back too
+  load(labels[i], i, true); leave(`${name} is back as it was.`);
+}
+$("cancel").addEventListener("click", cancel);
 /** Back to making new labels. The focus goes back to the label. */
-function leave() {
-  const i = editing, name = draw(labels[i]).label; stop(); render(); preview(); $("wrong").textContent = ""; tell(sample ? "Nothing changed." : `${name} is saved.`);
+function leave(told) {
+  const i = editing, name = draw(labels[i]).label, news = told ?? (same(before.labels[before.at], labels[i]) ? "Nothing changed." : `${name} is saved.`); stop(); render(); preview(); $("wrong").textContent = ""; tell(news);
   const li = $("labels").children[i]; if (phone.matches) li.scrollIntoView({ block: "center" }); li.querySelector("[data-do=edit]").focus({ preventScroll: !phone.matches });
 }
 
@@ -417,7 +426,7 @@ $("undo").addEventListener("click", undo);
 $("clear").addEventListener("click", () => { stop(); change([], "clear all", "All labels cleared. Undo brings them back."); preview(); $("count").focus(); });
 document.addEventListener("keydown", (e) => {
   const typing = e.target.matches?.("textarea, input[type=text], input[type=number]");
-  if (e.key === "Escape" && editing >= 0 && !e.target.closest?.("#size-panel")) leave();
+  if (e.key === "Escape" && editing >= 0 && !$("info").open && !e.target.closest?.("#size-panel")) cancel();
   if (e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !typing) { e.preventDefault(); undo(); }
 });
 /** On a phone the preview and the bar with the button lie over the form: a field with the focus moves out from under them. */
@@ -474,6 +483,8 @@ $("source").addEventListener("paste", (e) => {
   if (all && r.size) { remember("the list changed as text", `text-${visit}`); size = r.size; clipFields(); } typed();
   if (!all && r.size && JSON.stringify(r.size) !== JSON.stringify(size)) say("Added. The size and the clip of your list stay as they were.");
 });
+$("copy-list").addEventListener("click", () => copy(`${writeList(labels)}\n`, `List of ${count(labels.length)}`));
+$("copy-text").addEventListener("click", () => { const text = $("source").value; if (text.trim()) copy(text, "List"); else say("Nothing to copy yet."); });
 async function copy(text, what) { try { await navigator.clipboard.writeText(text); say(`${what} copied.`); } catch { say("Your browser did not allow copying."); } }
 $("copy-json").addEventListener("click", () => copy(writeJson(labels, size), `${count(labels.length)} as JSON`)); $("copy-guide").addEventListener("click", () => copy(agentGuide(), "Guide"));
 

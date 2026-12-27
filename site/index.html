@@ -20,6 +20,7 @@
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20v-4L15.5 4.5a1.4 1.4 0 0 1 2 0l2 2a1.4 1.4 0 0 1 0 2L8 20z"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h9V9z"/></symbol>
   <symbol id="i-remove" viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9 2.5h6a1 1 0 0 1 1 1V4h2a2 2 0 0 1 2 2v13.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2v-.5a1 1 0 0 1 1-1zM8 6H6v13.5h12V6h-2v1.5H8zm0 4.5h8v1.7H8zm0 3.8h8V16H8z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9.5 4 4 9.2l5.5 5.2v-4H15a3.8 3.8 0 0 1 0 7.6H8v2h7a5.8 5.8 0 0 0 0-11.6H9.5z"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM11 7h2v2h-2zm0 4h2v6h-2z"/></symbol>
   <symbol id="i-size" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 7h20v10H2zm2 2v6h16V9h-2v3h-1.6V9H14v4h-1.6V9H10v3H8.4V9H6v3H4.4V9z"/></symbol>
@@ -53,7 +54,7 @@
       <button type="button" role="tab" id="tab-build" aria-controls="build" aria-selected="true">Choose a part</button>
       <button type="button" role="tab" id="tab-paste" aria-controls="paste" aria-selected="false" tabindex="-1">Edit as a list</button>
     </div>
-    <p id="editing" class="editing" tabindex="-1" hidden><b id="editing-name"></b> <span id="editing-note">Saved as you change it.</span></p>
+    <p id="editing" class="editing" tabindex="-1" hidden><b id="editing-name"></b> <span>Cancel undoes changes.</span></p>
 
     <form id="build" role="tabpanel" aria-labelledby="tab-build" autocomplete="off" novalidate>
       <div class="fields">
@@ -92,20 +93,20 @@
           <div class="grid" id="own-fields"></div>
         </div>
       </div>
-      <div class="go"><p id="wrong" class="wrong" role="alert"></p><button type="submit" id="add" class="main"></button></div>
+      <div class="go"><p id="wrong" class="wrong" role="alert"></p><button type="button" id="cancel" class="plain" hidden>Cancel</button><button type="submit" id="add" class="main"></button></div>
     </form>
 
     <div id="paste" role="tabpanel" aria-labelledby="tab-paste" hidden>
       <div class="fields">
         <label for="source" class="name">Your labels, one per line</label>
-        <textarea id="source" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="read-count list-help" placeholder="M3x6, 8, 10, 12&#10;M4x16, 20 countersunk&#10;M3, M4 nut&#10;4x40 wood&#10;2.5x50 nail"></textarea>
+        <div class="copybox"><textarea id="source" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="read-count list-help" placeholder="M3x6, 8, 10, 12&#10;M4x16, 20 countersunk&#10;M3, M4 nut&#10;4x40 wood&#10;2.5x50 nail"></textarea><button type="button" id="copy-text" class="icon" aria-label="Copy the list" title="Copy the list"><svg aria-hidden="true"><use href="#i-board"/></svg></button></div>
         <p id="read-count" class="help" role="status"></p>
         <ul id="read" class="read"></ul>
         <p id="list-help" class="help">Change a line, delete it, or write new ones at the end. M3x6, 8, 10 makes three labels.</p>
         <details id="agents">
           <summary>JSON, for scripts and AI agents</summary>
           <p class="help">Give the guide and your list of parts to an AI agent, then paste its answer in the box above, it becomes lines. JSON can say everything the page can do.</p>
-          <div class="pair"><button type="button" id="copy-guide" class="plain">Copy the guide</button><button type="button" id="copy-json" class="plain">Copy my labels</button></div>
+          <div class="pair"><button type="button" id="copy-guide" class="plain">Copy the guide</button><button type="button" id="copy-json" class="plain">Copy as JSON</button></div>
         </details>
       </div>
     </div>
@@ -114,7 +115,8 @@
   <section class="list" aria-label="Your labels">
     <div class="bar">
       <h2 id="count" tabindex="-1">Labels</h2>
-      <button type="button" id="size" class="quiet" aria-expanded="false" aria-controls="size-panel"><svg aria-hidden="true"><use href="#i-size"/></svg><span class="hide">Label size</span><b id="size-now"></b></button>
+      <button type="button" id="size" class="quiet" aria-expanded="false" aria-controls="size-panel"><svg aria-hidden="true"><use href="#i-size"/></svg><span>Label size</span><b id="size-now"></b></button>
+      <button type="button" id="copy-list" class="quiet"><svg aria-hidden="true"><use href="#i-board"/></svg>Copy list</button>
       <button type="button" id="clear" class="quiet">Clear all</button>
     </div>
     <p id="plates" class="help" hidden></p>
