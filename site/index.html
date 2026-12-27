@@ -21,11 +21,13 @@
   <symbol id="i-copy" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h9V9z"/></symbol>
   <symbol id="i-remove" viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9.5 4 4 9.2l5.5 5.2v-4H15a3.8 3.8 0 0 1 0 7.6H8v2h7a5.8 5.8 0 0 0 0-11.6H9.5z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM11 7h2v2h-2zm0 4h2v6h-2z"/></symbol>
   <symbol id="i-size" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 7h20v10H2zm2 2v6h16V9h-2v3h-1.6V9H14v4h-1.6V9H10v3H8.4V9H6v3H4.4V9z"/></symbol>
 </svg>
 <a class="skip" href="#count">Skip to your labels</a>
 <header class="top">
-  <h1><svg aria-hidden="true"><use href="#i-screw"/></svg><span>NormTag</span></h1>
+  <h1><svg aria-hidden="true"><use href="#i-screw"/></svg><span>NormTag <small>by SamHardi</small></span></h1>
+  <a id="more" href="#info" class="quiet" aria-label="More info"><svg aria-hidden="true"><use href="#i-info"/></svg><span>More info</span></a>
   <a id="jump" href="#count" hidden></a>
   <button type="button" id="undo" class="quiet" aria-disabled="true"><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
   <button type="button" id="getstl" class="quiet">STL</button>
@@ -43,6 +45,7 @@
       <div class="view"><div id="live"></div><div id="ruler"></div></div>
       <div id="notes" class="notes" aria-live="polite"></div>
     </div>
+    <div id="split" class="split" role="separator" aria-orientation="horizontal" aria-label="Size of the preview" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0" title="Drag to make the preview or the list bigger. Double click: back to the usual size"></div>
   </section>
 
   <section class="make" aria-label="Make labels">
@@ -139,8 +142,10 @@
   </section>
 </main>
 
-<section class="more" id="printing">
-  <div>
+<dialog id="info" class="info" aria-labelledby="info-name">
+<div class="info-top"><h2 id="info-name">More info</h2><button type="button" id="info-close" class="icon" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#i-remove"/></svg></button></div>
+<div class="more">
+  <div id="printing">
     <h2>Print it</h2>
     <ol class="steps">
       <li><b>Open the 3MF</b> in Bambu Studio or OrcaSlicer, on a computer. On a small printer, press Arrange.</li>
@@ -165,13 +170,14 @@
     <div id="sizes"></div>
     <p id="sources" class="help"></p>
   </details>
-</section>
+</div>
 <footer>
   <p><b>NormTag by SamHardi.</b> Copyright (C) 2026 SamHardi. Free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0 licence</a>: you may use, change and share it under the same terms. It comes without any warranty. The labels and files you make with it are yours.</p>
   <p><a href="https://github.com/SamHardi/normtag">Source code</a> of this page, also to report a mistake.</p>
   <p>Everything is made in your browser. Your list stays on this device and is not sent anywhere. No cookies.</p>
   <p>Label shape: <a href="https://github.com/CullenJWebb/Cullenect-Labels">Cullenect Labels</a> by Cullen J Webb, <a href="vendor/cullenect-LICENSE.txt">MIT licence</a>. This page is not affiliated with that project. Font of the labels: Barlow Condensed, <a href="vendor/barlow-OFL.txt">SIL Open Font License</a>. Triangles: <a href="vendor/earcut-LICENSE.txt">earcut</a>, ISC licence.</p>
 </footer>
+</dialog>
 <div id="toast" class="toast" role="status"></div>
 <p id="told" class="hide" role="status"></p>
 <p id="broken" class="broken">This page did not start. It needs JavaScript and a recent browser: Chrome or Edge 110, Safari 16.4, Firefox 121 or later.</p>

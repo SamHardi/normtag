@@ -521,7 +521,48 @@ async function save(make, name, next) {
 }
 $("get3mf").addEventListener("click", () => save(make3mf, (n) => file(n > 1 ? `-${n}-plates.zip` : ".3mf"),
   (zip) => `${zip ? "Unzip it, then open each plate" : "Open it"} in Bambu Studio or OrcaSlicer. Filament 1 is the label, filament 2 the writing. On a small printer press Arrange.`));
+$("getstl-2").addEventListener("click", () => $("info").close()); // its messages stand behind the window
 for (const id of ["getstl", "getstl-2"]) $(id).addEventListener("click", () => save(makeStl, (n) => file(n > 1 ? `-stl-${n}-plates.zip` : "-stl.zip"), () => "Unzip it and load both files together, as one object with two parts."));
+
+// ---------- more info: a window with its own address, so that Back closes it
+function info() {
+  const box = $("info"), at = location.hash; if (at !== "#info" && at !== "#printing") return box.close();
+  if (!box.open) box.showModal(); if (at === "#printing") $("printing").scrollIntoView(); else box.scrollTop = 0;
+}
+addEventListener("hashchange", info); $("info-close").addEventListener("click", () => $("info").close());
+$("info").addEventListener("click", (e) => { if (e.target === $("info")) $("info").close(); }); // beside the window
+$("info").addEventListener("close", () => { if (/^#(info|printing)$/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search); });
+
+// ---------- the line between the preview and the list
+const bench = document.querySelector("main"), stage = document.querySelector(".stage"), SMALL = 340, LEAST = 200, LIST = 190; // px: below SMALL the sizes stand beside the preview, LIST stays for the list
+let view = 0; // width of the preview, 0 = the usual one
+const foot = () => stage.getBoundingClientRect().bottom;
+function setView(w) {
+  view = w; if (w) bench.style.setProperty("--view", `${w}px`); else bench.style.removeProperty("--view"); bench.classList.toggle("low", w > 0 && w < SMALL);
+  $("split").setAttribute("aria-valuenow", Math.round((100 * stage.offsetHeight) / bench.offsetHeight));
+}
+/** Makes the preview as big as it takes to bring the line to y. */
+function lineTo(y) {
+  const box = document.querySelector(".view"), to = Math.min(y, bench.getBoundingClientRect().bottom - LIST);
+  for (const [least, most] of [[SMALL - 1, 1600], [LEAST, SMALL - 1]]) {
+    if (most < SMALL) setView(most); else if (view < SMALL && view) setView(SMALL);
+    for (let i = 0; i < 5; i++) { const w = box.offsetWidth, off = to - foot(); if (Math.abs(off) < 1) break; setView(Math.max(least, Math.min(most, w + (off * w) / ($("live").offsetHeight + $("ruler").offsetHeight)))); }
+    setView(Math.min(view || most, box.offsetWidth)); if (view >= SMALL) break;
+  }
+}
+function keepView() { try { if (view) localStorage.setItem(`${STORE}-view`, view); else localStorage.removeItem(`${STORE}-view`); } catch { /* the usual size next time */ } }
+$("split").addEventListener("pointerdown", (e) => {
+  if (e.button) return; e.preventDefault(); const s = $("split"), off = foot() - e.clientY; s.focus({ focusVisible: false }); s.setPointerCapture(e.pointerId); s.classList.add("on");
+  const move = (m) => lineTo(m.clientY + off), end = () => { s.classList.remove("on"); s.removeEventListener("pointermove", move); keepView(); };
+  s.addEventListener("pointermove", move); s.addEventListener("lostpointercapture", end, { once: true });
+});
+$("split").addEventListener("dblclick", () => { setView(0); keepView(); });
+$("split").addEventListener("keydown", (e) => {
+  const to = { ArrowUp: foot() - 24, ArrowDown: foot() + 24, Home: 0, End: 9999 }[e.key]; if (to === undefined && e.key !== "Enter") return;
+  e.preventDefault(); if (to === undefined) setView(0); else lineTo(to); keepView();
+});
+const roomy = () => { if (!phone.matches && foot() > bench.getBoundingClientRect().bottom - LIST) lineTo(Infinity); }; // a smaller window: the list keeps its room
+addEventListener("resize", roomy); try { view = +localStorage.getItem(`${STORE}-view`) || 0; } catch { /* the usual size */ }
 
 /** The same page in another tab changed the list: show that one, or the last tab to save would erase it. */
 addEventListener("storage", (e) => {
@@ -535,4 +576,5 @@ for (const [spec, text] of [
 ]) $("samples").append(el("figure", {}, picture({ ...drawLabel(toItem(spec), 11) }), el("figcaption", {}, text)));
 showTables($("sizes"), $("sources"));
 fill(); lists(); ownFields(); clipFields(); render(); preview(); if (!whole) say("A part of your saved list could not be read. This is what was left. The old list stays in this browser as fastener-labels-before.");
+setView(view); roomy(); info();
 $("broken").remove();
