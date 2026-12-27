@@ -25,8 +25,6 @@ The head as an outline follows ISO 6410-3 (simplified screws: outline of the hea
 
 What the sources do not say: chipboard screws have no standard, so their heads are the largest that makers sell. The norms do not give the height of nail heads and drywall screw heads, so these are drawn after maker drawings or by eye. Large nail heads and drywall nails were found in one source only, with the smallest head allowed.
 
-Not printed yet: sizes, meshes and slicing are checked, the click and the look of a real print are not.
-
 ## Run it here
 
     python3 -m http.server 8137 --bind 127.0.0.1 --directory site
