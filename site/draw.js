@@ -22,20 +22,43 @@ export function picture(l) {
     svg("path", { d: l.art.map(path).join(""), fill: "#111", "fill-rule": "evenodd" }));
 }
 
-/** Millimetres below the label, as wide as the label. part = [from, to, length]: where the length of the part lies, drawn above the marks. */
-export function ruler(width, part) {
+/** Millimetres below the label, as wide as the label. */
+export function ruler(width) {
   const step = width > 100 ? 20 : 10, marks = Array.from({ length: Math.floor(width) + 1 }, (_, i) => i), u = width / 36;
   const line = marks.map((i) => `M${i} 0V${(i % step === 0 ? 2.2 : i % 5 === 0 ? 1.5 : 0.8) * u}`).join("");
-  const up = -1.3 * u, size = part ? [svg("path", { class: "size", d: `M${part[0]} ${up}H${part[1]}M${part[0]} ${up - 0.6 * u}v${1.2 * u}M${part[1]} ${up - 0.6 * u}v${1.2 * u}`, "stroke-width": 0.16 * u })] : [];
-  return svg("svg", { viewBox: `${-0.1 * u} ${-2.1 * u} ${width + 0.2 * u} ${6.7 * u}`, "aria-hidden": "true", class: "ruler" },
-    ...size, svg("path", { d: line, "stroke-width": 0.09 * u }),
+  return svg("svg", { viewBox: `${-0.1 * u} 0 ${width + 0.2 * u} ${4.6 * u}`, "aria-hidden": "true", class: "ruler" },
+    svg("path", { d: line, "stroke-width": 0.09 * u }),
     ...marks.filter((i) => i % step === 0 && i).map((i) => svg("text", { x: i, y: 4.2 * u, "font-size": 1.5 * u }, i === step ? `${i} mm` : String(i))));
 }
 
-/** Where the length of a part lies on its label, from the left edge, or nothing when it is not drawn whole. */
-export function lengthOn(l) {
-  if (l.kind !== "screw" || !l.side.length || ["width", "none"].includes(l.mode) || l.losses.some((x) => ["shortened", "too big"].includes(x.word))) return null;
-  const to = Math.max(...l.side.flat(2).map((p) => p[0])) + l.width / 2; return [to - l.length, to];
+/** Where the sizes of a part can be seen on its label: [{ size, edge, from, to }], in mm from the middle, y upwards. edge = the side of the label where the line stands: the nearest one. A size that is not drawn, or not whole, is left out. */
+export function measures(l) {
+  const { s, mode } = l, list = [], lost = (...w) => l.losses.some((x) => w.includes(x.word)), box = (rings) => { const p = rings.flat(), x = p.map((q) => q[0]), y = p.map((q) => q[1]); return { x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; };
+  const upright = (size, y, d, b) => list.push({ size, edge: b.x0 + l.width / 2 < l.width / 2 - b.x1 ? "left" : "right", from: y - d / 2, to: y + d / 2 });
+  if (l.kind === "nut" || l.kind === "washer") {
+    const [outer, hole] = l.side[0], b = box([outer]), h = box([hole]), d = l.kind === "nut" ? s.flats : s.outer;
+    if (!l.cut) upright("head", b.y1 - d / 2, d, b); upright("shank", (h.y0 + h.y1) / 2, s.hole, b); return list;
+  }
+  if (l.kind !== "screw") return list;
+  const headed = s.shape !== "none", drawn = l.side.length > 0, b = drawn && box(l.side.flat()), whole = ["shape", "outline"].includes(mode);
+  if (drawn && !["width", "none"].includes(mode) && !lost("shortened", "too big")) list.push({ size: "length", edge: "bottom", from: b.x1 - l.length, to: b.x1 });
+  if (drawn && whole) { const y = b.y1 - (headed ? s.head : s.d) / 2; if (headed && !lost("head cut")) upright("head", y, s.head, b); upright("shank", y, s.d, b); }
+  else if (drawn && mode !== "length") upright("shank", (b.y0 + b.y1) / 2, s.d, b);
+  if (l.front.length && headed) {
+    const f = box(l.front.flat()), x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
+    if (!l.alone && !list.some((m) => m.size === "head")) upright("head", y, s.head, f);
+    if (s.drive === "slot") upright("tool", y, s.socket, f); else if (s.drive !== "none") list.push({ size: "tool", edge: "top", from: x - s.socket / 2, to: x + s.socket / 2 });
+  }
+  return list;
+}
+
+/** The label with a coloured line for every size, outside of it: on the label they would look printed. The small ones stand next to the label, the others behind them. */
+export function sheet(l, list) {
+  const lines = ["left", "right", "top", "bottom"].flatMap((edge) => list.filter((m) => m.edge === edge).sort((a, b) => a.to - a.from - (b.to - b.from)).map((m, lane) => {
+    const up = edge === "left" || edge === "right", full = up ? l.height : l.width, line = el("i", { class: `dim ${up ? "up" : ""} at-${edge} lane-${lane}`, "data-size": m.size, "aria-hidden": "true" });
+    line.style[up ? "top" : "left"] = `${(100 * (up ? full / 2 - m.to : full / 2 + m.from)) / full}%`; line.style[up ? "height" : "width"] = `${(100 * (m.to - m.from)) / full}%`; return line;
+  }));
+  return el("div", { class: "sheet" }, picture(l), ...lines);
 }
 
 /** One small drawing for a choice in a list. */

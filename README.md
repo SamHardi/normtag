@@ -7,6 +7,7 @@ Choose screws, nails, nuts and washers, or give your own sizes, and download pri
 ![The page](docs/preview.jpg)
 
 - Label shape: [Cullenect Labels](https://github.com/CullenJWebb/Cullenect-Labels) v2 by Cullen J Webb (MIT), 36 x 11 x 1.2 mm.
+- Round the big label a coloured line shows where each size is measured, the same line stands in the table of sizes. The lines are not printed.
 - Label size: 36, 78, 120 or 162 mm wide, for bins of 1 to 4 units (42 x units - 6), or any width from 15 to 170 mm. 11 mm high, or any height from 9 to 30 mm. 11.15 mm is offered for a firmer hold: the ribs of the slot stand 10.9 mm apart, so they grip a slightly higher label more.
 - For bins with another slot: thickness of the label, and depth, height and place of the groove that clicks behind the ribs.
 - Threads M2 to M6. Screw heads: socket cap (hex ISO 4762, Torx ISO 14579), button (ISO 7380-1, from M3), pan (Phillips ISO 7045, Torx ISO 14583, slot ISO 1580), countersunk (hex ISO 10642, Phillips ISO 7046-1, Torx ISO 14581, slot ISO 2009), cheese (slot ISO 1207), hex (ISO 4017). Nuts (ISO 4032), washers (ISO 7089), and plain text.

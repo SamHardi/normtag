@@ -10,7 +10,7 @@ import {
   LABEL, CLIP, HEIGHT, WIDTH, HEIGHTS, WIDTHS,
 } from "./label.js";
 import { make3mf, makeStl } from "./files.js";
-import { el, icon, picture, ruler, lengthOn, little, drawing, clipDrawing, LETTER } from "./draw.js";
+import { el, icon, picture, ruler, measures, sheet, little, drawing, clipDrawing, LETTER } from "./draw.js";
 import { showTables } from "./tables.js";
 
 const $ = (id) => document.getElementById(id), STORE = "fastener-labels"; // the first name of this page: another key would lose the lists that people have
@@ -320,16 +320,19 @@ $("add").addEventListener("click", (e) => { if (e.detail > 1 && editing < 0) e.p
 
 // ---------- the preview
 const NAMES = Object.fromEntries([...Object.values(OWN).flat(), ["head", "Head"], ["text", "The text"], ["thread", "Sizes"], ["diameter", "Sizes"], ["drive", "Tool hole"]]);
-function facts(spec) {
+/** The sizes of a part. seen = those with a line at the label: they get the same line here, in the same colour and direction. */
+function facts(spec, seen) {
   const f = full(spec), hole = f.drive && f.drive !== "none";
-  const list = { screw: [["Head", f.headWidth], ["Shank", f.shank], ["Length", f.length], ...(hole ? [[DRIVES[f.drive], f.driveWidth]] : [])], nail: [["Head", f.headWidth], ["Shank", f.shank], ["Length", f.length]], nut: [["Across flats", f.flats], ["Hole", f.hole]], washer: [["Outside", f.outer], ["Hole", f.hole]], text: [] }[spec.type];
-  return list.filter(([, v]) => v !== undefined).map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, `${v} mm`)));
+  const list = { screw: [["Head", f.headWidth, "head"], ["Shank", f.shank, "shank"], ["Length", f.length, "length"], ...(hole ? [[DRIVES[f.drive], f.driveWidth, "tool"]] : [])], nail: [["Head", f.headWidth, "head"], ["Shank", f.shank, "shank"], ["Length", f.length, "length"]], nut: [["Across flats", f.flats, "head"], ["Hole", f.hole, "shank"]], washer: [["Outside", f.outer, "head"], ["Hole", f.hole, "shank"]], text: [] }[spec.type];
+  const mark = (size) => { const m = seen.find((x) => x.size === size); return el("i", { class: `dim ${m && ["left", "right"].includes(m.edge) ? "up" : ""} ${m ? "" : "off"}`, "data-size": size, "aria-hidden": "true" }); };
+  return list.filter(([, v]) => v !== undefined).map(([k, v, size]) => el("div", {}, el("dt", {}, mark(size), k), el("dd", {}, `${v} mm`)));
 }
 /** Shows a label big, with a ruler. act: whether its notes offer a way out. */
 function show(spec, act = true) {
   const l = spec ? draw(spec) : { ...size, art: [], label: "", notes: [], losses: [] };
-  $("live").replaceChildren(picture(l)); $("ruler").replaceChildren(ruler(size.width, lengthOn(l)));
-  $("what").textContent = spec ? describe(spec) : ""; $("facts").replaceChildren(...(spec ? facts(spec) : []));
+  const seen = spec ? measures(l) : [];
+  $("live").replaceChildren(sheet(l, seen)); $("ruler").replaceChildren(ruler(size.width));
+  $("what").textContent = spec ? describe(spec) : ""; $("facts").replaceChildren(...(spec ? facts(spec, seen) : []));
   const out = spec && act ? ways(toItem(spec), size.height, size.width) : {}, more = [];
   const told = JSON.stringify([l.notes, out]); if ($("notes").dataset.of === told) return; $("notes").dataset.of = told; // said once, not at every change
   if (out.lines) { const b = el("button", { type: "button", class: "link" }, "Draw it as lines"); b.addEventListener("click", () => { VIEWS[type()].side = "lines"; lists(); preview(); $("side").focus({ preventScroll: true }); }); more.push(b); }
