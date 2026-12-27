@@ -149,9 +149,9 @@ function large(text, height, max, x) {
   const words = write(text, cap, x ?? -textWidth(text, cap) / 2, -cap / 2), ys = words.flat(2).map((p) => p[1]), off = Math.min(0, top - Math.max(...ys)) || Math.max(0, -top - Math.min(...ys)); // accents and tails stay on the label
   return off ? words.map((rings) => rings.map((r) => r.map(([a, b]) => [a, b + off]))) : words;
 }
-/** item comes from spec.js: kind, text, length and s, the sizes. side = shape, lines, length, width or none. front = false: left out, "hole": the tool hole without the edge of the head. The picture always comes after the words, never to the left of them. art = side (side view, nut or washer) + front (head from the front) + words. notes: what is not as asked. alone: the tool hole stands without its head. losses: those of the notes that say something is missing, words: short. cut: the picture is not complete. */
+/** item comes from spec.js: kind, text, length and s, the sizes. side = auto (shape, or lines where the shape would be cut), shape, outline, lines, length, width or none. front = false: left out, "hole": the tool hole without the edge of the head. The picture always comes after the words, never to the left of them. art = side (side view, nut or washer) + front (head from the front) + words. notes: what is not as asked. alone: the tool hole stands without its head. losses: those of the notes that say something is missing, words: short. cut: the picture is not complete. */
 export function drawLabel(item, height, width = LABEL.width) {
-  const notes = [...(item.notes || [])], W = width / 2 - MARGIN_X, top = height / 2 - MARGIN_Y, floor = -top, tallest = height - 2 * MARGIN_TALL, E = 1e-6, room = 2 * W, s = item.s; let mode = item.side ?? "shape"; const v = mode === "length" ? lengthLine : s; // v = what is seen from the side, s = the real part
+  const notes = [...(item.notes || [])], W = width / 2 - MARGIN_X, top = height / 2 - MARGIN_Y, floor = -top, tallest = height - 2 * MARGIN_TALL, E = 1e-6, room = 2 * W, s = item.s; const auto = (item.side ?? "auto") === "auto"; let mode = auto ? "shape" : item.side; const v = mode === "length" ? lengthLine : s; // v = what is seen from the side, s = the real part
   if (mode === "outline" && s.shape === "none") mode = "lines"; const shaped = mode === "shape" || mode === "outline", view = (...a) => (mode === "outline" ? headLines(...a) : sideView(...a).map((p) => [p])); // outline takes the same room as the whole shape
   let text = known(item.text), kind = item.kind, side = [], seen = [], words = [], cut = false, alone = false; const losses = [], lose = (word, note) => { losses.push({ word, note }); notes.push(note); };
   const lost = [...new Set([...item.text].filter((c) => !GLYPHS[c]))].join(" ");
@@ -171,7 +171,7 @@ export function drawLabel(item, height, width = LABEL.width) {
     return null;
   };
   const holeOnly = (art) => { if (art) { seen = art; alone = true; if (asked) notes.push("No room for the whole head: only the tool hole is drawn."); } return Boolean(art); };
-  const noFront = () => { if (keyed) lose("no tool hole", `No room for the tool hole.${mode !== "length" && mode !== "none" && drawLabel({ ...item, side: "length" }, height, width).front.length ? ' There is room when the side view is "Length only".' : ""}`); else if (asked) notes.push("No room for the head from the front."); };
+  const noFront = () => { const way = keyed && [["lines", "Lines"], ["none", "None"]].slice(mode === "none" ? 2 : mode === "lines" || mode === "length" ? 1 : 0).find(([side]) => drawLabel({ ...item, side }, height, width).front.length); if (keyed) lose("no tool hole", `No room for the tool hole.${way ? ` There is room when the side view is "${way[1]}".` : ""}`); else if (asked) notes.push("No room for the head from the front."); };
   const across = kind === "screw" ? (mode === "lines" ? 2 * s.d : shaped || mode === "length" ? v.head + v.d : 0) : kind === "text" ? 0 : (kind === "nut" ? s.flats : s.outer) + s.hole + 1.2;
   if (across > 2 * tallest + E) { lose("too big", `Too big for this label, even cut.${kind === "screw" ? " No side view." : " Text only."}`); if (kind === "screw") mode = "none"; else kind = "text"; }
 
@@ -248,7 +248,7 @@ export function drawLabel(item, height, width = LABEL.width) {
     }
     words = large(text, height, room);
   }
-  if (item.kind === "screw" && (item.side ?? "shape") === "shape" && !item.beside && losses.some((l) => CUTS.includes(l.word))) { // the lines show the real length where the full shape would be cut
+  if (item.kind === "screw" && auto && !item.beside && losses.some((l) => CUTS.includes(l.word))) { // automatic: the lines show the real length where the full shape would be cut
     const note = "No room for the full shape: length and width only, at real size.", o = drawLabel({ ...item, side: "lines", notes: [...(item.notes || []), note] }, height, width);
     if (!o.losses.length && o.mode === "lines") return o;
   }
@@ -263,8 +263,8 @@ export function drawLabel(item, height, width = LABEL.width) {
 
 /** What shows this part whole when its drawing is not: { lines: true } = as length and width on this label, { width } = on a wider label. */
 export function ways(item, height, width = LABEL.width) {
-  const whole = (it, w) => { const o = drawLabel(it, height, w); return !o.losses.length && o.mode === (it.side ?? "shape"); }; const now = drawLabel(item, height, width); if (item.kind !== "screw" || (!now.losses.length && now.mode === (item.side ?? "shape"))) return {};
-  return { ...(now.mode !== "lines" && ["shape", "outline"].includes(item.side ?? "shape") && whole({ ...item, side: "lines" }, width) ? { lines: true } : {}), ...(((w) => (w ? { width: w } : {}))(WIDTHS.find((w) => w > width && whole(item, w)))) };
+  const asked = (it) => ((it.side ?? "auto") === "auto" ? "shape" : it.side), whole = (it, w) => { const o = drawLabel(it, height, w); return !o.losses.length && o.mode === asked(it); }; const now = drawLabel(item, height, width); if (item.kind !== "screw" || (!now.losses.length && now.mode === asked(item))) return {};
+  return { ...(now.mode !== "lines" && ["shape", "outline"].includes(asked(item)) && whole({ ...item, side: "lines" }, width) ? { lines: true } : {}), ...(((w) => (w ? { width: w } : {}))(WIDTHS.find((w) => w > width && whole(item, w)))) };
 }
 
 // ---------- meshes

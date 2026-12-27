@@ -126,7 +126,7 @@ const GROUPS = { // lists that go together, and what was chosen last in each
     lengths: [15, 20, 25, 27, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 125, 140, 160],
   },
 };
-const VIEWS = { screw: { side: "shape", front: "head" }, nail: { side: "shape", front: "head" } }; // how screws and nails are shown
+const VIEWS = { screw: { side: "auto", front: "head" }, nail: { side: "auto", front: "head" } }; // how screws and nails are shown
 let tool; // the tool hole the person chose. It stays for every head that has it
 const option = (value, text) => el("option", { value }, text);
 const num = (id) => ($(id).value === "" ? undefined : +$(id).value);
@@ -170,7 +170,7 @@ const pickedLength = () => ($("length").value === "other" ? num("other") : +$("l
 /** Side and front view, only where they are not the usual ones. */
 function pictures() {
   const { side, front } = VIEWS[type()], hole = type() === "screw" && $("drive").value !== "none", bare = $("head").value === "none";
-  return { ...(side === "shape" ? {} : { side }), ...(bare || front === "head" || (front === "hole" && !hole) ? {} : { front: front === "hole" ? "hole" : false }) };
+  return { ...(side === "auto" ? {} : { side }), ...(bare || front === "head" || (front === "hole" && !hole) ? {} : { front: front === "hole" ? "hole" : false }) };
 }
 /** The part without its length and own sizes. */
 function base() {
@@ -216,6 +216,7 @@ function headLists() {
   setDrive(drives.map((d) => ({ value: d, name: DRIVES[d], note: note(d), icon: () => face(hole(d)) })), drive);
   return { part: shape(head), front: hole(drive), drive };
 }
+let sideMenu; // writes the list of side views, with what automatic draws for the part in the form
 function lists() {
   const { part, front, drive } = headLists(), nail = type() === "nail", view = VIEWS[type()], each = (rings) => rings.map((p) => [p]);
   $("head-name").textContent = nail ? "Nail type" : "Head";
@@ -223,7 +224,12 @@ function lists() {
     outline: () => (part.shape === "none" ? each(sizeLines(4.4, 9, 0, 0)) : headLines(part, 0, 0, 9 - part.height)), lines: () => each(sizeLines(4.4, 9, 0, 0)),
     length: () => [[sideView(lengthLine, 0, 0, 9)[0]]], width: () => [[widthLine(5, 4.5, 0)]], none: () => [],
   };
-  setSide(Object.entries(SIDES).map(([value, name]) => ({ value, name, icon: () => (value === "shape" ? profile(part) : little(sides[value](), 9, 6.2)) })), view.side);
+  const rare = ["length", "width"]; // lines say more: these two are only for labels that have them already
+  sideMenu = (drawn) => setSide(Object.entries(SIDES).filter(([k]) => !rare.includes(k) || k === view.side).map(([value, name]) => {
+    const as = value === "auto" ? drawn : value; // automatic shows what it chose
+    return { value, name, note: value !== "auto" ? "" : drawn === "lines" ? "Now as lines" : "Now in full", icon: () => (as === "shape" ? profile(part) : little(sides[as](), 9, 6.2)) };
+  }), view.side);
+  sideMenu("shape");
   const solid = nail || drive === "none", choices = [{ value: "head", name: solid ? "Head" : "Head + hole", icon: () => face(front) }];
   if (drive !== "none") choices.push({ value: "hole", name: "Hole only", icon: () => face(front, false) });
   choices.push({ value: "none", name: "None", icon: () => little([], 6.6, 6.2) }); setFront(choices, view.front === "hole" && drive === "none" ? "head" : view.front);
@@ -356,9 +362,9 @@ function preview() {
     if (sample) { labels = [spec]; editing = 0; sample = false; say(`${name} is your first label. The examples are gone.`); } else labels = labels.with(editing, spec);
     render(); $("editing-name").textContent = `Editing ${name}.`;
   }
-  $("alike").hidden = sample || !turned() || !others().length; show(spec); if (own) $("drawing").replaceChildren(drawing(spec));
+  $("alike").hidden = sample || !turned() || !others().length; if (turned()) sideMenu(draw(spec).mode === "lines" ? "lines" : "shape"); show(spec); if (own) $("drawing").replaceChildren(drawing(spec));
 }
-const views = ({ side, front }) => `${side ?? "shape"} ${front ?? true}`, others = () => { const now = views(read()); return labels.filter((l, i) => i !== editing && ["screw", "nail"].includes(l.type) && views(l) !== now); };
+const views = ({ side, front }) => `${side ?? "auto"} ${front ?? true}`, others = () => { const now = views(read()); return labels.filter((l, i) => i !== editing && ["screw", "nail"].includes(l.type) && views(l) !== now); };
 $("alike").addEventListener("click", () => {
   const n = others().length, { side, front } = read(), put = ({ side: a, front: b, ...l }) => ({ ...l, ...(side ? { side } : {}), ...(front === undefined || l.head === "none" ? {} : { front }) });
   change(labels.map((l) => (l.type === "screw" || l.type === "nail" ? put(l) : l)), "the same views for all", `${count(n, "other label")} drawn the same way.`); session++; preview(); $("side").focus({ preventScroll: true });
@@ -372,7 +378,7 @@ function load(spec, i, quiet = false) {
   else {
     const f = full(spec), key = by(spec), norm = standard(spec); if (spec.type === "screw") $("use").value = spec.use ?? "metal";
     $("custom").checked = isCustom(spec) || !spec[key] || spec.text !== undefined;
-    if (turned()) { GROUPS[group()].head = f.head; if (spec.type === "screw") tool = f.drive ?? "none"; VIEWS[spec.type] = { side: f.side ?? "shape", front: { true: "head", undefined: "head", hole: "hole", false: "none" }[spec.front] }; }
+    if (turned()) { GROUPS[group()].head = f.head; if (spec.type === "screw") tool = f.drive ?? "none"; VIEWS[spec.type] = { side: f.side ?? "auto", front: { true: "head", undefined: "head", hole: "hole", false: "none" }[spec.front] }; }
     fill(spec[key] ?? (key === "thread" ? `M${THREADS.find((t) => SIZES[t].d === (f.shank ?? f.hole)) || "3"}` : f.shank), f.length); if (turned()) lists();
     for (const [k] of OWN[spec.type]) if (f[k] !== undefined && f[k] !== norm[k]) touched.add(k); ownFields({ ...f, text: spec.text });
   }
@@ -408,7 +414,7 @@ $("several").addEventListener("click", () => {
 $("custom").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.click(); } });
 $("words").addEventListener("focus", () => $("words").select());
 $("undo").addEventListener("click", undo);
-$("clear").addEventListener("click", () => { stop(); change([], "all labels removed", "All labels removed. Undo brings them back."); preview(); $("count").focus(); });
+$("clear").addEventListener("click", () => { stop(); change([], "clear all", "All labels cleared. Undo brings them back."); preview(); $("count").focus(); });
 document.addEventListener("keydown", (e) => {
   const typing = e.target.matches?.("textarea, input[type=text], input[type=number]");
   if (e.key === "Escape" && editing >= 0 && !e.target.closest?.("#size-panel")) leave();
@@ -535,10 +541,10 @@ $("info").addEventListener("close", () => { if (/^#(info|printing)$/.test(locati
 
 // ---------- the line between the preview and the list
 const bench = document.querySelector("main"), stage = document.querySelector(".stage"), SMALL = 340, LEAST = 200, LIST = 190; // px: below SMALL the sizes stand beside the preview, LIST stays for the list
-let view = 0; // width of the preview, 0 = the usual one
+let view = 0, own = false; // width of the preview, and whether it was chosen by hand
 const foot = () => stage.getBoundingClientRect().bottom;
 function setView(w) {
-  view = w; if (w) bench.style.setProperty("--view", `${w}px`); else bench.style.removeProperty("--view"); bench.classList.toggle("low", w > 0 && w < SMALL);
+  view = w; bench.style.setProperty("--view", `${w}px`); bench.classList.toggle("low", w < SMALL);
   $("split").setAttribute("aria-valuenow", Math.round((100 * stage.offsetHeight) / bench.offsetHeight));
 }
 /** Makes the preview as big as it takes to bring the line to y. */
@@ -550,19 +556,24 @@ function lineTo(y) {
     setView(Math.min(view || most, box.offsetWidth)); if (view >= SMALL) break;
   }
 }
-function keepView() { try { if (view) localStorage.setItem(`${STORE}-view`, view); else localStorage.removeItem(`${STORE}-view`); } catch { /* the usual size next time */ } }
+/** The usual size: the preview takes 30 % of the height. The welcome and long notes come on top of that, so that the preview does not move when they go. */
+function usualView() {
+  own = false; if (phone.matches) return; const at = bench.getBoundingClientRect(), more = $("intro").hidden ? 0 : $("intro").offsetHeight + parseFloat(getComputedStyle($("intro")).marginTop);
+  lineTo(at.top + at.height * 0.3 + more + Math.max(0, $("notes").offsetHeight - 36)); if (view < 300) setView(300); // smaller than that the labels in the list would be bigger
+}
+function keepView() { try { if (own) localStorage.setItem(`${STORE}-view`, view); else localStorage.removeItem(`${STORE}-view`); } catch { /* the usual size next time */ } }
 $("split").addEventListener("pointerdown", (e) => {
   if (e.button) return; e.preventDefault(); const s = $("split"), off = foot() - e.clientY; s.focus({ focusVisible: false }); s.setPointerCapture(e.pointerId); s.classList.add("on");
-  const move = (m) => lineTo(m.clientY + off), end = () => { s.classList.remove("on"); s.removeEventListener("pointermove", move); keepView(); };
+  const move = (m) => { own = true; lineTo(m.clientY + off); }, end = () => { s.classList.remove("on"); s.removeEventListener("pointermove", move); keepView(); };
   s.addEventListener("pointermove", move); s.addEventListener("lostpointercapture", end, { once: true });
 });
-$("split").addEventListener("dblclick", () => { setView(0); keepView(); });
+$("split").addEventListener("dblclick", () => { usualView(); keepView(); });
 $("split").addEventListener("keydown", (e) => {
   const to = { ArrowUp: foot() - 24, ArrowDown: foot() + 24, Home: 0, End: 9999 }[e.key]; if (to === undefined && e.key !== "Enter") return;
-  e.preventDefault(); if (to === undefined) setView(0); else lineTo(to); keepView();
+  e.preventDefault(); if (to === undefined) usualView(); else { own = true; lineTo(to); } keepView();
 });
-const roomy = () => { if (!phone.matches && foot() > bench.getBoundingClientRect().bottom - LIST) lineTo(Infinity); }; // a smaller window: the list keeps its room
-addEventListener("resize", roomy); try { view = +localStorage.getItem(`${STORE}-view`) || 0; } catch { /* the usual size */ }
+const roomy = () => { if (!own) usualView(); else if (!phone.matches && foot() > bench.getBoundingClientRect().bottom - LIST) lineTo(Infinity); }; // a smaller window: the list keeps its room
+addEventListener("resize", roomy); try { view = +localStorage.getItem(`${STORE}-view`) || 0; own = view > 0; } catch { /* the usual size */ }
 
 /** The same page in another tab changed the list: show that one, or the last tab to save would erase it. */
 addEventListener("storage", (e) => {
@@ -576,5 +587,5 @@ for (const [spec, text] of [
 ]) $("samples").append(el("figure", {}, picture({ ...drawLabel(toItem(spec), 11) }), el("figcaption", {}, text)));
 showTables($("sizes"), $("sources"));
 fill(); lists(); ownFields(); clipFields(); render(); preview(); if (!whole) say("A part of your saved list could not be read. This is what was left. The old list stays in this browser as fastener-labels-before.");
-setView(view); roomy(); info();
+if (own) setView(view); roomy(); info();
 $("broken").remove();

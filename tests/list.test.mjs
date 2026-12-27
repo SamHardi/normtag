@@ -79,3 +79,9 @@ test("a full shape that would be cut is drawn as lines when these are whole", ()
     else assert.ok(!l.losses.some((x) => ["head cut", "shortened", "too big"].includes(x.word)) || lines.losses.length, name);
   }
 });
+test("automatic draws lines where the full shape has no room, full shape stays the full shape", () => {
+  for (const spec of [{ type: "screw", use: "drywall", diameter: 3.5, length: 25 }, { type: "screw", thread: "M5", length: 25 }]) {
+    const of = (side) => drawLabel(toItem({ ...spec, ...(side ? { side } : {}) }), 11); assert.equal(of().mode, "lines"); assert.equal(of("auto").mode, "lines"); assert.equal(of("shape").mode, "shape"); assert.ok(of("shape").cut);
+  }
+  assert.equal(drawLabel(toItem({ type: "screw", thread: "M3", length: 16 }), 11).mode, "shape"); assert.doesNotMatch(drawLabel(toItem(fromText("M4x12 pan phillips")), 11).notes.join(), /Length only/);
+});

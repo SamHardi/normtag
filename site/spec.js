@@ -7,8 +7,8 @@ import { GLYPHS } from "./font.js";
 
 export const EXAMPLE = [{ type: "screw", thread: "M3", length: 20, head: "cap" }];
 const mm = (min, max, about) => ({ min, max, about });
-export const SIDES = { shape: "Full shape", outline: "Head + lines", lines: "Length + width", length: "Length only", width: "Width only", none: "None" };
-const PICTURES = { side: { about: "seen from the side: shape = the whole part, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: shape", list: Object.keys(SIDES), also: [true, false] }, front: { about: "the head from the front: true = the head with its tool hole, \"hole\" = only the tool hole, which needs less room, false = left out. Left out: true, and only the tool hole where the head has no room", list: [true, false, "hole"] } };
+export const SIDES = { auto: "Automatic", shape: "Full shape", outline: "Head + lines", lines: "Lines", length: "Length only", width: "Width only", none: "None" };
+const PICTURES = { side: { about: "seen from the side: auto = the whole part, or lines where it has no room, shape = always the whole part, cut where it has no room, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: auto", list: Object.keys(SIDES), also: [true, false] }, front: { about: "the head from the front: true = the head with its tool hole, \"hole\" = only the tool hole, which needs less room, false = left out. Left out: true, and only the tool hole where the head has no room", list: [true, false, "hole"] } };
 const TEXT = { text: { about: "what the label says. Left out: written for you, such as M3x20" } };
 export const KEYS = {
   screw: { use: { about: "what the screw is for, metal if left out. wood and drywall screws have a pointed tip and go by diameter, not by thread", list: Object.keys(USES) }, thread: { about: "for metal: sets every size from the norm", list: THREADS.map((t) => `M${t}`) }, diameter: mm(1, 8, "for wood and drywall: sets every size"), length: mm(2, 200, "under the head to the tip, for a countersunk or bugle head the whole screw"), head: { about: "shape of the head. Left out: cap for metal, countersunk for wood, bugle for drywall. none = a rod or a screw without a head", list: [...Object.keys(SHAPES), "none"] },
@@ -38,7 +38,7 @@ export function standard(spec) {
   return { shank: s.d, headWidth: h[0], headHeight: h[1], drive: known, ...(h[2] && (!drive || known === drive) ? { driveWidth: h[2] } : {}) }; // a tool hole the norm does not know: the head is known, its hole is not
 }
 const pointed = (spec) => spec.type === "screw" || spec.type === "nail"; // seen from the side
-export const full = (spec) => ({ ...(pointed(spec) ? { head: usualHead(spec) } : {}), ...standard(spec), ...spec, ...(pointed(spec) ? { side: spec.side === false ? "none" : spec.side === true || spec.side === "shape" ? undefined : spec.side } : {}) });
+export const full = (spec) => ({ ...(pointed(spec) ? { head: usualHead(spec) } : {}), ...standard(spec), ...spec, ...(pointed(spec) ? { side: spec.side === false ? "none" : spec.side === true || spec.side === "auto" ? undefined : spec.side } : {}) });
 export const isCustom = (spec) => { const s = standard(spec); return Object.keys(KEYS[spec.type]).some((k) => !["use", "thread", "diameter", "length", "head", "text", "side", "front"].includes(k) && spec[k] !== undefined && spec[k] !== s[k]); };
 
 /** What is wrong with a description: [[key, message], ...]. Empty = fine. */
@@ -104,7 +104,7 @@ function unread(text) {
 /** For drawLabel. */
 export function toItem(spec) {
   const f = full(spec), text = spec.text ?? autoText(spec), base = { kind: spec.type, text, size: size(spec.thread) };
-  const tip = by(spec) === "diameter"; Object.assign(base, pointed(spec) ? { kind: "screw", length: f.length, side: f.side ?? "shape" } : {}); // tip: pointed
+  const tip = by(spec) === "diameter"; Object.assign(base, pointed(spec) ? { kind: "screw", length: f.length, side: f.side ?? "auto" } : {}); // tip: pointed
   if (f.head === "none") return { ...base, front: false, s: { d: f.shank, head: f.shank, height: 0, shape: "none", drive: "none", tip } };
   if (pointed(spec)) return { ...base, front: f.front, s: { d: f.shank, head: f.headWidth, height: f.headHeight, shape: spec.type === "nail" && f.head === "drywall" ? "flat" : f.head, drive: f.drive ?? "none", socket: f.driveWidth, tip } };
   if (spec.type === "text") return { ...base, notes: unread(text) };
@@ -292,7 +292,7 @@ export const writeJson = (labels, { height, width, clip } = usualSize()) => `{\n
 export function agentGuide() {
   const lines = ["Write JSON for a page that makes labels for screws, nails, nuts and washers, drawn at real size.", "Answer with JSON only:", writeJson([...EXAMPLE, { type: "screw", use: "wood", diameter: 4, length: 30, drive: "torx" }, { type: "nail", diameter: 2.5, length: 25, head: "flat", side: "length" }, { type: "nut", thread: "M4" }, { type: "screw", length: 16, head: "pan", shank: 3.5, headWidth: 7, headHeight: 2.6, drive: "torx", driveWidth: 3.35, text: "Hinge" }, { type: "text", text: "Spare parts" }]), "",
     `labelHeight: 11 for bins made for Cullenect labels, ${HEIGHT.min} to ${HEIGHT.max} for others. labelWidth: 36 for a Gridfinity bin of 1 unit, 42 x units - 6 for wider ones (78, 120, 162), ${WIDTH.min} to ${WIDTH.max}. Both are for the whole list. Leave both out to keep the size chosen on the page. If only one is given, the other is 11 or 36. clip: the edge that holds in the bin, leave it out unless the bins are not made for Cullenect labels. Its keys: ${Object.entries(CLIP_KEYS).map(([k, r]) => `${k} (${r.about}, ${r.min} to ${r.max}, usual ${CLIP[k]})`).join(", ")}. One entry in labels per label. All sizes are numbers in mm.`, "A text such as \"M3x20\", \"M3x20 button\", \"M3x20 pan torx\", \"4x40 wood\", \"3.5x35 drywall\", \"2.5x50 nail\", \"2x40 lost head nail\", \"M4 nut\" or \"M5 washer\" may stand for an object. cross is Phillips.",
-    "A side view that has no room is drawn simpler, and the page says so.",
+    "Leave side out unless a certain drawing is asked for: then a part that has no room is drawn as lines, and the page says so.",
     "Give a thread or a diameter for standard parts. Add sizes only for parts that are not standard. Never guess a size: ask for it.", ""];
   for (const [type, keys] of Object.entries(KEYS)) { lines.push(`type "${type}"`); for (const [k, r] of Object.entries(keys)) lines.push(`  ${k}: ${r.about}${r.list ? `. One of ${r.list.join(", ")}` : r.max ? `. ${r.min} to ${r.max}` : ""}`); if (type !== "text") lines.push(`  needed: ${pointed({ type }) ? "length, and " : ""}${{ screw: "thread (metal) or diameter (wood, drywall)", nail: "diameter" }[type] || "thread"} or ${NEEDS[type].join(" + ")}`); }
   const known = (n, m = "") => Object.keys(n).sort((a, b) => a - b).map((t) => m + t).join(", ");
