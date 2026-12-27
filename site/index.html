@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<title>NormTag: screw labels for Gridfinity bins</title>
+<meta name="description" content="Choose screws, nails, nuts and washers, or give your own sizes. Get labels for Gridfinity bins with drawings at real size, ready to print in two colours.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 6h8v7h18v6H11v7H3z' fill='%23e8590c'/%3E%3C/svg%3E">
+<link rel="preload" href="vendor/barlow-condensed-600.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="defs" aria-hidden="true">
+  <symbol id="i-screw" viewBox="0 0 24 24"><path d="M3 6h5v4h13v4H8v4H3z"/></symbol>
+  <symbol id="i-nail" viewBox="0 0 24 24"><path d="M2 6h2.5l1 4H17l5.5 2L17 14H5.5l-1 4H2z"/></symbol>
+  <symbol id="i-nut" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 3.5h10L22 12l-5 8.5H7L2 12zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></symbol>
+  <symbol id="i-washer" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 4h16v5h-2.5V6.6h-4.1v10.8H16V20H8v-2.6h2.6V6.6H6.5V9H4z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20v-4L15.5 4.5a1.4 1.4 0 0 1 2 0l2 2a1.4 1.4 0 0 1 0 2L8 20z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h9V9z"/></symbol>
+  <symbol id="i-remove" viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9.5 4 4 9.2l5.5 5.2v-4H15a3.8 3.8 0 0 1 0 7.6H8v2h7a5.8 5.8 0 0 0 0-11.6H9.5z"/></symbol>
+  <symbol id="i-size" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 7h20v10H2zm2 2v6h16V9h-2v3h-1.6V9H14v4h-1.6V9H10v3H8.4V9H6v3H4.4V9z"/></symbol>
+</svg>
+<a class="skip" href="#count">Skip to your labels</a>
+<header class="top">
+  <h1><svg aria-hidden="true"><use href="#i-screw"/></svg><span>NormTag</span></h1>
+  <a id="jump" href="#count" hidden></a>
+  <button type="button" id="undo" class="quiet" aria-disabled="true"><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
+  <button type="button" id="getstl" class="quiet">STL</button>
+  <button type="button" id="get3mf" class="main">Download 3MF</button>
+</header>
+<main>
+  <section class="stage" aria-label="Preview">
+    <div id="intro" class="intro">
+      <h2>Labels that show the real screw</h2>
+      <p>Printed labels for Gridfinity bins, with every part at its real size. Found a screw on the floor? Lay it on the label and see where it belongs.</p>
+      <p class="need"><b>You need</b> bins with a slot for labels, of the <a href="https://github.com/CullenJWebb/Cullenect-Labels">Cullenect</a> kind, and a printer that prints two colours.</p>
+    </div>
+    <div class="show">
+      <div class="about"><p id="what"></p><dl id="facts"></dl></div>
+      <div class="view"><div id="live"></div><div id="ruler"></div></div>
+      <div id="notes" class="notes" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="make" aria-label="Make labels">
+    <div class="tabs" id="tabs" role="tablist" aria-label="How to describe the labels">
+      <button type="button" role="tab" id="tab-build" aria-controls="build" aria-selected="true">Choose a part</button>
+      <button type="button" role="tab" id="tab-paste" aria-controls="paste" aria-selected="false" tabindex="-1">Edit as a list</button>
+    </div>
+    <p id="editing" class="editing" tabindex="-1" hidden><b id="editing-name"></b> <span id="editing-note">Saved as you change it.</span></p>
+
+    <form id="build" role="tabpanel" aria-labelledby="tab-build" autocomplete="off" novalidate>
+      <div class="fields">
+        <fieldset class="types">
+          <legend class="hide">Part</legend>
+          <label><input type="radio" name="type" value="screw" checked><svg aria-hidden="true"><use href="#i-screw"/></svg>Screw</label>
+          <label><input type="radio" name="type" value="nail"><svg aria-hidden="true"><use href="#i-nail"/></svg>Nail</label>
+          <label><input type="radio" name="type" value="nut"><svg aria-hidden="true"><use href="#i-nut"/></svg>Nut</label>
+          <label><input type="radio" name="type" value="washer"><svg aria-hidden="true"><use href="#i-washer"/></svg>Washer</label>
+          <label><input type="radio" name="type" value="text"><svg aria-hidden="true"><use href="#i-text"/></svg>Text</label>
+        </fieldset>
+
+        <div class="field" data-for="screw"><span id="use-name" class="name">Screw type</span><select id="use" aria-labelledby="use-name"><option value="metal">Machine</option><option value="wood">Wood</option><option value="drywall">Drywall</option></select></div>
+        <div class="field" data-for="screw nail nut washer"><span id="thread-name" class="name">Thread</span><select id="thread" aria-labelledby="thread-name"></select><p id="thread-help" class="help" hidden></p></div>
+        <div class="field" data-for="screw nail" data-standard id="length-field">
+          <div class="named"><label for="length" class="name" id="length-name">Length</label><button type="button" id="several" class="link" aria-expanded="false" aria-controls="lengths">Several lengths at once</button></div>
+          <select id="length"></select>
+          <div id="other-row" hidden><label for="other" class="hide">Other length in mm</label><span class="unit"><input id="other" type="number" inputmode="decimal" min="2" max="200" step="any" aria-describedby="wrong"> mm</span></div>
+          <fieldset id="lengths" class="lengths" hidden><legend class="hide">Lengths in mm</legend><div id="length-list"></div><p id="known" class="help" aria-live="polite"></p></fieldset>
+        </div>
+        <div class="pair">
+          <div data-for="screw nail" class="pick"><span id="head-name" class="name">Head</span><button type="button" id="head" aria-labelledby="head-name head"></button></div>
+          <div data-for="screw" class="pick"><span id="drive-name" class="name">Tool hole</span><button type="button" id="drive" aria-labelledby="drive-name drive"></button></div>
+        </div>
+        <div class="pair">
+          <div data-for="screw nail" class="pick"><span id="side-name" class="name">Side view</span><button type="button" id="side" aria-labelledby="side-name side"></button></div>
+          <div data-for="screw nail" class="pick"><span id="front-name" class="name">Front view</span><button type="button" id="front" aria-labelledby="front-name front"></button></div>
+        </div>
+        <button type="button" id="alike" class="link" hidden>Use these two views for all screws and nails</button>
+        <div class="field" data-for="text"><label for="words" class="name">Text</label><input id="words" type="text" maxlength="60" value="Spare parts" aria-describedby="wrong"></div>
+
+        <label class="switch" data-for="screw nail nut washer"><span>Custom sizes<small>For a part that is not standard, or another text</small></span><input type="checkbox" id="custom" role="switch"></label>
+        <div id="own" hidden>
+          <p class="help">Measure the part with a caliper, in mm. The letters show where.</p>
+          <div id="drawing" class="paper"></div>
+          <div class="grid" id="own-fields"></div>
+        </div>
+      </div>
+      <div class="go"><p id="wrong" class="wrong" role="alert"></p><button type="submit" id="add" class="main"></button></div>
+    </form>
+
+    <div id="paste" role="tabpanel" aria-labelledby="tab-paste" hidden>
+      <div class="fields">
+        <label for="source" class="name">Your labels, one per line</label>
+        <textarea id="source" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="read-count list-help" placeholder="M3x6, 8, 10, 12&#10;M4x16, 20 countersunk&#10;M3, M4 nut&#10;4x40 wood&#10;2.5x50 nail"></textarea>
+        <p id="read-count" class="help" role="status"></p>
+        <ul id="read" class="read"></ul>
+        <p id="list-help" class="help">Change a line, delete it, or write new ones at the end. M3x6, 8, 10 makes three labels.</p>
+        <details id="agents">
+          <summary>JSON, for scripts and AI agents</summary>
+          <p class="help">Give the guide and your list of parts to an AI agent, then paste its answer in the box above, it becomes lines. JSON can say everything the page can do.</p>
+          <div class="pair"><button type="button" id="copy-guide" class="plain">Copy the guide</button><button type="button" id="copy-json" class="plain">Copy my labels</button></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="list" aria-label="Your labels">
+    <div class="bar">
+      <h2 id="count" tabindex="-1">Labels</h2>
+      <button type="button" id="size" class="quiet" aria-expanded="false" aria-controls="size-panel"><svg aria-hidden="true"><use href="#i-size"/></svg><span class="hide">Label size</span><b id="size-now"></b></button>
+      <button type="button" id="clear" class="quiet">Remove all</button>
+    </div>
+    <p id="plates" class="help" hidden></p>
+    <div id="size-panel" class="panel" hidden>
+      <div class="grid">
+        <div><label for="width" class="name">Width of all labels</label><select id="width"><option value="36">36 mm, bin of 1 unit</option><option value="78">78 mm, 2 units</option><option value="120">120 mm, 3 units</option><option value="162">162 mm, 4 units</option><option value="other">Other…</option></select>
+          <span id="own-width-row" class="unit" hidden><input id="own-width" type="number" inputmode="decimal" step="any" aria-label="Label width in mm" aria-describedby="size-wrong"> mm</span></div>
+        <div><label for="height" class="name">Height of all labels</label><select id="height"><option value="11">11 mm, standard</option><option value="11.15">11.15 mm, firmer hold</option><option value="other">Other…</option></select>
+          <span id="own-height-row" class="unit" hidden><input id="own-height" type="number" inputmode="decimal" step="any" aria-label="Label height in mm" aria-describedby="size-wrong"> mm</span></div>
+      </div>
+      <p id="size-wrong" class="wrong" role="alert"></p>
+      <p id="size-note" class="help"></p>
+      <details id="clip">
+        <summary>Clip on the back <b id="clip-now"></b></summary>
+        <p class="help">A groove runs round the edge of the label. The ribs in the slot of the bin click into it. The standard fits bins made for Cullenect labels: change it only for bins with another slot. All sizes in mm.</p>
+        <div id="clip-drawing" class="paper"></div>
+        <div class="grid" id="clip-fields"></div>
+        <p class="help">Heights in steps of 0.2 mm print best, because the layers are 0.2 mm.</p>
+        <p id="clip-wrong" class="wrong" role="alert"></p>
+        <button type="button" id="clip-reset" class="quiet">Back to the standard clip</button>
+      </details>
+    </div>
+    <ul id="labels"></ul>
+    <p id="empty" hidden>No labels yet. Choose a part and press Add.</p>
+  </section>
+</main>
+
+<section class="more" id="printing">
+  <div>
+    <h2>Print it</h2>
+    <ol class="steps">
+      <li><b>Open the 3MF</b> in Bambu Studio or OrcaSlicer, on a computer. On a small printer, press Arrange.</li>
+      <li><b>Choose two colours.</b> Filament 1 is the label, filament 2 the writing. The writing lies flush in the label, so with a single filament you cannot read it.</li>
+      <li><b>Print it as it lies:</b> front face down, no supports, layers of 0.2 mm.</li>
+      <li><b>Try one label first:</b> delete the others in the slicer. The sizes of the clip follow the Cullenect files, but the click into a bin has not been tested with these labels yet.</li>
+    </ol>
+    <p class="help">Another slicer: <button type="button" id="getstl-2" class="link">download the STL files</button> and load both together, as one object with two parts. Use the Arachne wall generator, the 3MF already asks for it.</p>
+  </div>
+  <div>
+    <h2>Read a label</h2>
+    <div id="samples" class="samples"></div>
+    <p class="help">Length runs from under the head to the tip. A countersunk or drywall screw and a nail are measured over their whole length. The hole of a nut is drawn as wide as its thread.</p>
+  </div>
+  <details class="wide">
+    <summary>How exact the sizes are, and where they come from</summary>
+    <ul>
+      <li>Nominal and largest sizes are used. Real parts are often 0.1 to 0.5 mm smaller, and a knurled head can be 0.2 mm wider.</li>
+      <li>The head of a countersunk screw with a hex socket may vary by more than 1 mm. The middle of what the standard allows is drawn.</li>
+      <li>There is no standard for chipboard screws. Makers sell heads twice as wide as the screw, or up to 0.5 mm less.</li>
+      <li>The height of a nail head follows the drawings of a maker, that of a drywall screw head is drawn by eye: no source gives them. For large nail heads and drywall nails, the width is the smallest one allowed.</li>
+    </ul>
+    <div id="sizes"></div>
+    <p id="sources" class="help"></p>
+  </details>
+</section>
+<footer>
+  <p><b>NormTag by SamHardi.</b> Copyright (C) 2026 SamHardi. Free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0 licence</a>: you may use, change and share it under the same terms. It comes without any warranty. The labels and files you make with it are yours.</p>
+  <p><a href="https://github.com/SamHardi/normtag">Source code</a> of this page, also to report a mistake.</p>
+  <p>Everything is made in your browser. Your list stays on this device and is not sent anywhere. No cookies.</p>
+  <p>Label shape: <a href="https://github.com/CullenJWebb/Cullenect-Labels">Cullenect Labels</a> by Cullen J Webb, <a href="vendor/cullenect-LICENSE.txt">MIT licence</a>. This page is not affiliated with that project. Font of the labels: Barlow Condensed, <a href="vendor/barlow-OFL.txt">SIL Open Font License</a>. Triangles: <a href="vendor/earcut-LICENSE.txt">earcut</a>, ISC licence.</p>
+</footer>
+<div id="toast" class="toast" role="status"></div>
+<p id="told" class="hide" role="status"></p>
+<p id="broken" class="broken">This page did not start. It needs JavaScript and a recent browser: Chrome or Edge 110, Safari 16.4, Firefox 121 or later.</p>
+<script type="module" src="app.js"></script>
+</body>
+</html>

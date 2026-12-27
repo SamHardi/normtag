@@ -1,0 +1,344 @@
+// NormTag, Copyright (C) 2026 SamHardi. AGPL-3.0-only, see LICENSE and NOTICE.md
+// From one line of the list to the flat drawing of a label, and from there to closed meshes.
+// Drawing: mm, seen from the front, origin in the middle of the label, y up. A drawing is a list of [outer ring, hole, ...], rings are lists of [x, y].
+import earcut from "./vendor/earcut.js";
+import { CAP, GLYPHS } from "./font.js";
+
+// Cullenect label v2 (Cullen J Webb, MIT licence): 36 x 11 x 1.2, a groove of 0.2 all round, 0.6 high, 0.2 from the back. A label for n units of Gridfinity is 42 n - 6 wide
+export const LABEL = { width: 36, radius: 0.5, inlay: 0.4 };
+export const CLIP = { thickness: 1.2, grooveDepth: 0.2, grooveHeight: 0.6, grooveFromBack: 0.2 }; // the edge that clicks into the bin
+export const HEIGHTS = [11, 11.15]; // the standard, and one that holds firmer: the ribs of the slot stand 10.9 apart. Any height of HEIGHT works, but bins made for Cullenect hold 11
+export const WIDTHS = [36, 78, 120, 162]; // 1 to 4 units of Gridfinity
+export const HEIGHT = { min: 9, max: 30 }, WIDTH = { min: 15, max: 170 };
+const MARGIN_X = 0.8, MARGIN_Y = 0.6, MARGIN_TALL = 0.5, GAP_Y = 0.55, GAP_X = 1.1;
+const GAP_FRONT = 0.8, GAP_TIGHT = 0.5, MARGIN_TIGHT = 0.37; // a long M3: its shank just fits under the front view of its head
+const HEAD_LINE = 0.6; // outline of the head round its black socket, one wide line. 0 = the socket alone. A solid black head reads as a washer
+// A thinner white edge would leave notches: a first layer is laid in lines of about 0.5. MARGIN_TALL only for parts that just fit, M5 washer and M6 nut
+const TEXT = 5, TEXT_MAX = 6;       // height of the capitals: 5 is the smallest a 0.4 nozzle writes cleanly
+const CUTS = ["head cut", "shortened", "too big"]; // what is missing of a part seen from the side
+const TOOTH = 1.2, TOOTH_DEPTH = 0.6; // zigzag edge: the drawing is cut here
+
+// ---------- writing
+const known = (s) => [...s].filter((c) => GLYPHS[c]).join("");
+const advance = (s) => [...s].reduce((w, c) => w + GLYPHS[c][0], 0);
+const bounds = (shapes) => { const p = shapes.flat(2), x = p.map((q) => q[0]), y = p.map((q) => q[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
+const inkX = (c) => { const x = GLYPHS[c][1].flatMap((g) => g[0].filter((_, i) => i % 2 === 0)); return x.length ? [Math.min(...x), Math.max(...x)] : [0, GLYPHS[c][0]]; };
+/** Width of the ink, without the white before the first and after the last letter. */
+export function textWidth(s, cap) { const l = [...s]; if (!l.length) return 0; const z = l[l.length - 1]; return ((advance(s) - GLYPHS[z][0] + inkX(z)[1] - inkX(l[0])[0]) * cap) / CAP; }
+function write(s, cap, x, y) { // x = left edge of the ink, y = foot of the letters
+  const k = cap / CAP, out = []; if (s) x -= inkX([...s][0])[0] * k;
+  for (const c of s) {
+    for (const rings of GLYPHS[c][1]) out.push(rings.map((r) => { const p = []; for (let i = 0; i < r.length; i += 2) p.push([x + r[i] * k, y + r[i + 1] * k]); return p; }));
+    x += GLYPHS[c][0] * k;
+  }
+  return out;
+}
+
+// ---------- pictures
+const circle = (x, y, r, n = 72) => Array.from({ length: n }, (_, i) => [x + r * Math.cos((2 * Math.PI * (i + 0.5)) / n), y + r * Math.sin((2 * Math.PI * (i + 0.5)) / n)]);
+/** Points of a zigzag from a to b (without a and b), teeth to the left of the way. */
+function zigzag([ax, ay], [bx, by]) {
+  const l = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.round(l / TOOTH)), nx = -(by - ay) / l, ny = (bx - ax) / l, out = [];
+  for (let i = 1; i < 2 * n; i++) { const t = i / (2 * n), h = i % 2 ? TOOTH_DEPTH : 0; out.push([ax + (bx - ax) * t + nx * h, ay + (by - ay) * t + ny * h]); }
+  return out;
+}
+/** What lies under the line y = floor goes away, the new edge is a zigzag. The outline runs counter-clockwise and dips below the line once. */
+function cutBelow(p, floor) {
+  const n = p.length, low = (i) => p[i % n][1] < floor - 1e-9, from = p.findIndex((_, i) => !low(i) && low(i + 1));
+  if (from < 0) return p;
+  const at = (a, b) => { const t = (floor - a[1]) / (b[1] - a[1]); return [a[0] + (b[0] - a[0]) * t, floor]; }; let to = from + 1; while (low(to)) to++;
+  const a = at(p[from], p[(from + 1) % n]), b = at(p[(to - 1) % n], p[to % n]), out = [a, ...zigzag(a, b), b];
+  for (let i = to; i <= from + n; i++) out.push(p[i % n]);
+  return out.filter((q, i) => { const o = out[(i + 1) % out.length]; return Math.hypot(q[0] - o[0], q[1] - o[1]) > 1e-6; });
+}
+/** Heads that are part of the length: a countersunk screw or a nail is measured over its whole length. */
+export const whole = (shape) => ["countersunk", "bugle", "flat", "lost", "clout", "drywall"].includes(shape);
+const TIP = 1.5, BLUNT = 0.5; // length of a pointed tip x diameter. A sharp end would not print, so it is 0.5 wide and the length stays real
+const RIM = 0.55; // edge of a thin head: thinner, the nozzle leaves it out and the head looks smaller than it is
+const LINE = 0.6, TICK = 1.8, TICK_MIN = 1.2, WIDE = 4, NARROW = 2.4; // a size shown as a line: thickness, and the strokes at its ends. WIDE for the thickness of a shank: shorter ones make it a letter I. NARROW where a text of a big part leaves no room for that
+const GAP_BREAK = 0.6; // where a piece is left out
+/** Outline of a screw from the side. x = top of the head, y = axis, under = length below the head, drawn = how much of it. */
+export function screw(s, x, y, under, drawn = under) {
+  const u = x + s.height, e = u + drawn, r = s.d / 2, h = s.head / 2, half = []; // half = lower half of the head, from the axis or the top edge to the shank
+  if (s.shape === "button") { // part of a ball, as high and as wide as the head
+    const R = (h * h + s.height * s.height) / (2 * s.height), c = x + R, a = Math.asin(Math.min(1, h / R)), far = s.height > R ? Math.PI - a : a;
+    for (let i = 0; i <= 24; i++) half.push([i === 24 ? u : c - R * Math.cos((far * i) / 24), y - (i === 24 ? h : R * Math.sin((far * i) / 24))]);
+  } else if (s.shape === "pan") { // flat top with round corners for a slot, else a crown of 0.85 x width that ends in a straight edge
+    const flat = s.drive === "slot", R = 0.85 * s.head, k = Math.min(s.height * 0.6, flat ? s.height / 2 : R - Math.sqrt(R * R - h * h)), arc = (h * h + k * k) / (2 * k), a = Math.asin(Math.min(1, h / arc));
+    if (flat) for (let i = 0; i <= 8; i++) { const t = (i * Math.PI) / 16; half.push([x + k * (1 - Math.sin(t)), y - h + k * (1 - Math.cos(t))]); } else for (let i = 0; i <= 16; i++) { const t = (a * i) / 16; half.push([x + arc * (1 - Math.cos(t)), y - arc * Math.sin(t)]); }
+    if (flat) half.reverse(); half.push([u, y - h]);
+  } else if (s.shape === "countersunk") { // cone of 45 degrees up to the shank, what is left of the height is a straight edge
+    const edge = s.height - (h - r); half.push([x, y - h]); if (edge > 0.01) half.push([x + edge, y - h]);
+  } else if (s.shape === "bugle") { // trumpet: steep at the edge, along the shank at the end
+    const edge = Math.min(RIM, s.height / 2); half.push([x, y - h]); for (let i = 0; i <= 12; i++) { const t = (i * Math.PI) / 24; half.push([x + edge + (s.height - edge) * (1 - Math.cos(t)), y - r - (h - r) * (1 - Math.sin(t))]); }
+  } else if (s.shape === "flat") half.push([x, y - h], [x + (s.height < 1.1 ? s.height : Math.max(RIM, 0.45 * s.height)), y - h]); // nail: a plate on a flat cone. A small head has no room for the cone, its ends would not print
+  else if (s.shape === "none") half.push([x, y - r]); // a rod
+  else half.push([x, y - h], [u, y - h]);
+  if (half[half.length - 1][1] < y - r - 1e-6) half.push([u, y - r]);
+  if (s.half) return half; // the head alone, for headLines
+  const up = half.map(([a, b]) => [a, 2 * y - b]).reverse(); if (Math.abs(half[0][1] - y) < 1e-9) up.pop(); // the top of the ball is there once
+  if (s.tip && drawn >= under) { const t = e - Math.min(TIP * s.d, under * 0.8), b = Math.min(BLUNT / 2, r); return [...half, [t, y - r], [e, y - b], [e, y + b], [t, y + r], ...up]; }
+  return [...half, [e, y - r], ...(drawn < under ? zigzag([e, y - r], [e, y + r]) : []), [e, y + r], ...up];
+}
+/** The same as a list of outlines. A pointed screw that is too long is broken in the middle, so its tip stays. shape "line": a thin line with a stroke at both ends. */
+export function sideView(s, x, y, under, drawn = under) {
+  const e = x + s.height + drawn, cut = drawn < under, r = s.d / 2;
+  if (s.shape === "line") {
+    const t = s.head / 2, half = (a, k, b) => [[a, y - t], [a + k * LINE, y - t], [a + k * LINE, y - r], [b, y - r], [b, y + r], [a + k * LINE, y + r], [a + k * LINE, y + t], [a, y + t]], m = x + drawn * 0.6;
+    return cut ? [half(x, 1, m - 0.5), half(e, -1, m + 0.5).reverse()] : [[[x, y - t], [x + LINE, y - t], [x + LINE, y - r], [e - LINE, y - r], [e - LINE, y - t], [e, y - t], [e, y + t], [e - LINE, y + t], [e - LINE, y + r], [x + LINE, y + r], [x + LINE, y + t], [x, y + t]]];
+  }
+  const tip = TIP * s.d, end = tip + 2; if (!s.tip || !cut || drawn < end + GAP_BREAK + 2) return [screw(s.tip && cut ? { ...s, tip: false } : s, x, y, under, drawn)];
+  const a = e - end, b = Math.min(BLUNT / 2, r); return [screw({ ...s, tip: false }, x, y, under, drawn - end - GAP_BREAK), [[a, y - r], [e - tip, y - r], [e, y - b], [e, y + b], [e - tip, y + r], [a, y + r], ...zigzag([a, y + r], [a, y - r])]];
+}
+/** The head as an outline in its real shape, the shank as a line along its axis with a stroke as high as it is thick. The head is an outline without chamfers as in ISO 6410-3, the shank is only its axis with a stroke across it as in the symbols of ISO 5845-1. That the stroke is as high as the shank, and one thickness for all lines, is our own choice.
+ *  A list of drawings, each one [outline, white inside of the head]. Too long: a gap is left in the line. */
+export function headLines(s, x, y, under, drawn = under) {
+  const w = 0.5, k = LINE / 2, t = s.d / 2, u = x + s.height, e = u + drawn, m = u + drawn * 0.6, low = screw({ ...s, half: true }, x, y, under), up = (p) => [...p, ...p.map(([a, b]) => [a, 2 * y - b]).reverse()];
+  const steps = 48, edge = low.flatMap(([a, b], i) => { const [c, d] = low[i + 1] ?? [u, y - k]; return Array.from({ length: 24 }, (_, n) => [a + ((c - a) * n) / 24, y - b - ((d - b) * n) / 24]); }), line = []; // points along the edge: [x, height above the axis]
+  if (Math.abs(low[0][1] - y) > 1e-6) for (let i = 0; i < 24; i++) edge.push([x, ((y - low[0][1]) * i) / 24]); // the flat top
+  for (let i = 0; i <= steps; i++) { const a = x + w + ((s.height - 2 * w) * i) / steps; let h = 99; for (const [p, q] of edge) if (Math.abs(p - a) < w - 1e-9) h = Math.min(h, q - Math.sqrt(w * w - (p - a) ** 2)); if (h > 0.2) line.push([a, y - h]); }
+  const bend = line.filter(([a, b], i) => { const p = line[i - 1], q = line[i + 1]; return !p || !q || Math.abs((a - p[0]) * (q[1] - p[1]) - (q[0] - p[0]) * (b - p[1])) > 1e-6; }), white = s.height > 2 * w && bend.length > 1 && bend.at(-1)[0] - bend[0][0] >= w - 0.02 && Math.max(...bend.map(([, b]) => y - b)) >= w / 2; // a head too thin for white inside is black
+  const flat = low.at(-1)[1] < y - k - 1e-6 ? [[u, y - k]] : [];
+  const close = (p) => { const ring = up(p); return Math.abs(p[0][1] - y) < 1e-9 ? ring.slice(0, -1) : ring; }, inside = white ? [up(bend).reverse()] : [], stroke = [[e - LINE, y - k], [e - LINE, y - t], [e, y - t]], head = [...low, ...flat];
+  if (drawn < 2 * LINE) return [[close([...low, [u, y - t], [e, y - t]].filter(([a, b], i, l) => !i || a !== l[i - 1][0] || b !== l[i - 1][1])), ...inside]];
+  return drawn < under ? [[close([...head, [m - 0.5, y - k]]), ...inside], [up([[m + 0.5, y - k], ...stroke])]] : [[close([...head, ...stroke]), ...inside]];
+}
+/** Thickness as a standing line, as high as the shank is thick. */
+export const widthLine = (d, x, y) => { const t = WIDE / 2, l = LINE / 2, h = d / 2, k = h - LINE; return k < 0.3 ? [[x - t, y - h], [x + t, y - h], [x + t, y + h], [x - t, y + h]] : [[x - t, y - h], [x + t, y - h], [x + t, y - k], [x + l, y - k], [x + l, y + k], [x + t, y + k], [x + t, y + h], [x - t, y + h], [x - t, y + k], [x - l, y + k], [x - l, y - k], [x - t, y - k]]; };
+/** Length and width in one: at the head the standing line of widthLine, at the tip the small stroke of lengthLine. x = left end, from there to the last stroke it is as long as the part. Too long: a gap is left in the line. */
+export function sizeLines(d, length, x, y, drawn = length, most = WIDE) {
+  const t = d / 2, k = LINE / 2, l = LINE, e = x + drawn, w = wideOf(drawn, most), a = x + w / 2 - k, b = a + l, q = Math.min(TICK, d) / 2, m = x + drawn * 0.6, up = (low) => [...low, ...low.map(([p, r]) => [p, 2 * y - r]).reverse()];
+  if (d < l + 0.4 || w < 1.8) return (drawn < length ? [[x, m - 0.5], [m + 0.5, e]] : [[x, e]]).map(([p, r]) => up([[p, y - t], [r, y - t]])); // a thin or very short part is a plain bar
+  const right = t - l - k < GAP_TIGHT - 1e-6 ? [[b, y - t]] : [[x + w, y - t], [x + w, y - t + l], [b, y - t + l]], left = t - l < 0.3 ? [] : [[a, y - t + l], [x, y - t + l]]; // right of the standing line only where there is white between them and the line. Too thin for any white: solid
+  const start = [[x, y - t], ...right, [b, y - k]], tick = [[e - l, y - k], [e - l, y - q], [e, y - q]], close = (p) => [...p, ...left.map(([g, h]) => [g, 2 * y - h]).reverse(), ...left];
+  return drawn < length ? [close(up([...start, [m - 0.5, y - k]])), up([[m + 0.5, y - k], ...tick])] : [close(up([...start, ...tick]))];
+}
+const wideOf = (drawn, most = WIDE) => Math.min(most, drawn - 2 * LINE); // width of the bars at the head in sizeLines
+export const lengthLine = { d: LINE, head: TICK, height: 0, shape: "line" };
+const ngon = (x, y, r, n, from = 0) => Array.from({ length: n }, (_, i) => [x + r * Math.cos((i * 2 * Math.PI) / n + from), y + r * Math.sin((i * 2 * Math.PI) / n + from)]);
+export const frontWidth = (s) => (s.shape === "hex" ? (2 * s.head) / Math.sqrt(3) : s.head);
+/** The tool hole alone. A slot alone would read as a dash: it keeps two pieces of the edge of the head, as high as the capitals at most. */
+function toolHole(s, x, y) {
+  if (s.drive !== "slot") return headFront(s, x, y).slice(HEAD_LINE ? 1 : 0);
+  const R = s.head / 2, r = R - LINE, h = Math.min(r * 0.75, TEXT / 2), a = Math.asin(h / R), i = Math.asin(h / r), b = Math.asin(s.socket / 2 / r), arc = (q, from, to) => Array.from({ length: 13 }, (_, n) => { const t = from + ((to - from) * n) / 12; return [x + q * Math.cos(t), y + q * Math.sin(t)]; });
+  return [[[...arc(R, -a, a), ...arc(r, i, b), ...arc(r, Math.PI - b, Math.PI - i), ...arc(R, Math.PI - a, Math.PI + a), ...arc(r, Math.PI + i, Math.PI + b), ...arc(r, -b, -i)]]];
+}
+/** Head seen from the front: outline of the head, and the hole for the tool in black. */
+export function headFront(s, x, y, whole = true) {
+  if (!whole) return toolHole(s, x, y);
+  const hex = s.shape === "hex", ring = (inset) => (hex ? ngon(x, y, ((s.head / 2 - inset) * 2) / Math.sqrt(3), 6) : circle(x, y, s.head / 2 - inset)), w = s.socket;
+  if (s.drive === "slot") { // runs from edge to edge: two white fields are left
+    const ri = s.head / 2 - HEAD_LINE, a = Math.asin(w / 2 / ri), field = (k) => Array.from({ length: 33 }, (_, i) => { const t = a + ((Math.PI - 2 * a) * i) / 32; return [x + ri * Math.cos(t), y + k * ri * Math.sin(t)]; });
+    return [[ring(0), field(1), field(-1)]];
+  }
+  if (s.tip && s.drive === "none" && s.head < 3.2) return [[ring(0)]]; // the small head of a nail: a ring would be a washer
+  const key = { hex: () => ngon(x, y, w / Math.sqrt(3), 6, Math.PI / 6), square: () => ngon(x, y, w / Math.SQRT2, 4, Math.PI / 4),
+    torx: () => Array.from({ length: 72 }, (_, i) => { const t = (i * Math.PI) / 36, r = w * (0.43 + 0.07 * Math.cos(6 * t)); return [x + r * Math.cos(t), y + r * Math.sin(t)]; }), // inner width 0.72 of the outer one
+    cross: () => { const a = w / 2, b = Math.min(Math.max(0.35, w * 0.13), w * 0.3); const c = 0.6 * b; return [[a, -c], [a, c], [b, b], [c, a], [-c, a], [-b, b], [-a, c], [-a, -c], [-b, -b], [-c, -a], [c, -a], [b, -b]].map(([p, q]) => [x + p, y + q]); } }[s.drive];
+  return [...(HEAD_LINE ? [[ring(0), ring(HEAD_LINE)]] : []), ...(key ? [[key()]] : [])];
+}
+export const nut = (s, x, y, floor = -99) => { const R = s.flats / Math.sqrt(3); return [cutBelow(ngon(x + R, y, R, 6), floor), circle(x + R, y, s.hole / 2)]; };
+export const washer = (s, x, y, floor = -99) => [cutBelow(circle(x + s.outer / 2, y, s.outer / 2, 96), floor), circle(x + s.outer / 2, y, s.hole / 2)];
+
+// ---------- one label
+const mm = (n) => String(Math.round(n * 10) / 10);
+/** Words of any size: as large as the width max and the label allow. x = left edge, left out: in the middle. */
+function large(text, height, max, x) {
+  const top = height / 2 - MARGIN_Y, ink = write(text, 1, 0, 0).flat(2).map((p) => p[1]); if (!ink.length) return [];
+  const cap = Math.max(TEXT, Math.min(TEXT_MAX + Math.max(0, height - 11.15) * 0.55, (TEXT * max) / textWidth(text, TEXT), (2 * top) / (Math.max(...ink) - Math.min(...ink)))); // the last one: a low label
+  const words = write(text, cap, x ?? -textWidth(text, cap) / 2, -cap / 2), ys = words.flat(2).map((p) => p[1]), off = Math.min(0, top - Math.max(...ys)) || Math.max(0, -top - Math.min(...ys)); // accents and tails stay on the label
+  return off ? words.map((rings) => rings.map((r) => r.map(([a, b]) => [a, b + off]))) : words;
+}
+/** item comes from spec.js: kind, text, length and s, the sizes. side = shape, lines, length, width or none. front = false: left out, "hole": the tool hole without the edge of the head. The picture always comes after the words, never to the left of them. art = side (side view, nut or washer) + front (head from the front) + words. notes: what is not as asked. alone: the tool hole stands without its head. losses: those of the notes that say something is missing, words: short. cut: the picture is not complete. */
+export function drawLabel(item, height, width = LABEL.width) {
+  const notes = [...(item.notes || [])], W = width / 2 - MARGIN_X, top = height / 2 - MARGIN_Y, floor = -top, tallest = height - 2 * MARGIN_TALL, E = 1e-6, room = 2 * W, s = item.s; let mode = item.side ?? "shape"; const v = mode === "length" ? lengthLine : s; // v = what is seen from the side, s = the real part
+  if (mode === "outline" && s.shape === "none") mode = "lines"; const shaped = mode === "shape" || mode === "outline", view = (...a) => (mode === "outline" ? headLines(...a) : sideView(...a).map((p) => [p])); // outline takes the same room as the whole shape
+  let text = known(item.text), kind = item.kind, side = [], seen = [], words = [], cut = false, alone = false; const losses = [], lose = (word, note) => { losses.push({ word, note }); notes.push(note); };
+  const lost = [...new Set([...item.text].filter((c) => !GLYPHS[c]))].join(" ");
+  if (lost) notes.push(`Not in the font, left out: ${lost}`);
+  const shorten = (max) => { const full = text; while (text && textWidth(text, TEXT) > max + E) text = text.slice(0, -1).trimEnd(); if (text !== full) { cut = true; lose("text cut", `Too long: "${full.slice(text.length).trim()}" is left out.`); } };
+  const keyed = kind === "screw" && s.drive !== "none" && s.shape !== "none" && item.front !== false, asked = kind === "screw" && item.front !== false && !(keyed && item.front === "hole"); // asked: the whole head from the front. keyed: there is a tool hole to show, with or without the head
+  const size = (whole) => { const b = bounds(headFront(s, 0, 0, whole)); return [b[2] - b[0], b[3] - b[1]]; }, holeGaps = keyed && s.drive === "cross" ? [3, 2] : [2]; // a cross close to a number reads as a plus
+  /** A place for the front view at the right: beside the words, else in the middle, else high. boxes = what is drawn already, the line of a size first and its end strokes after it. */
+  const seat = (whole, boxes, words, right = W) => {
+    const [w, h] = size(whole);
+    for (const apart of whole ? [2] : holeGaps) for (const [edge, gap] of [[MARGIN_Y, GAP_Y], [MARGIN_TIGHT, GAP_TIGHT]]) { const most = height / 2 - edge - h / 2; if (most < -E) continue;
+      for (const at of [right, ...(boxes.length === 3 ? [boxes[2][0] - GAP_FRONT] : [])]) for (const y of [...(h > TEXT + 1.5 ? [0] : []), (words[1] + words[3]) / 2, 0, most]) {
+        const x = at - w / 2; if (Math.abs(y) > most + E || at - w - words[2] < apart - E) continue;
+        if (boxes.some((b) => { const dx = Math.max(b[0] - at, at - w - b[2]), dy = Math.max(b[1] - y - h / 2, y - h / 2 - b[3]); return dx < GAP_FRONT - E && dy < gap - E; })) continue;
+        return headFront(s, x, y, whole);
+      } }
+    return null;
+  };
+  const holeOnly = (art) => { if (art) { seen = art; alone = true; if (asked) notes.push("No room for the whole head: only the tool hole is drawn."); } return Boolean(art); };
+  const noFront = () => { if (keyed) lose("no tool hole", `No room for the tool hole.${mode !== "length" && mode !== "none" && drawLabel({ ...item, side: "length" }, height, width).front.length ? ' There is room when the side view is "Length only".' : ""}`); else if (asked) notes.push("No room for the head from the front."); };
+  const across = kind === "screw" ? (mode === "lines" ? 2 * s.d : shaped || mode === "length" ? v.head + v.d : 0) : kind === "text" ? 0 : (kind === "nut" ? s.flats : s.outer) + s.hole + 1.2;
+  if (across > 2 * tallest + E) { lose("too big", `Too big for this label, even cut.${kind === "screw" ? " No side view." : " Text only."}`); if (kind === "screw") mode = "none"; else kind = "text"; }
+
+  const tooLong = (L, under, drawn) => { cut = true; lose("shortened", view(v, 0, 0, under, drawn).length > 1 || mode === "lines" ? `Too long for the label: a piece is left out. The real length is ${mm(L)} mm.` : `Too long for the label: ${mm(L - under + drawn)} of ${mm(L)} mm drawn, cut at the zigzag.`); };
+  const headCut = (off) => { cut = true; lose("head cut", `The head is ${mm(v.head)} mm wide: ${mm(off)} mm is cut off at the zigzag.`); };
+
+  if (kind === "screw" && mode === "lines") { // text, below it the length with the width at the head, front view at the right
+    const L = item.length, t = s.d / 2, drawn = Math.min(L, room), k = LINE / 2, q = Math.min(TICK, s.d) / 2, ys = write(text, TEXT, 0, 0).flat(2).map((p) => p[1]), past = (d) => (d > 0.15 ? d : 0), tail = past(-Math.min(0, ...ys)), high = past(Math.max(TEXT, ...ys) - TEXT), w = textWidth(text, TEXT);
+    let most = WIDE; const wide = () => Math.max(LINE, wideOf(drawn, most)), boxes = (x, y) => [[x, y - k, x + drawn, y + k], [x, y - t, x + wide(), y + t], [x + drawn - LINE, y - q, x + drawn, y + q]], done = (x, y, wx, foot, front, whole) => { side = sizeLines(s.d, L, x, y, drawn, most).map((p) => [p]); words = write(text, TEXT, wx, foot); if (whole) seen = front; else if (front) holeOnly(front); else noFront(); if (drawn < L) tooLong(L, L, drawn); return true; };
+    const round = Math.max(0, -Math.min(0, ...ys)); // round digits reach a little below the line
+    const place = (whole, [edge, near]) => { const gap = tail ? near : Math.max(near, 0.46 + round), top = height / 2 - edge, none = whole === null;
+      for (const beside of [0, WIDE, NARROW]) { // the width stands below the text, or, for a thick part, beside its feet
+        most = beside || WIDE; const lead = beside && wide() + GAP_FRONT, reach = lead ? k : t, total = TEXT + high + tail + gap + reach + t; if (total > 2 * top + E || w > room - lead + E) continue;
+        const foot = top - (2 * top - total) / 2 - TEXT - high, y = foot - tail - gap - reach, x = -W + lead; if (lead && drawn - LINE - lead - w < GAP_FRONT) continue;
+        for (const [f, a] of none ? [[foot, y]] : [[foot, y], [Math.min(top - TEXT - high, foot), -top + t]]) { const front = none ? [] : seat(whole, boxes(-W, a), [x, f, x + w, f + TEXT]); if (front) return done(-W, a, x, f, none ? null : front, whole); }
+      }
+      most = WIDE; if (w + GAP_X + L > room + E) return false; // a short thick part: the lines beside the text, the front view above them or between
+      const x = W - L, box = [-W, -TEXT / 2, -W + w, TEXT / 2]; if (none) return done(x, 0, -W, -TEXT / 2, null, null);
+      const front = seat(whole, boxes(x, -top + t), box); if (front) return done(x, -top + t, -W, -TEXT / 2, front, whole); const between = seat(whole, [], box, x - GAP_X); return between ? done(x, 0, -W, -TEXT / 2, between, whole) : false; };
+    const usual = [MARGIN_Y, GAP_Y], tight = [MARGIN_TIGHT, GAP_TIGHT]; if (![...(asked ? [true] : []), ...(keyed ? [false] : []), null].some((whole) => place(whole, usual) || place(whole, tight))) return drawLabel({ ...item, side: "length", notes: [...notes, "No room for the width beside this text. Length only."] }, height, width);
+  } else if (kind === "screw" && (mode === "width" || mode === "none")) { // the line stands at the right edge, away from the text: beside a number it would read as a 1
+    const bar = mode === "width" ? WIDE : 0, right = W - (bar && bar + GAP_X), box = [-W, -TEXT / 2, -W + textWidth(text, TEXT), TEXT / 2]; if (bar) side = [[widthLine(s.d, W - bar / 2, 0)]];
+    const head = asked && s.head <= tallest + E && textWidth(text, TEXT) <= room - (W - right) - frontWidth(s) - 2 + E; if (head) seen = headFront(s, right - frontWidth(s) / 2, 0); else if (!(keyed && holeOnly(seat(false, [], box, right)))) noFront();
+    if (!bar && !seen.length) kind = "text"; else { const max = seen.length ? bounds(seen)[0] + W - 2 : room - bar - 2; shorten(max); words = large(text, height, max, -W); }
+  } else if (kind === "screw") {
+    const L = item.length, r = v.d / 2, h = v.head / 2, fw = asked ? frontWidth(s) : 0, fh = asked ? s.head : 0, x = -W, u = x + v.height, start = v.height ? u + 0.7 : x, under = whole(v.shape) ? L - v.height : L, e = u + under; // e = tip of the screw when it lies on the left
+    const ys = write(text, TEXT, 0, 0).flat(2).map((p) => p[1]), past = (d) => (d > 0.15 ? d : 0), tail = past(-Math.min(0, ...ys)), tall = TEXT + tail + past(Math.max(TEXT, ...ys) - TEXT); // tail: of a y or a comma. tall: with tails and accents, round letters do not count. A tail may come a little closer
+    const gapY = tail ? GAP_TIGHT : GAP_Y, rim = tail ? tallest / 2 : top, frontless = (boxes, x, foot) => { if (!(keyed && holeOnly(seat(false, boxes, [x, foot, x + textWidth(text, TEXT), foot + TEXT])))) noFront(); };
+    if (mode === "length" && tall + gapY + TICK <= 2 * rim + E) { // text, the line below it with its strokes clear of the text, front view at the right
+      shorten(2 * W); const drawn = Math.min(L, 2 * W), foot = (TICK + gapY - tall) / 2 + tail; let end = h; const above = W - fw - GAP_FRONT < x + drawn; let axis = -(tall + gapY + TICK) / 2 + h, face = above || fh <= TEXT + 1.5 ? Math.min(foot + TEXT / 2, top - fh / 2) : 0, front = asked;
+      const mid = W - fw / 2, tick = Math.min(Math.max(mid, x + drawn - LINE), x + drawn), clear = () => face - fh / 2 >= axis + r + GAP_TIGHT - E && Math.hypot(mid - tick, face - axis - end) >= fw / 2 + GAP_TIGHT - E; // the line, and the stroke at its end
+      if (above && !clear()) { face = height / 2 - MARGIN_TIGHT - fh / 2; const set = (t) => { end = t; axis = Math.min(axis, MARGIN_TIGHT + t - height / 2); }; set(h); if (!clear()) set(TICK_MIN / 2); } // both to the edge
+      if (fh > tallest + E || (above && !clear()) || room - fw - textWidth(text, TEXT) < 2 - E) { front = false; end = h; axis = -(tall + gapY + TICK) / 2 + h; }
+      side = sideView({ ...v, head: 2 * end }, x, axis, L, drawn).map((p) => [p]); words = write(text, TEXT, x, foot); if (front) seen = headFront(s, W - fw / 2, face); else frontless([[x, axis - r, x + drawn, axis + r], [x, axis - end, x + LINE, axis + end], [x + drawn - LINE, axis - end, x + drawn, axis + end]], x, foot);
+      if (drawn < L) tooLong(L, L, drawn);
+    } else if (shaped && !item.beside && v.d + gapY + tall <= 2 * rim + E && rim - tall - gapY - r + h <= tallest / 2 + E) { // the shank fits under the text: side view below, front view to the right of the text
+      shorten(W - start);
+      const drawn = Math.min(under, W - u), above = asked && W - fw - GAP_FRONT < e, w = textWidth(text, TEXT); // above: the shank runs on under the front view
+      const free = rim - (h + r + gapY + tall) / 2, slim = (height - h - r - gapY - tall) / 2, tight = (height - h - r - GAP_TIGHT - fh) / 2;
+      let foot = rim - Math.max(0, free) - tall + tail, axis = foot - tail - gapY - r, low = -rim;
+      if (free < -E && slim >= MARGIN_TIGHT - E) { foot = height / 2 - slim - tall + tail; axis = foot - tail - gapY - r; low = axis - h; } // a slightly smaller white edge saves the head
+      let face = Math.min(Math.max(foot + TEXT / 2, above ? axis + r + gapY + fh / 2 : -99), top - fh / 2), front = asked && (!above || fh <= TEXT || top - fh - gapY >= axis + r - E);
+      if (above && fh > TEXT && tall === TEXT && tight >= MARGIN_TIGHT - E) { front = true; face = height / 2 - tight - fh / 2; axis = face - fh / 2 - GAP_TIGHT - r; low = axis - h; foot = Math.min(top - TEXT, face - TEXT / 2); }
+      if (!above && fh > TEXT + 1.5) face = 0; // a big head stands beside the shank as well
+      if (fh > tallest + E || W - fw - (start + w) < 2 - E) front = false; // closer than 2 mm the head reads as one more zero
+      const missing = low - (axis - h);
+      if (missing > E || drawn < under) { // the part is not whole: beside the text it may be
+        const o = drawLabel({ ...item, beside: true }, height, width); if (!o.losses.some((l) => [...CUTS, "text cut"].includes(l.word))) return o;
+      }
+      side = view(v, x, axis, under, drawn).map(([p, ...white]) => [cutBelow(p, low), ...white]); words = write(text, TEXT, start, foot);
+      if (front) seen = headFront(s, W - fw / 2, face); else frontless([[x, axis - h, u, axis + h], [u, axis - r, u + drawn, axis + r]], start, foot);
+      if (missing > E) headCut(missing);
+      if (drawn < under) tooLong(L, under, drawn);
+    } else { // side view to the right of the text, the head from the front between them, or the tool hole alone
+      shorten(room - v.height - GAP_X - 4); const w = textWidth(text, TEXT), left = (apart) => { const free = room - v.height - GAP_X - w - (apart ? size(false)[0] + apart : 0); return under > free && under <= free + 0.1 ? under : free; }; // 0.1 is not worth a cut
+      const face = asked && under <= left(0) + E && seat(true, [], [-W, -TEXT / 2, -W + w, TEXT / 2], W - v.height - under - GAP_X), /* the whole part first, then its tool hole */ apart = !face && keyed && holeGaps.find((g) => left(g) >= (under <= left(0) + E ? under : Math.min(under, 4)) - E), hole = apart && seat(false, [], [-W, -TEXT / 2, -W + w, TEXT / 2], W - v.height - Math.min(under, left(apart)) - GAP_X), drawn = Math.min(under, left(hole ? apart : 0)), over = v.head - tallest, axis = over > E ? tallest / 2 - h : 0;
+      side = view(v, W - v.height - drawn, axis, under, drawn).map(([p, ...white]) => [cutBelow(p, -tallest / 2), ...white]); words = write(text, TEXT, x, -TEXT / 2);
+      if (face) seen = face; else if (!holeOnly(hole)) noFront();
+      if (over > E) headCut(over);
+      if (drawn < under) tooLong(L, under, drawn);
+    }
+  } else if (kind === "nut" || kind === "washer") {
+    const wide = kind === "nut" ? (2 * s.flats) / Math.sqrt(3) : s.outer, tall = kind === "nut" ? s.flats : s.outer;
+    const over = tall - tallest, y = over > 0 ? tallest / 2 - tall / 2 : 0, left = room - wide - GAP_X;
+    if (textWidth(text, TEXT) > left && item.short) { notes.push(`No room for the word "${text.split(" ")[1]}" beside the real size, so the label says ${item.short}.`); text = item.short; }
+    shorten(left);
+    if (over > E) { cut = true; lose("cut", `${mm(tall)} mm is taller than the label: ${mm(over)} mm is cut off at the zigzag.`); }
+    side = [(kind === "nut" ? nut : washer)(s, W - wide, y, -tallest / 2)]; words = write(text, TEXT, -W, -TEXT / 2);
+  }
+  if (kind === "text") {
+    if (textWidth(text, TEXT) > room) {
+      const full = text; while (textWidth(text, TEXT) > room) text = text.slice(0, -1).trimEnd();
+      cut = true; lose("text cut", `Too long: capitals would be smaller than ${TEXT} mm. "${full.slice(text.length).trim()}" is left out.`);
+    }
+    words = large(text, height, room);
+  }
+  if (item.kind === "screw" && (item.side ?? "shape") === "shape" && !item.beside && losses.some((l) => CUTS.includes(l.word))) { // the lines show the real length where the full shape would be cut
+    const note = "No room for the full shape: length and width only, at real size.", o = drawLabel({ ...item, side: "lines", notes: [...(item.notes || []), note] }, height, width);
+    if (!o.losses.length && o.mode === "lines") return o;
+  }
+  if (item.side === "outline" && losses.length && s.shape !== "none") { // no room for the head from the side: the lines alone, if less is missing then
+    const o = drawLabel({ ...item, side: "lines" }, height, width), note = "No room for the head from the side: length and width only."; if (o.losses.length < losses.length || losses.some((l) => ["head cut", "too big"].includes(l.word))) { const own = (item.notes || []).length; return { ...o, notes: [...o.notes.slice(0, own), note, ...o.notes.slice(own)], losses: [{ word: "no head from the side", note }, ...o.losses] }; }
+  }
+  const first = losses.map((l) => l.note), rest = notes.filter((n) => !first.includes(n)), given = rest.splice(0, (item.notes || []).length); // what is missing comes first
+  if (losses.some((l) => l.word === "head cut") && losses.some((l) => l.word === "shortened")) { first.splice(0, first.length, `Too long for the label, and the head is too wide: ${mm(item.length)} mm long, the head is ${mm(v.head)} mm wide.`, ...losses.filter((l) => !["head cut", "shortened"].includes(l.word)).map((l) => l.note)); rest.length = 0; for (const l of losses) if (["head cut", "shortened"].includes(l.word)) l.note = first[0]; }
+  notes.splice(0, notes.length, ...given, ...first, ...rest);
+  return { ...item, notes, losses, alone, mode, kind, label: text, side, front: seen, words, art: [...side, ...seen, ...words], cut, height, width };
+}
+
+/** What shows this part whole when its drawing is not: { lines: true } = as length and width on this label, { width } = on a wider label. */
+export function ways(item, height, width = LABEL.width) {
+  const whole = (it, w) => { const o = drawLabel(it, height, w); return !o.losses.length && o.mode === (it.side ?? "shape"); }; const now = drawLabel(item, height, width); if (item.kind !== "screw" || (!now.losses.length && now.mode === (item.side ?? "shape"))) return {};
+  return { ...(now.mode !== "lines" && ["shape", "outline"].includes(item.side ?? "shape") && whole({ ...item, side: "lines" }, width) ? { lines: true } : {}), ...(((w) => (w ? { width: w } : {}))(WIDTHS.find((w) => w > width && whole(item, w)))) };
+}
+
+// ---------- meshes
+export function roundRect(w, h, r, n = 6) {
+  const out = [];
+  [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].forEach(([sx, sy, q]) => { for (let i = 0; i <= n; i++) { const a = ((q + i / n) * Math.PI) / 2; out.push([sx * (w / 2 - r) + r * Math.cos(a), sy * (h / 2 - r) + r * Math.sin(a)]); } });
+  return out;
+}
+const area = (r) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
+const inside = ([x, y], r) => r.reduce((c, [ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay) ? !c : c; }, false);
+const turn = (r, ccw) => (area(r) > 0 === ccw ? r : [...r].reverse());
+const snap = (v) => Math.round(v * 1e4) / 1e4;
+
+class Mesh {
+  constructor() { this.v = []; this.t = []; this.at = new Map(); }
+  point(x, y, z) { const k = `${snap(x)},${snap(y)},${snap(z)}`; let i = this.at.get(k); if (i === undefined) { i = this.v.length; this.at.set(k, i); this.v.push([snap(x), snap(y), snap(z)]); } return i; }
+  /** Side wall. A counter-clockwise ring has its material inside. */
+  wall(ring, z0, z1) { ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], a = this.point(...p, z0), b = this.point(...q, z0), c = this.point(...q, z1), d = this.point(...p, z1); this.t.push([a, b, c], [a, c, d]); }); }
+  /** Flat face with holes, seen from above or from below. */
+  face(rings, z, up) {
+    const pts = rings.flat(), holes = []; let n = rings[0].length;
+    for (const r of rings.slice(1)) { holes.push(n); n += r.length; }
+    // earcut turns all triangles the same way: look at the whole face, a flat sliver alone has no clear direction
+    const tris = closeGaps(pts, rings, triples(earcut(pts.flat(), holes))), ccw = tris.reduce((s, t) => s + area(t.map((i) => pts[i])), 0) > 0;
+    for (const [a, b, c] of tris) this.t.push((ccw === up ? [a, b, c] : [a, c, b]).map((i) => this.point(...pts[i], z)));
+  }
+}
+const triples = (l) => { const out = []; for (let i = 0; i < l.length; i += 3) out.push([l[i], l[i + 1], l[i + 2]]); return out; };
+/** earcut leaves out points that lie on a straight line. The walls do use them, so split the triangles there: no gaps. */
+function closeGaps(pts, rings, tris) {
+  const key = (a, b) => (a < b ? `${a} ${b}` : `${b} ${a}`), rim = new Set(); let o = 0;
+  for (const r of rings) { r.forEach((_, i) => rim.add(key(o + i, o + ((i + 1) % r.length)))); o += r.length; }
+  for (let again = true; again;) {
+    again = false; const count = new Map();
+    for (const t of tris) for (let i = 0; i < 3; i++) { const k = key(t[i], t[(i + 1) % 3]); count.set(k, (count.get(k) || 0) + 1); }
+    for (let n = 0; n < tris.length && !again; n++) for (let i = 0; i < 3 && !again; i++) {
+      const a = tris[n][i], b = tris[n][(i + 1) % 3], c = tris[n][(i + 2) % 3], k = key(a, b);
+      if (count.get(k) !== 1 || rim.has(k)) continue;
+      const [p, q] = [pts[a], pts[b]], l2 = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2;
+      let best = -1, bt = 2;
+      pts.forEach((m, j) => {
+        if (j === a || j === b) return;
+        const t = ((m[0] - p[0]) * (q[0] - p[0]) + (m[1] - p[1]) * (q[1] - p[1])) / l2, off = Math.abs((m[0] - p[0]) * (q[1] - p[1]) - (m[1] - p[1]) * (q[0] - p[0])) / Math.sqrt(l2);
+        if (t > 1e-9 && t < 1 - 1e-9 && off < 1e-6 && t < bt) { best = j; bt = t; }
+      });
+      if (best >= 0) { tris.splice(n, 1, [a, best, c], [best, b, c]); again = true; }
+    }
+  }
+  return tris;
+}
+
+/** Meshes of one label as printed: front face down on the bed, so it reads the right way round when it is turned over. */
+export function labelMeshes({ art, height, width = LABEL.width, clip = CLIP }) {
+  const L = LABEL, { thickness, grooveDepth: g } = clip, to = thickness - clip.grooveFromBack, from = to - clip.grooveHeight, down = (r) => r.map(([x, y]) => [x, -y]);
+  const shapes = art.map((rings) => rings.map(down));
+  const outer = turn(roundRect(width, height, L.radius), true), inner = turn(roundRect(width - 2 * g, height - 2 * g, L.radius), true);
+  const body = new Mesh(), inlay = new Mesh();
+  const within = (hole) => shapes.filter((s) => s[0] !== hole && inside(s[0][0], hole)).map((s) => s[0]); // a shape inside the hole of another one: the socket in the head
+  const nested = new Set(shapes.flatMap((s) => s.slice(1).flatMap(within)));
+  body.face([outer, ...shapes.map((s) => s[0]).filter((r) => !nested.has(r))], 0, false); // front, open where the writing goes in
+  if (g) { body.wall(outer, 0, from); body.face([outer, inner], from, true); body.wall(inner, from, to); body.face([outer, inner], to, false); body.wall(outer, to, thickness); } else body.wall(outer, 0, thickness); // no groove: a smooth edge
+  body.face([outer], thickness, true);
+  for (const rings of shapes) {
+    rings.forEach((r, i) => { body.wall(turn(r, i > 0), 0, L.inlay); inlay.wall(turn(r, i === 0), 0, L.inlay); if (i) body.face([r, ...within(r)], 0, false); });
+    body.face(rings, L.inlay, false); inlay.face(rings, 0, false); inlay.face(rings, L.inlay, true);
+  }
+  return { body: { v: body.v, t: body.t }, inlay: { v: inlay.v, t: inlay.t } };
+}
+
+// ---------- plate: fits every bed from 180 x 180 up
+export const PLATE = { columns: 4, rows: 10, gap: 3 };
+const columns = (width) => Math.min(PLATE.columns, Math.floor(173 / (width + PLATE.gap)));
+export const plateMax = (height, width = LABEL.width) => columns(width) * Math.min(PLATE.rows, Math.floor(173 / (height + PLATE.gap)));
+export function platePositions(n, height, width = LABEL.width) { // middle of each label, first one at the back left, around 0, 0
+  const k = columns(width), c = Math.min(n, k), rows = Math.ceil(n / k), dy = height + PLATE.gap;
+  return Array.from({ length: n }, (_, i) => [((i % k) - (c - 1) / 2) * (width + PLATE.gap), ((rows - 1) / 2 - Math.floor(i / k)) * dy]);
+}

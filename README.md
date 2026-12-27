@@ -1,0 +1,89 @@
+# NormTag: screw labels for Gridfinity bins
+
+Choose screws, nails, nuts and washers, or give your own sizes, and download printable labels in two colours. The part on each label is drawn at its real size. The page is static: everything is made in the browser, nothing is sent anywhere.
+
+**Open it: https://samhardi.github.io/normtag/**
+
+![The page](docs/preview.jpg)
+
+- Label shape: [Cullenect Labels](https://github.com/CullenJWebb/Cullenect-Labels) v2 by Cullen J Webb (MIT), 36 x 11 x 1.2 mm.
+- Label size: 36, 78, 120 or 162 mm wide, for bins of 1 to 4 units (42 x units - 6), or any width from 15 to 170 mm. 11 mm high, or any height from 9 to 30 mm. 11.15 mm is offered for a firmer hold: the ribs of the slot stand 10.9 mm apart, so they grip a slightly higher label more.
+- For bins with another slot: thickness of the label, and depth, height and place of the groove that clicks behind the ribs.
+- Threads M2 to M6. Screw heads: socket cap (hex ISO 4762, Torx ISO 14579), button (ISO 7380-1, from M3), pan (Phillips ISO 7045, Torx ISO 14583, slot ISO 1580), countersunk (hex ISO 10642, Phillips ISO 7046-1, Torx ISO 14581, slot ISO 2009), cheese (slot ISO 1207), hex (ISO 4017). Nuts (ISO 4032), washers (ISO 7089), and plain text.
+- Screws for wood (3 to 6 mm: Torx chipboard screws, Phillips DIN 7997 from 2.5) and drywall (3.5 to 4.8 mm, DIN 18182-2), with a pointed tip.
+- Nails: flat head and lost head (EN 10230-1), large head for roofing felt, and drywall nails (DIN 18182-2).
+- One part in several lengths at once: tick the lengths, one label is made for each. Those already in the list are not added twice.
+- Side view: the full shape, the head as an outline with a line for the shank (the stroke at its end is as high as the shank is thick), thin lines for length and width (the width is the letter I at the head, the length goes from its left end to the last stroke), for one of them, or nothing. Front view: the head and its tool hole, the tool hole only, or nothing. A screw can also have no head.
+- Custom sizes for parts that are not standard, with a drawing that shows what to measure. Tool holes: hex, Torx, Phillips, square, slot or none.
+- The list as text, one label per line, to change, add or delete lines by hand: `M3x6, 8, 10`, `4x40 wood`. The labels follow at once. What words cannot say stands in brackets with the names of the JSON, as in `M3x20 button [side lines, headWidth 7]`. Shop names (SHCS, button head cap screw), standard numbers (DIN 912, ISO 7380), cells from a spreadsheet and numbers of pieces are understood too. JSON pasted there becomes lines, for scripts and AI agents, see below.
+- Undo for every change, also for "Remove all". The list is kept in the browser.
+- Files: 3MF for Bambu Studio and OrcaSlicer (filament 1 = label, filament 2 = writing), and STL files for other slicers. More labels than one plate holds give a zip with one file for each plate.
+- The front view is always to the right of the text. Where the whole head has no room, the tool hole is drawn alone, still at its real size. If even that does not fit, the page says so: use lines for the side view, or a higher label.
+- A part that would be cut under the text is drawn beside it when it fits there whole. A screw that would still be cut is drawn as lines, length and width at real size, when these fit whole. What does not fit either way is cut at a zigzag edge and reported on the page, with a way out: draw it as lines, or use wider labels. Pointed parts are broken in the middle, so the tip stays.
+
+The head as an outline follows ISO 6410-3 (simplified screws: outline of the head, no chamfers, no shape of the tip). A line along the axis with strokes across it is how ISO 5845-1 draws fasteners in symbols. Putting the two together, and a stroke as high as the shank, is our own choice. A head too thin for white inside is black.
+
+What the sources do not say: chipboard screws have no standard, so their heads are the largest that makers sell. The norms do not give the height of nail heads and drywall screw heads, so these are drawn after maker drawings or by eye. Large nail heads and drywall nails were found in one source only, with the smallest head allowed.
+
+Not printed yet: sizes, meshes and slicing are checked, the click and the look of a real print are not.
+
+## Run it here
+
+    python3 -m http.server 8137 --bind 127.0.0.1 --directory site
+
+Then open http://localhost:8137.
+
+## JSON
+
+```json
+{
+  "labelHeight": 11,
+  "labels": [
+    { "type": "screw", "thread": "M3", "length": 20, "head": "pan", "drive": "torx" },
+    { "type": "screw", "use": "wood", "diameter": 4, "length": 40, "drive": "torx" },
+    { "type": "nail", "diameter": 2.5, "length": 50, "head": "flat", "side": "lines" },
+    { "type": "screw", "thread": "M5", "length": 30, "head": "cap", "drive": "hex", "side": "length", "front": "hole" },
+    { "type": "screw", "length": 16, "head": "pan", "shank": 3.5, "headWidth": 7, "headHeight": 2.6, "drive": "torx", "driveWidth": 3.35, "text": "Hinge" },
+    { "type": "nut", "thread": "M4" },
+    "M3x12"
+  ]
+}
+```
+
+A thread, or a diameter for nails, wood and drywall screws, sets every size from the standard. A size that is given replaces it. Wrong entries are named one by one, such as `labels[2].head: must be one of cap, button, pan, countersunk, cheese, hex, bugle, none`. The button "Copy the guide" copies all keys and limits as text. They live in `KEYS` in `site/spec.js`. `labelWidth` and `clip` are optional: `"labelWidth": 78, "clip": { "thickness": 1.2, "grooveDepth": 0.2, "grooveHeight": 0.6, "grooveFromBack": 0.2 }`. `side` is `shape`, `outline`, `lines`, `length`, `width` or `none`; `front` is `true`, `"hole"` or `false`.
+
+## Files
+
+| | |
+|---|---|
+| `site/fasteners.js` | sizes with their sources |
+| `site/spec.js` | description of a label: standard and own sizes, checks, short texts, JSON |
+| `site/app.js` | the page |
+| `site/draw.js` | everything drawn as SVG: labels, ruler, drawings with letters |
+| `site/tables.js` | the tables of sizes |
+| `site/picker.js` | drop-down list with drawings |
+| `site/label.js` | drawing of a label, meshes, plate |
+| `site/files.js` | 3MF, STL and zip |
+| `site/font.js` | letters, made by `tools/build_font.py` from Barlow Condensed Medium |
+| `site/vendor/` | earcut 3.3.0 (ISC), the font (SIL OFL 1.1) and the licence texts of others |
+
+## Tests
+
+`node --test tests/*.test.mjs` needs only Node. The other checks need Python with trimesh, manifold3d, shapely and lxml:
+
+- `tests/make.mjs OUT "list or JSON" 11` writes the same files as the page
+- `tests/check_mesh.py [78x1.6] FILE.3mf` checks the meshes with a second program, width x thickness if they are not 36 x 1.2
+- `tests/slice_x2d.py` and `tests/toolpaths.py` wrap a plate in printer settings for a test slice and look at the first layer
+
+Every push to `main` runs the tests and then puts `site/` online, see `.github/workflows/pages.yml`.
+
+## Licence
+
+NormTag, Copyright (C) 2026 SamHardi. Licence: [AGPL-3.0-only](LICENSE), with two additional terms in [NOTICE.md](NOTICE.md). In short, the texts themselves are what counts:
+
+- You may use, change and share NormTag. If you share a changed version, or let others use it over a network, give them its source code under the same licence. If you put your own version online, make its "Source code" link go to your code.
+- Keep the line "Based on NormTag by SamHardi" visible in your version.
+- The labels and files you make with it are yours, also to sell, without credit.
+- There is no warranty.
+
+earcut (ISC), Barlow Condensed (SIL OFL 1.1) and Cullenect Labels (MIT) keep their own licences, see NOTICE.md.
