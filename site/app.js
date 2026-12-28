@@ -1,12 +1,12 @@
 // NormTag, Copyright (C) 2026 SamHardi. AGPL-3.0-only, see LICENSE and NOTICE.md
-import { SIZES, HEADS, USES, SHAPES, NAILS, DRIVES, ALSO, ALSO_HEAD, THREADS, SPECIAL, BITS, EYE, from, bitName, largestHole, smallestHole } from "./fasteners.js";
+import { SIZES, HEADS, USES, SHAPES, NAILS, RINGS, SET, INSERTS, DRIVES, ALSO, ALSO_HEAD, THREADS, SPECIAL, BITS, EYE, from, bitName, largestHole, smallestHole } from "./fasteners.js";
 import {
-  KEYS, SIDES, by, standard, full, isCustom, otherBit, check, same, codeSays, inLengths, autoText, toItem, sizeOf, describe,
+  KEYS, SIDES, by, standard, threadsOf, largestEnd, full, isCustom, otherBit, check, same, codeSays, inLengths, autoText, toItem, sizeOf, describe,
   listSpecs, sorted, ORDERS, looksCounted, hasPieces, lookalikes, partName, readJson, writeJson, writeList, agentGuide, usualSize, usualClip, checkSize, CLIP_KEYS, readLink, writeLink,
 } from "./spec.js";
 import { picker } from "./picker.js";
 import {
-  drawLabel, ways, shortest, sideView, sizeLines, headLines, lengthLine, widthLine, headFront, inHead, arrange,
+  drawLabel, ways, shortest, sideView, sizeLines, headLines, lengthLine, widthLine, headFront, inHead, nut, squareNut, washer, springWasher, lockSide, arrange,
   LABEL, CLIP, HEIGHT, WIDTH, LETTERS, MARGIN, WIDTHS, BINS, TAPES, BED, BEDS, bedSize, UNIT,
 } from "./label.js";
 import { make3mf, makeStl } from "./files.js";
@@ -256,10 +256,11 @@ function render() {
   showSize(); tally(); keep(); if (!$("paste").hidden && boxed !== labels) box(); // changed outside the box
 }
 
+const ALSO_KIND = { lock: "nyloc nylon locknut self-locking din 985", square: "din 562 557", spring: "split lock grower din 127", insert: "threaded heat set brass" };
 /** Hides the labels that do not have every word of the search. The one that is open stays. */
 function sift() {
   const asked = $("find").value.toLowerCase().replace(/(\d),(?=\d)/g, "$1.").replace(/(\d)\s*mm\b/g, "$1").split(/\s+/).filter(Boolean); let shown = 0;
-  labels.forEach((l, i) => { const li = $("labels").children[i], name = li.querySelector("span"), all = `${l.type} ${l.type === "screw" ? (l.use ?? "machine bolt") : ""} ${full(l).drive === "hex" ? "allen" : ""} ${name.title} ${name.textContent}`.toLowerCase(); li.hidden = i !== editing && !asked.every((w) => all.includes(w)); shown += !li.hidden; });
+  labels.forEach((l, i) => { const li = $("labels").children[i], name = li.querySelector("span"), all = `${l.type} ${l.type === "screw" ? (l.use ?? "machine bolt") : ""} ${full(l).drive === "hex" ? "allen" : ""} ${ALSO_KIND[full(l).kind ?? l.type] ?? ""} ${l.head === "none" ? ALSO_HEAD.none : ""} ${name.title} ${name.textContent}`.toLowerCase(); li.hidden = i !== editing && !asked.every((w) => all.includes(w)); shown += !li.hidden; });
   const n = labels.length; $("count").textContent = !n ? "Your labels" : sample ? count(n, "example") : asked.length ? `${shown} of ${count(n)}` : count(n); $("empty").firstElementChild.textContent = n ? "No label has these words." : "No labels yet."; $("find-clear").hidden = !n; $("empty").hidden = shown > 0; $("clear").textContent = shown < n ? `Clear all ${n}` : "Clear all"; document.querySelector(".list").classList.toggle("sought", asked.length > 0);
   $("heads").hidden = !shown; columns(); showOrder(); if (picking) picked();
   $("plates").textContent = sample ? "Your first label takes their place." : "";
@@ -306,12 +307,13 @@ document.addEventListener("pointerdown", (e) => { if (!$("orders").hidden && !e.
 const OWN = { // sizes that can be given, in the order of the letters
   screw: [["headWidth", "Head width"], ["headHeight", "Head height"], ["shank", "Diameter"], ["length", "Length"], ["driveWidth", "Hole width"]],
   nail: [["headWidth", "Head width"], ["headHeight", "Head height"], ["shank", "Diameter"], ["length", "Length"]],
-  nut: [["flats", "Across flats"], ["hole", "Diameter"]],
+  nut: [["flats", "Across flats"], ["hole", "Diameter"], ["nutHeight", "Height"]],
   washer: [["outer", "Outer diameter"], ["hole", "Hole"]],
+  insert: [["outer", "Outer diameter"], ["hole", "Diameter"], ["length", "Length"]],
 };
 const M = THREADS.map((t) => `M${t}`);
 const GROUPS = { // lists that go together, and what was chosen last in each
-  metal: { head: "cap", sizes: () => (type() === "washer" ? M.filter((m) => SIZES[m.slice(1)].outer) : M), size: "M3", length: 16, lengths: [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 30, 35, 40, 45, 50, 60, 70, 80] },
+  metal: { head: "cap", sizes: () => (RINGS[type()] ? threadsOf(type(), kinds[type()]) : type() === "screw" && $("use").value === "set" ? THREADS.filter((t) => SET.hex.sizes[t]) : THREADS).map((t) => `M${t}`), size: "M3", length: 16, lengths: [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 30, 35, 40, 45, 50, 60, 70, 80] },
   wood: { head: "countersunk", sizes: () => USES.wood.sizes, size: 4, length: 30, lengths: [12, 15, 16, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100] },
   drywall: { head: "bugle", sizes: () => USES.drywall.sizes, size: 3.5, length: 25, lengths: [25, 35, 45, 55, 70, 90, 110, 130] },
   nail: {
@@ -319,6 +321,9 @@ const GROUPS = { // lists that go together, and what was chosen last in each
     lengths: [15, 20, 25, 27, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 125, 140, 160],
   },
 };
+const usualLength = (thread) => INSERTS.sizes[thread.slice(1)]?.[2][0] ?? 5;
+GROUPS.insert = { sizes: () => threadsOf("insert").map((t) => `M${t}`), size: "M3", length: usualLength("M3"), get lengths() { return (INSERTS.sizes[this.size.slice(1)]?.[2] ?? []).toSorted((a, b) => a - b); } };
+const kinds = { nut: "hex", washer: "plain" }; // the kind of nut and of washer in the form
 const VIEWS = { screw: { side: "auto", front: "auto" }, nail: { side: "auto", front: "auto" } }; // how screws and nails are shown
 let mine = null, usualMine = null; // the width and height of the label in the form, null = those of the whole list. usualMine = what it was before a label was opened
 /** The size of the label that is shown. In the box it is the size of the list. */
@@ -333,7 +338,7 @@ const option = (value, text) => el("option", { value }, text);
 const num = (id) => ($(id).value === "" ? undefined : +$(id).value);
 const type = () => document.querySelector("[name=type]:checked").value, custom = () => $("custom").checked && type() !== "text";
 const turned = () => type() === "screw" || type() === "nail"; // seen from the side
-const group = () => (type() === "nail" ? "nail" : type() === "screw" ? $("use").value : "metal"), metric = () => group() === "metal";
+const group = () => (type() === "nail" ? "nail" : type() === "screw" ? $("use").value.replace("set", "metal") : type() === "insert" ? "insert" : "metal"), metric = () => ["metal", "insert"].includes(group());
 
 /** Few choices stand side by side instead of in a list. The select stays the place where the value is. */
 function chips(select) {
@@ -345,21 +350,25 @@ function chips(select) {
       box.dataset.of = list.map((o) => o.value).join();
       box.replaceChildren(...list.map((o) => el("label", {}, el("input", { type: "radio", name: `${select.id}-chip`, value: o.value }), o.text.replace(" mm", ""))));
     }
-    for (const i of box.querySelectorAll("input")) i.checked = i.value === select.value;
+    for (const [n, i] of box.querySelectorAll("input").entries()) { i.checked = i.value === select.value; i.disabled = list[n].disabled; }
   };
 }
 const showUse = chips($("use")), showThread = chips($("thread"));
 
+/** The kinds of nuts and washers, each with its drawing. */
+const KIND_ICONS = { hex: (s) => nut(s, 0, 0), lock: (s) => lockSide(s, 0, 0, true), square: (s) => squareNut(s, 0, 0), plain: (s) => washer(s, 0, 0), spring: (s) => springWasher(s, 0, 0) };
+for (const [type, all] of Object.entries(RINGS)) $(`${type}-kinds`).append(...Object.entries(all).map(([k, { name }]) => { const s = toItem({ type, kind: k, thread: "M3" }).s, w = k === "lock" ? s.high : s.flats ?? s.outer; return el("label", {}, el("input", { type: "radio", name: `${type}-kind`, value: k }), little([KIND_ICONS[k](s)], w, 7), name); }));
 const setLength = picker($("length"), { search: false }), setBit = picker($("bit"), { search: false }), setHead = picker($("head")), setDrive = picker($("drive")), setSide = picker($("side")), setFront = picker($("front")), setLetters = picker($("letters"), { search: false });
 let shown = ""; // the group whose lists are in the form
 /** Fills the lists of sizes and lengths. Every group remembers its own choice. A size that is not in the list, from JSON, is added to it. */
 function fill(thick, length) {
-  const name = group(), g = GROUPS[name], list = [...g.sizes()]; g.size = thick ?? g.size; g.length = length ?? g.length;
+  const name = group(), g = GROUPS[name], list = [...g.sizes()]; if (thick !== undefined) g.want = thick; g.size = thick ?? g.want ?? g.size; g.length = length ?? g.length; // want: the size that was asked for, for when a kind that has it comes back
   if (!list.includes(g.size)) {
     if (thick !== undefined) list.push(g.size); else { const far = (a) => Math.abs(String(a).replace("M", "") - String(g.size).replace("M", "")); g.size = list.reduce((a, b) => (far(b) < far(a) ? b : a)); }
-    if (name !== "metal") list.sort((a, b) => a - b);
+    if (!metric()) list.sort((a, b) => a - b);
   }
-  $("thread").replaceChildren(...list.map((s) => option(s, name === "metal" ? s : `${s} mm`))); $("thread").value = g.size;
+  const every = metric() ? M : list; // the sizes that this kind does not have stay, greyed
+  $("thread").replaceChildren(...every.map((s) => { const o = option(s, metric() ? s : `${s} mm`); o.disabled = !list.includes(s); return o; })); $("thread").value = g.size;
   if (name !== shown || length !== undefined) {
     setLength([...g.lengths.map((l) => ({ value: String(l), name: `${l} mm` })), { value: "other", name: "Other…" }], g.lengths.includes(g.length) ? String(g.length) : "other"); $("other").value = g.length;
   }
@@ -370,8 +379,8 @@ const thick = () => (metric() ? SIZES[$("thread").value.slice(1)].d : +$("thread
 const pickedLength = () => ($("length").value === "other" ? num("other") : +$("length").value);
 /** Side and front view, only where they are not the usual ones. */
 function pictures() {
-  const { side, front } = VIEWS[type()], hole = type() === "screw" && $("drive").value !== "none", bare = $("head").value === "none";
-  return { ...(side === "auto" ? {} : { side }), ...(bare || front === "auto" || (["hole", "inside"].includes(front) && !hole) ? {} : { front: { head: true, hole: "hole", inside: "inside", none: false }[front] }) };
+  const { side, front } = VIEWS[type()], hole = type() === "screw" && $("drive").value !== "none", bare = $("head").value === "none" && !hole;
+  return { ...(side === "auto" ? {} : { side }), ...(bare || front === "auto" || (["hole", "inside"].includes(front) && !hole) || (front === "inside" && $("head").value === "none") ? {} : { front: { head: true, hole: "hole", inside: "inside", none: false }[front] }) };
 }
 const wordy = () => type() === "text" || shows === "text"; // a label with only text
 const letterKey = () => (wordy() ? "letters" : "beside"); // the height is kept apart for labels with only text and for those with a drawing: large letters leave no room for a drawing
@@ -383,9 +392,9 @@ const coded = () => { const says = $("code-text").value.trim(); return style.cod
 const content = () => ({ ...(shows === "both" || type() === "text" ? {} : { show: shows }), ...lettered(), ...coded() }); // for the label: only where it is not both
 /** The part without its length and own sizes. */
 function base() {
-  if (!turned()) return { type: type(), ...sized(), ...content() };
+  if (!turned()) return { type: type(), ...(kinds[type()] && kinds[type()] !== Object.keys(RINGS[type()])[0] ? { kind: kinds[type()] } : {}), ...sized(), ...content() };
   const head = $("head").value, screw = type() === "screw";
-  return { type: type(), ...(screw && !metric() ? { use: group() } : {}), ...sized(), head, ...(screw && head !== "none" ? { drive: $("drive").value, ...(bit && !custom() ? { driveWidth: bit } : {}) } : {}), ...pictures(), ...content() };
+  return { type: type(), ...(screw && !metric() ? { use: group() } : {}), ...sized(), head, ...(screw && (head !== "none" || $("drive").value !== "none") ? { drive: $("drive").value, ...(bit && !custom() ? { driveWidth: bit } : {}) } : {}), ...pictures(), ...content() };
 }
 
 // ---------- lists with drawings
@@ -417,17 +426,21 @@ function headLists() {
     if (h === "round") return { d: 3, head: 6, height: 2.1, shape: h, tip: pointed };
     const [drive, { sizes: { 3: [width, height] } }] = Object.entries(HEADS[h].drives)[0]; return { d: 3, head: width, height, shape: h, drive, tip: pointed };
   };
-  setHead([...heads, "none"].map((h) => ({ value: h, name: SHAPES[h] ?? "None", also: ALSO_HEAD[h], icon: () => headIcon(shape(h)) })), head);
+  setHead([...heads, "none"].map((h) => ({ value: h, name: SHAPES[h] ?? "None", note: h === "none" && !pointed ? "Set screw" : "", also: ALSO_HEAD[h], icon: () => headIcon(shape(h)) })), head);
   const hole = (d) => ({ head: head === "hex" ? 5.5 : 6, shape: head, drive: d, socket: { hex: 2.7, torx: 3.1, cross: 3.4, pozi: 3.8, square: 2.5, slot: 0.95, combo: 3.6, hexpin: 3, torxpin: 3.7, triangle: 2.8, triwing: 4, pentalobe: 3, spanner: 4 }[d] });
-  if (head === "none") return { part: shape(head), front: hole("none"), drive: "none" };
+  if (head === "none") { // a set screw, or a plain rod
+    const has = (d) => d === "none" || any || SET[d].sizes[t], ways = metric() ? [...Object.keys(SET), "none"] : ["none"], drive = ways.includes(tool) && has(tool) ? tool : ways.find(has), end = (d) => ({ ...hole(d), head: 4.6, socket: { hex: 2.3, slot: 0.9 }[d] });
+    setDrive(ways.map((d) => ({ value: d, name: DRIVES[d], off: !has(d), note: !has(d) ? "From M2" : d === "none" ? "Rod" : any ? "" : SET[d].norm, also: ALSO[d], icon: () => face(end(d)) })), drive); toolSizes(SET[drive]?.sizes[t] && [thick(), 0, SET[drive].sizes[t]], drive, "", largestEnd);
+    return { part: { ...shape(head), drive }, front: end(drive), drive };
+  }
   const drives = Object.keys(any ? DRIVES : known[head].drives).filter((d) => any || sizes(head, d)).sort((a, b) => SPECIAL.includes(a) - SPECIAL.includes(b)), usual = standard({ type: "screw", ...(metric() ? {} : { use: group() }), ...sized(), head }).drive;
   const drive = drives.includes(tool) ? tool : drives.includes(usual) ? usual : drives[0], note = (d) => (sizes(head, d) ? from(known[head].drives[d], t).replace("Chipboard screws", "Usual size") : "");
   setDrive(drives.map((d) => ({ value: d, name: DRIVES[d], note: note(d), also: ALSO[d], group: SPECIAL.includes(d) ? "Special and security" : "", icon: () => face(hole(d)) })), drive); toolSizes(sizes(head, drive), drive, note(drive));
   return { part: shape(head), front: hole(drive), drive };
 }
 /** The tools that fit in this head, with the usual one marked. */
-function toolSizes(known, drive, note) {
-  const fits = Object.entries(BITS[drive] ?? {}).filter(([, w]) => known && w <= largestHole(drive, known[0]) && w >= smallestHole(drive)), usual = known?.[2];
+function toolSizes(known, drive, note, largest = largestHole) {
+  const fits = Object.entries(BITS[drive] ?? {}).filter(([, w]) => known && w <= largest(drive, known[0]) && w >= smallestHole(drive)), usual = known?.[2];
   if (usual && !fits.some(([, w]) => w === usual)) { fits.push([`${usual} mm`, usual]); fits.sort(([, a], [, b]) => a - b); }
   if (!fits.some(([, w]) => w === bit)) bit = undefined;
   if (fits.length) setBit(fits.map(([name, w]) => ({ value: String(w), name, note: w !== usual ? "" : note === EYE ? "Suggested" : "Usual" })), String(bit ?? usual)); $("bit-field").dataset.none = fits.length ? "" : "1";
@@ -435,7 +448,8 @@ function toolSizes(known, drive, note) {
 let frontMenu; // the same for the front views
 let sideMenu; // writes the list of side views, with what automatic draws for the part in the form
 function lists() {
-  const { part, front, drive } = headLists(), nail = type() === "nail", view = VIEWS[type()], each = (rings) => rings.map((p) => [p]);
+  const { part, front, drive } = headLists(); if (group() === "metal" && type() === "screw") { const now = part.shape === "none" && drive !== "none" ? "set" : "metal"; if (now !== $("use").value) { $("use").value = now; fill(); } } // a machine screw without a head and with a hole is a set screw
+  const nail = type() === "nail", view = VIEWS[type()], each = (rings) => rings.map((p) => [p]);
   const sides = {
     outline: () => (part.shape === "none" ? each(sizeLines(4.4, 9, 0, 0)) : headLines(part, 0, 0, 9 - part.height)), lines: () => each(sizeLines(4.4, 9, 0, 0)),
     length: () => [[sideView(lengthLine, 0, 0, 9)[0]]], width: () => [[widthLine(5, 4.5, 0)]], none: () => [],
@@ -447,9 +461,9 @@ function lists() {
   }), view.side);
   sideMenu("shape");
   frontMenu = (drawn, off = []) => {
-    const ways = { head: [drive === "none" ? "Head" : "Head + hole", () => face(front)], hole: ["Hole only", () => face(front, false)], inside: ["In the head", () => profile(part, front)], none: ["None", () => little([], 6.6, 6.2)] }, choices = [{ value: "auto", name: "Automatic", note: `Now ${ways[drawn][0].toLowerCase()}`, icon: ways[drawn][1] }];
-    for (const [value, [name, icon]] of Object.entries(ways)) if (!["hole", "inside"].includes(value) || drive !== "none") choices.push({ value, name, off: off.includes(value), note: off.includes(value) ? "No room" : value === "inside" ? "Saves room" : "", icon });
-    setFront(choices, ["hole", "inside"].includes(view.front) && drive === "none" ? "auto" : view.front);
+    const bare = part.shape === "none", ways = { head: [bare ? "End + hole" : drive === "none" ? "Head" : "Head + hole", () => face(front)], hole: ["Hole only", () => face(front, false)], inside: ["In the head", () => profile(part, front)], none: ["None", () => little([], 6.6, 6.2)] }, choices = [{ value: "auto", name: "Automatic", note: `Now ${ways[drawn][0].toLowerCase()}`, icon: ways[drawn][1] }];
+    for (const [value, [name, icon]] of Object.entries(ways)) if ((!["hole", "inside"].includes(value) || drive !== "none") && !(bare && value === "inside")) choices.push({ value, name, off: off.includes(value), note: off.includes(value) ? "No room" : value === "inside" ? "Saves room" : "", icon });
+    setFront(choices, (["hole", "inside"].includes(view.front) && drive === "none") || (bare && view.front === "inside") ? "auto" : view.front);
   };
   frontMenu("head");
 }
@@ -459,8 +473,8 @@ const touched = new Set(); // sizes that were typed. The others follow the stand
 let loose = false, opened, away = {}; // loose = the part being edited has no thread, only sizes. opened = the hole of the washer being edited, that goes with its thread. away = own sizes, for when the switch goes off and on again
 /** The sizes this part has. */
 const owned = () => OWN[type()].filter(([k]) => {
-  if (type() !== "screw") return true; const bare = $("head").value === "none";
-  return !(bare && k.startsWith("head")) && !(k === "driveWidth" && (bare || $("drive").value === "none"));
+  if (type() !== "screw") return k !== "nutHeight" || kinds.nut === "lock";
+  return !($("head").value === "none" && k.startsWith("head")) && !(k === "driveWidth" && $("drive").value === "none");
 });
 const given = () => ({ ...Object.fromEntries([...document.querySelectorAll("#own input")].map((i) => [i.id.slice(4), i.value === "" ? undefined : +i.value])), text: $("own-text")?.value });
 const inLines = (text) => text.split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
@@ -478,11 +492,12 @@ const read = () => ({ ...part(), ...(labels[editing]?.copies ? { copies: labels[
 function part() {
   const t = type(); if (t === "text") { const text = inLines($("words").value), code = coded(); return { type: t, ...(text || !code.codeText ? { text } : {}), ...lettered(), ...code }; } // a code can stand alone
   const text = many() || shows === "drawing" ? "" : inLines($("own-text").value), named = (s) => (text ? { ...s, text } : s);
-  if (!custom()) return named(turned() ? { ...(many() ? ticked().part : base()), length: many() ? shownLength() : pickedLength() } : base());
+  if (!custom()) return named(turned() ? { ...(many() ? ticked().part : base()), length: many() ? shownLength() : pickedLength() } : t === "insert" ? { ...base(), length: pickedLength() } : base());
   const b = base(), norm = standard(b), key = by(b), own = Object.fromEntries(owned().map(([k]) => [k, num(`own-${k}`)])); if (b.drive) own.drive = b.drive;
   const called = !loose && (t === "washer" ? own.hole === norm.hole || own.hole === opened : (own.shank ?? own.hole ?? thick()) === thick()); // another thickness is another thread: do not call it M3
-  const spec = { type: t, ...(b.use ? { use: b.use } : {}), ...(called ? { [key]: b[key] } : {}) };
+  const spec = { type: t, ...(b.use ? { use: b.use } : {}), ...(b.kind ? { kind: b.kind } : {}), ...(called ? { [key]: b[key] } : {}) };
   if (turned()) Object.assign(spec, { length: own.length, head: b.head });
+  if (t === "insert") spec.length = own.length;
   for (const [k, v] of Object.entries(own)) if (k !== "length" && v !== undefined && (!called || k === "drive" || v !== norm[k])) spec[k] = v;
   if (turned()) Object.assign(spec, pictures()); Object.assign(spec, content()); return named(spec);
 }
@@ -558,7 +573,7 @@ const nameOf = (k) => (OWN[type()]?.find(([o]) => o === k)?.[1]) ?? NAMES[k], NA
 /** The sizes of a part, with the names and in the order of the form: [name, what was chosen, mm, its line]. seen = the sizes with a line at the label: they get the same line here, in the same colour and direction. */
 function facts(spec, seen) {
   const f = full(spec), hole = f.drive && f.drive !== "none", bit = hole ? bitName(f.drive, f.driveWidth) ?? "" : "", turned = (head) => [["Diameter", spec.thread, f.shank, "shank"], ["Length", "", f.length, "length"], ["Head", head, f.headWidth, "head"]];
-  const list = { screw: () => [...turned(SHAPES[f.head]), ...(hole ? [["Hole", `${DRIVES[f.drive]}${/mm|^$/.test(bit) ? "" : ` ${bit}`}`, f.driveWidth, "tool"]] : [])], nail: () => turned(NAILS[f.head]?.name), nut: () => [["Diameter", spec.thread, f.hole, "shank"], ["Across flats", "", f.flats, "head"]], washer: () => [...(spec.thread ? [["For screw", spec.thread]] : []), ["Hole", "", f.hole, "shank"], ["Outer diameter", "", f.outer, "head"]], text: () => [] }[spec.type]();
+  const list = { screw: () => [...turned(SHAPES[f.head]), ...(hole ? [["Hole", `${DRIVES[f.drive]}${/mm|^$/.test(bit) ? "" : ` ${bit}`}`, f.driveWidth, "tool"]] : [])], nail: () => turned(NAILS[f.head]?.name), nut: () => [["Diameter", spec.thread, f.hole, "shank"], ["Across flats", "", f.flats, "head"], ...(f.kind === "lock" ? [["Height", "", f.nutHeight, "length"]] : [])], insert: () => [["Diameter", spec.thread, f.hole, "shank"], ["Length", "", f.length, "length"], ["Outer diameter", "", f.outer, "head"]], washer: () => [...(spec.thread ? [["For screw", spec.thread]] : []), ["Hole", "", f.hole, "shank"], ["Outer diameter", "", f.outer, "head"]], text: () => [] }[spec.type]();
   const mark = (size) => { const m = seen.find((x) => x.size === size); return el("i", { class: `dim ${m && ["left", "right"].includes(m.edge) ? "up" : ""} ${m ? "" : "off"}`, "data-size": size ?? "", "aria-hidden": "true" }); };
   return list.filter(([, , v, size]) => v !== undefined || !size).map(([name, kind, v, size]) => el("div", {}, el("dt", {}, ...(seen.length ? [mark(size)] : []), name), el("dd", { class: "kind" }, kind ?? ""), el("dd", {}, v === undefined ? "" : `${v} mm`)));
 }
@@ -586,13 +601,14 @@ function preview() {
   if (document.activeElement !== $("letters-own")) { letterFault = ""; heightWas = style[letterKey()]; } // any other choice puts the last right height back in the field
   const t = type(), own = custom(), lots = many();
   for (const e of document.querySelectorAll("#build [data-for]")) e.hidden = !e.dataset.for.split(" ").includes(t) || (own && "standard" in e.dataset);
-  $("bit-field").hidden ||= $("head").value === "none" || $("bit-field").dataset.none === "1";
-  $("thread-name").textContent = t === "washer" ? (own ? "Closest screw" : "For screw") : own ? "Closest diameter" : "Diameter"; $("thread-help").hidden = own || t === "text";
-  $("thread-help").textContent = t === "washer" ? "Not sure? Measure the hole: a little more than 3\u00a0mm is M3." : t === "nut" ? "Not sure? Measure across the flats: 5.5\u00a0mm is M3." : metric() ? "Not sure? Measure across the thread: a little less than 3\u00a0mm is M3." : t === "nail" ? "Not sure? Measure how thick the nail is, or read the box." : "Not sure? Measure across the thread, where it is widest, or read the box.";
-  if (turned() && $("head").value === "none") $("drive").parentElement.hidden = $("front").parentElement.hidden = true;
+  $("bit-field").hidden ||= $("drive").value === "none" || $("bit-field").dataset.none === "1";
+  $("thread-name").textContent = t === "washer" ? (own ? "Closest screw" : "For screw") : own ? "Closest diameter" : "Diameter"; $("thread-help").hidden = own || t === "text"; $("nut-help").hidden = t !== "nut" || kinds.nut !== "lock"; const less = !own && metric() ? [...$("thread").options].findIndex((o) => !o.disabled) : 0;
+  $("thread-help").textContent = t === "washer" ? "Not sure? Measure the hole: a little more than 3\u00a0mm is M3." : t === "nut" ? "Not sure? Measure across the flats: 5.5\u00a0mm is M3." : t === "insert" ? "Not sure? Measure the screw that fits in it: a little less than 3\u00a0mm is M3." : metric() ? "Not sure? Measure across the thread: a little less than 3\u00a0mm is M3." : t === "nail" ? "Not sure? Measure how thick the nail is, or read the box." : "Not sure? Measure across the thread, where it is widest, or read the box."; if (less > 0) $("thread-help").textContent += ` From ${$("thread").options[less].value}: no size is known here for smaller ones.`;
+  if (t === "screw" && $("head").value === "none") { if ($("drive").value === "none") $("front").parentElement.hidden = true; if (!metric()) $("drive").parentElement.hidden = true; }
+  $("insert-help").hidden = t !== "insert"; for (const k of Object.keys(kinds)) for (const i of $(`${k}-kinds`).querySelectorAll("input")) i.checked = i.value === kinds[k];
   if (turned() && shows === "text") $("side").parentElement.hidden = $("front").parentElement.hidden = true; $("own-words").hidden = t === "text" || lots || shows === "drawing"; const written = t === "text" || shows !== "drawing"; $("type-setting").hidden = !written; if ($("own-text")) $("own-text").rows = Math.min(6, $("own-text").value.split("\n").length); gear();
   $("own").hidden = !own; $("lengths").hidden = !lots; if (lots) lengthBoxes(); $("length").hidden = lots; $("length-name").textContent = lots ? "Lengths, mm" : "Length"; $("other-row").hidden = lots || $("length").value !== "other";
-  $("several").textContent = lots ? "One length only" : "Several lengths at once"; $("several").setAttribute("aria-expanded", lots); $("several").hidden = editing >= 0;
+  $("several").textContent = lots ? "One length only" : "Several lengths at once"; $("several").setAttribute("aria-expanded", lots); $("several").hidden = editing >= 0 || !turned();
 
   const spec = read(), norm = own ? standard(base()) : {}, gap = own && owned().find(([k]) => $(`own-${k}`).value === "" && (norm[k] === undefined || !spec[by(spec)]));
   const none = lots && !ticked().fit.length, bad = gap ? [[gap[0], ""]] : check(spec); faulty = bad.length > 0; tally();
@@ -666,7 +682,7 @@ $("shows").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.relat
 for (const id of ["shows", "gear"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("shows").hidden) { e.stopPropagation(); pop(false); $("gear").focus(); } });
 const views = ({ side, front }) => `${side ?? "auto"} ${front ?? "auto"}`, others = () => { const now = views(pictures()); return labels.filter((l, i) => i !== editing && ["screw", "nail"].includes(l.type) && views(l) !== now); };
 $("alike").addEventListener("click", () => {
-  const n = others().length, { side, front } = pictures(), put = ({ side: a, front: b, ...l }) => ({ ...l, ...(side ? { side } : {}), ...(front === undefined || l.head === "none" ? {} : { front }) });
+  const n = others().length, { side, front } = pictures(), put = ({ side: a, front: b, ...l }) => ({ ...l, ...(side ? { side } : {}), ...(front === undefined || (l.head === "none" && ((l.drive ?? "none") === "none" || front === "inside")) ? {} : { front }) });
   const next = labels.map((l) => (l.type === "screw" || l.type === "nail" ? put(l) : l)); change(next, "the same views for all", `${count(n, "other label")} changed.${lose(losing(next))}`, offer); session++; preview(); $("side").focus({ preventScroll: true });
 });
 
@@ -676,8 +692,9 @@ function fields(spec) {
   loose = spec.type !== "text" && !spec[by(spec)]; opened = spec.type === "washer" ? spec.hole : undefined; document.querySelector(`[name=type][value=${spec.type}]`).checked = true;
   if (spec.type === "text") $("words").value = spec.text ?? "";
   else {
-    const f = full(spec), key = by(spec), norm = standard(spec); if (spec.type === "screw") $("use").value = spec.use ?? "metal";
+    const f = full(spec), key = by(spec), norm = standard(spec); if (spec.type === "screw") $("use").value = spec.use ?? (f.head === "none" && (f.drive ?? "none") !== "none" ? "set" : "metal");
     $("custom").checked = isCustom(spec) || !spec[key]; bit = otherBit(spec) ? spec.driveWidth : undefined;
+    if (kinds[spec.type]) kinds[spec.type] = f.kind ?? Object.keys(RINGS[spec.type])[0];
     if (turned()) { GROUPS[group()].head = f.head; if (spec.type === "screw") tool = f.drive ?? "none"; VIEWS[spec.type] = { side: f.side ?? "auto", front: { true: "head", undefined: "auto", hole: "hole", inside: "inside", false: "none" }[spec.front] }; }
     fill(spec[key] ?? (key === "thread" ? `M${THREADS.find((t) => SIZES[t].d === (f.shank ?? f.hole)) || "3"}` : f.shank), f.length); if (turned()) lists();
     for (const [k] of OWN[spec.type]) if (f[k] !== undefined && f[k] !== norm[k]) touched.add(k); ownFields({ ...f, text: spec.text });
@@ -726,14 +743,14 @@ function leave(told) {
 let typing = ""; // the field that is being typed in: its changes are one step for Undo, every other choice is a step of its own
 $("letters-own").addEventListener("change", () => { if (!letterFault) heightWas = style[letterKey()]; });
 $("build").addEventListener("input", (e) => {
-  const { id, name, value, checked } = e.target, kind = name === "type" || id === "use"; typing = /^(text|number|textarea)$/.test(e.target.type) ? id : ""; if (id === "letters") { letterFault = ""; style = { ...style, typed: value === "other" && letterKey(), [letterKey()]: value === "auto" ? undefined : value === "other" ? style[letterKey()] : +value }; }
+  const { id, name, value, checked } = e.target, ring = Object.keys(kinds).find((k) => name === `${k}-kind`), kind = name === "type" || id === "use" || Boolean(ring); if (ring) kinds[ring] = value; typing = /^(text|number|textarea)$/.test(e.target.type) ? id : ""; if (id === "letters") { letterFault = ""; style = { ...style, typed: value === "other" && letterKey(), [letterKey()]: value === "auto" ? undefined : value === "other" ? style[letterKey()] : +value }; }
   if (id === "letters-own") { const v = +value, ok = v >= LETTERS.min && v <= LETTERS.max; letterFault = ok ? "" : `The height must be from ${LETTERS.min} to ${LETTERS.max} mm.`; style = { ...style, typed: letterKey(), [letterKey()]: ok ? v : heightWas }; }
   if (name === "align") style = { ...style, align: value === "center" ? undefined : value }; if (name === "vertical") style = { ...style, vertical: value === "middle" ? undefined : value }; if (id === "length-more") { const { min, max } = KEYS[type()].length; if (value === "" || (+value >= min && +value <= max)) { $("length-wrong").textContent = ""; e.target.removeAttribute("aria-invalid"); } return; } if (name === "code") style = { ...style, code: value || undefined }; const g = turned() && GROUPS[group()], was = custom(); if (id === "thread" || kind) loose = false; if (answer) idle();
   if (name === "many") { g.many = checked ? [...g.many, +value] : g.many.filter((x) => x !== +value); if (checked) g.length = +value; }
-  if (id === "bit") bit = +value === standard({ ...base(), driveWidth: undefined }).driveWidth ? undefined : +value, delete away.driveWidth; else if (["use", "thread", "head", "drive"].includes(id)) { bit = undefined; if (!was) touched.delete("driveWidth"); }
+  if (id === "bit") bit = +value === standard({ ...base(), driveWidth: undefined }).driveWidth ? undefined : +value, delete away.driveWidth; if (id === "use") { const g = GROUPS.metal; if (value === "set") { if (g.head !== "none") g.was = g.head; g.head = "none"; if (!SET[tool]) tool = "hex"; } else if (value === "metal" && g.head === "none") g.head = g.was ?? "cap"; } if (["use", "thread", "head", "drive"].includes(id)) { bit = undefined; if (!was) touched.delete("driveWidth"); }
   if (id === "head") g.head = value; if (id === "drive") { tool = value; touched.delete("driveWidth"); } if (id === "side" || id === "front") VIEWS[type()][id] = value;
-  if (id === "thread") GROUPS[group()].size = metric() ? value : +value; if (id.startsWith("own-") && id !== "own-text") { const k = id.slice(4); if (value === "") touched.delete(k); else touched.add(k); }
-  if (kind) { if (name === "type") { touched.clear(); away = {}; } fill(); if (value === "text" && !$("words").value) setTimeout(() => $("words").focus()); } else if (id === "head" && type() === "nail") fill(); else if (id === "thread") { showThread(); }
+  if (id === "thread") { const g = GROUPS[group()]; g.want = g.size = metric() ? value : +value; } if (id.startsWith("own-") && id !== "own-text") { const k = id.slice(4); if (value === "") touched.delete(k); else touched.add(k); }
+  if (kind) { if (name === "type") { touched.clear(); away = {}; } fill(); if (value === "text" && !$("words").value) setTimeout(() => $("words").focus()); } else if (id === "head" && type() === "nail") fill(); else if (id === "thread") { if (type() === "insert") fill(undefined, usualLength(value)); showThread(); }
   if (id === "length" && value === "other") $("other").value ||= 20; if ((id === "length" || id === "other") && pickedLength()) GROUPS[group()].length = pickedLength();
   if (turned() && (kind || ["thread", "head", "drive", "custom"].includes(id))) lists();
   if (id === "custom") { if (!was && $("own-text")) away = given(); if (was && bit && away.driveWidth === undefined) { away.driveWidth = bit; touched.add("driveWidth"); } if (was) ownFields(away); }
@@ -1040,7 +1057,7 @@ function choose(only, keys) { // keys = opened with the keyboard: the focus must
 }
 function listed(ticked) {
   $("export-sorting").hidden = $("sorting").hidden; $("export-rows").replaceChildren(...labels.map((spec, i) => {
-    const l = draw(spec), what = describe(spec), on = ticked(spec, i), size = `${l.width} x ${l.height} mm`;
+    const l = draw(spec), what = describe(spec), on = ticked(spec, i), size = `${l.width}\u00a0x\u00a0${l.height}\u00a0mm`;
     return el("tr", {}, el("td", {}, el("input", { type: "checkbox", ...(on ? { checked: "" } : {}), "aria-label": `${l.label}, ${what}, ${size}` })), el("td", {}, picture(l)), el("td", {}, el("b", {}, l.label), ` ${what}, ${size}`, ...(missing(l).length ? [el("em", {}, missing(l).join(", "))] : [])), el("td", { class: "copies" }, el("input", { type: "number", inputmode: "numeric", min: 1, max: 99, step: 1, value: spec.copies ?? 1, "data-at": i, "aria-label": `Copies of ${l.label}, ${what}, ${size}`, "aria-describedby": "copies-wrong" })));
   }));
   counted();

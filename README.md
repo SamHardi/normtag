@@ -1,6 +1,6 @@
 # NormTag: labels that show the real screw
 
-Choose screws, nails, nuts and washers, or give your own sizes, and print the labels your way: with a 3D printer for Gridfinity bins, on paper, or with a label maker. The part on each label is drawn at its real size. The page is static: everything is made in the browser, nothing is sent anywhere.
+Choose screws, nails, nuts, washers and heat-set inserts, or give your own sizes, and print the labels your way: with a 3D printer for Gridfinity bins, on paper, or with a label maker. The part on each label is drawn at its real size. The page is static: everything is made in the browser, nothing is sent anywhere.
 
 **Open it: https://samhardi.github.io/normtag/**
 
@@ -16,6 +16,9 @@ Choose screws, nails, nuts and washers, or give your own sizes, and print the la
 - Label size, above the preview, by what the label is for, for one label or for all of them. Gridfinity: bins of 0.5 to 4 units in half steps (42 x units - 6 wide, 11 mm high). Label maker: tape of 12, 18 or 24 mm, which prints 9, 15 or 18 mm of its height ([Brother](https://support.brother.com/g/s/es/htmldoc/ptouch/d610bt/usen/html/GUID-63CFB607-445F-4602-B42F-21A4D469DA7D_1.html) gives 18.0 mm on 24 mm tape), or any other height, and any length. Other: any width from 15 to 170 mm, any height from 9 to 100 mm. The size of one label can be given to all of them, or only its height: then each keeps its own width. Labels of several sizes share a plate.
 - In the export for a 3D printer, for bins with another slot, the same for all labels: thickness of the label, and depth, height and place of the groove that clicks behind the ribs.
 - Threads M1 to M10. M8 and M10 are too big for a label of 11 mm: most show the text and the tool hole, or lines. The whole part needs a label of 16 to 22 mm for another holder. Screw heads: socket cap (hex ISO 4762, Torx ISO 14579), button (ISO 7380-1, from M3), pan (Phillips and Pozidriv ISO 7045, Torx ISO 14583, slot ISO 1580), countersunk (hex ISO 10642, Phillips and Pozidriv ISO 7046-1, Torx ISO 14581, slot ISO 2009), cheese (slot ISO 1207, Torx ISO 14580, hex DIN 7984), hex (ISO 4017). Nuts (ISO 4032), washers (ISO 7089, from M1.6), and plain text.
+- Set screws, without a head, M2 to M10: hex socket (ISO 4026) or slot (ISO 4766). They are drawn with a flat point, whatever the point is.
+- Lock nuts with a nylon ring (DIN 985, M2 to M10), drawn from the side too: from the front they look like any nut. Square nuts (DIN 562, M1.6 to M10). Spring washers (DIN 127 B, M2 to M10), with their gap. DIN 985 and DIN 127 were withdrawn, but these parts are still sold by them.
+- Heat-set inserts, M2 to M10, from the side and from their end. There is no standard for them: the sizes are those of ruthex and CNC Kitchen, the page says so. Others are measured and typed in as custom sizes.
 - Small screws of electronics: slot from M1 (DIN 84, DIN 963), hex socket from M1.4 (DIN 912), Phillips and Pozidriv from M1.6. By eye: Phillips below M1.6, Torx and Pentalobe up to M1.6. Heads below 3.7 mm are drawn full, with the hole left open: they have no room for an outline.
 - Screws for wood, 2.5 to 6 mm: countersunk (Torx chipboard screws from 3 mm, Phillips and Pozidriv DIN 7997, slot DIN 97), round (Phillips and Pozidriv DIN 7996, slot DIN 96), hex coach screws from 4 mm (DIN 571). Drywall screws, 3.5 to 4.8 mm (DIN 18182-2). All with a pointed tip.
 - Tool holes that are sold on a head, but for which no size of a standard was found, marked "Usual size" in the menu: Phillips + slot, square (Robertson), security hex and security Torx with their pin, and others. They have the size of the usual tool for this diameter. Their pin is drawn by eye.
@@ -46,7 +49,7 @@ Choose screws, nails, nuts and washers, or give your own sizes, and print the la
 
 The head as an outline follows ISO 6410-3 (simplified screws: outline of the head, no chamfers, no shape of the tip). A line along the axis with strokes across it is how ISO 5845-1 draws fasteners in symbols. Putting the two together, and a stroke as high as the shank, is our own choice. A head too thin for white inside is black.
 
-What the sources do not say: chipboard screws have no standard, so their heads are the largest that makers sell. The norms do not give the height of nail heads and drywall screw heads, so these are drawn after maker drawings or by eye. Large nail heads and drywall nails were found in one source only, with the smallest head allowed.
+What the sources do not say: chipboard screws have no standard, so their heads are the largest that makers sell. The norm of lock nuts says only that the nylon ring is not wider than the nut, and none was found for the gap of a spring washer: both are drawn by eye. M2 and M2.5 lock nuts are not in DIN 985, they have the sizes of makers. The norms do not give the height of nail heads and drywall screw heads, so these are drawn after maker drawings or by eye. Large nail heads and drywall nails were found in one source only, with the smallest head allowed.
 
 ## Run it here
 

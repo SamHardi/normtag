@@ -1,6 +1,6 @@
 // NormTag, Copyright (C) 2026 SamHardi. AGPL-3.0-only, see LICENSE and NOTICE.md
 // Everything that is drawn on the page as SVG: the labels, the ruler, the drawings with measuring letters, the little icons of the lists.
-import { roundRect, sideView, whole, headFront, frontWidth, nut, washer, LABEL } from "./label.js";
+import { roundRect, sideView, whole, headFront, frontWidth, nut, squareNut, washer, springWasher, lockSide, insertSide, insertFront, LABEL } from "./label.js";
 import { toItem } from "./spec.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -46,9 +46,13 @@ export function measures(l) {
   const { s, mode } = l, list = [], lost = (...w) => l.losses.some((x) => w.includes(x.word)), box = (rings) => { const p = rings.flat(), x = p.map((q) => q[0]), y = p.map((q) => q[1]); return { x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; };
   const upright = (size, y, d, b) => list.push({ size, edge: b.x0 + l.width / 2 < l.width / 2 - b.x1 ? "left" : "right", from: y - d / 2, to: y + d / 2 });
   const flat = (size, x, d) => list.push({ size, edge: "bottom", from: x - d / 2, to: x + d / 2 });
+  if (l.kind === "insert" || (l.kind === "nut" && s.shape === "lock")) { // from the side, and from its end where there was room
+    const b = box([l.side[0][0]]), end = l.front[0] && box([l.front[0][0]]); flat("length", (b.x0 + b.x1) / 2, b.x1 - b.x0);
+    const d = s.outer ?? s.flats, on = [b, ...(end ? [end] : [])].find((e) => Math.abs(e.y1 - e.y0 - d) < 0.02); if (l.kind === "insert") upright("head", (b.y0 + b.y1) / 2, d, end ?? b); else if (on) upright("head", (on.y0 + on.y1) / 2, d, end ?? b); else if (end) flat("head", (end.x0 + end.x1) / 2, d);
+    if (end) flat("shank", (end.x0 + end.x1) / 2, s.hole); return list;
+  }
   if (l.kind === "nut" || l.kind === "washer") {
-    const [outer, hole] = l.side[0], b = box([outer]), h = box([hole]), d = l.kind === "nut" ? s.flats : s.outer;
-    const x = (h.x0 + h.x1) / 2;
+    const b = box([l.side[0][0]]), d = l.kind === "nut" ? s.flats : s.outer, x = (b.x0 + b.x1) / 2; // the hole is in the middle, in a spring washer it is open
     if (Math.abs(b.x1 - b.x0 - d) < 0.02) flat("head", x, d); else if (!l.cut) upright("head", b.y1 - d / 2, d, b); flat("shank", x, s.hole); return list;
   }
   if (l.kind !== "screw") return list;
@@ -57,9 +61,9 @@ export function measures(l) {
   if (drawn && whole) { const y = b.y1 - (headed ? s.head : s.d) / 2; if (headed && !lost("head cut")) upright("head", y, s.head, b); upright("shank", y, s.d, b); }
   else if (drawn && mode !== "length") upright("shank", (b.y0 + b.y1) / 2, s.d, b);
   if (l.inHead?.size === 1) flat("tool", l.inHead.x, s.socket); // only at its real size
-  if (l.front.length && headed) {
+  if (l.front.length) {
     const f = box(l.front.flat()), x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
-    if (!l.alone && !list.some((m) => m.size === "head")) { if (s.shape === "hex") upright("head", y, s.head, f); else flat("head", x, s.head); }
+    if (!headed) { if (!l.alone && !list.some((m) => m.size === "shank")) flat("shank", x, s.d); } else if (!l.alone && !list.some((m) => m.size === "head")) { if (s.shape === "hex") upright("head", y, s.head, f); else flat("head", x, s.head); }
     if (s.drive === "slot") upright("tool", y, s.socket, f); else if (s.drive !== "none") flat("tool", x, s.socket);
   }
   return list;
@@ -88,7 +92,7 @@ export function drawing(spec) {
   const s = toItem({ ...spec, show: undefined }).s, t = spec.type, lines = [], dim = (a, b, letter, side, far) => lines.push([a, b, letter, side, far]);
   let shapes, box, u;
   if (t === "screw" || t === "nail") {
-    const h = s.head / 2, front = spec.front !== false && s.shape !== "none", fw = front ? frontWidth(s) : 0, all = whole(s.shape);
+    const h = s.head / 2, front = spec.front !== false && (s.shape !== "none" || (s.drive ?? "none") !== "none"), fw = front ? frontWidth(s) : 0, all = whole(s.shape);
     const under = Math.max(0.5, spec.length - (all ? s.height : 0)), drawn = Math.min(under, Math.max(7, s.head * 1.3, s.tip ? s.d * 1.5 + 7 : 0));
     const e = s.height + drawn, gap = front ? s.head * 0.75 + 1.5 : 2, c = e + gap + fw / 2, mid = s.tip ? Math.max(s.height, e - 1.5 * s.d) : e;
     u = (c + fw / 2) / 21; box = [0, c + fw / 2, h];
@@ -99,9 +103,13 @@ export function drawing(spec) {
       const w = s.socket / 2;
       if (s.drive === "slot") dim([c + fw / 2, w], [c + fw / 2, -w], "E", "right"); else dim([c - w, -h], [c + w, -h], "E", "bottom");
     }
+  } else if (t === "insert" || s.shape === "lock") {
+    const long = t === "insert" ? spec.length ?? toItem(spec).length : s.high, wide = s.outer ?? s.flats, h = t === "insert" ? wide / 2 : wide / Math.sqrt(3), c = long + wide * 0.35 + wide / 2, r = s.hole / 2;
+    u = Math.max((c + wide / 2) / 14, h / 4); shapes = [t === "insert" ? insertSide(s, long, 0, 0) : lockSide(s, 0, 0, true), t === "insert" ? insertFront(s, c, 0) : nut(s, c - wide / 2, 0)]; box = [0, c + wide / 2, h];
+    dim([c - wide / 2, h], [c + wide / 2, h], "A", "top"); dim([c - r, -h], [c + r, -h], "B", "bottom"); dim([0, -h], [long, -h], "C", "bottom");
   } else {
-    const wide = s.flats ?? s.outer, h = t === "nut" ? s.flats / Math.sqrt(3) : s.outer / 2, r = s.hole / 2;
-    u = Math.max(wide / 9, h / 4); shapes = [(t === "nut" ? nut : washer)(s, 0, 0)]; box = [0, wide, h];
+    const wide = s.flats ?? s.outer, h = s.shape === "square" ? s.flats / 2 : t === "nut" ? s.flats / Math.sqrt(3) : s.outer / 2, r = s.hole / 2;
+    u = Math.max(wide / 9, h / 4); shapes = [{ square: squareNut, spring: springWasher }[s.shape]?.(s, 0, 0) ?? (t === "nut" ? nut : washer)(s, 0, 0)]; box = [0, wide, h];
     dim([0, h], [wide, h], "A", "top"); dim([wide / 2 - r, -h], [wide / 2 + r, -h], "B", "bottom");
   }
   return measured(shapes, lines, [box[0], box[1], -box[2], box[2]], u, "Drawing that shows where each size is measured");

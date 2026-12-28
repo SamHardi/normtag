@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
 <title>NormTag: labels that show the real screw</title>
-<meta name="description" content="Make labels for screws, nails, nuts and washers, with each part drawn at real size. For a 3D printer (Gridfinity bins), for paper, or for a label maker.">
+<meta name="description" content="Make labels for screws, nails, nuts, washers and heat-set inserts, with each part drawn at real size. For a 3D printer (Gridfinity bins), for paper, or for a label maker.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 6h8v7h18v6H11v7H3z' fill='%23e8590c'/%3E%3C/svg%3E">
 <link rel="preload" href="vendor/barlow-condensed-600.woff" as="font" type="font/woff" crossorigin>
 <link rel="alternate" type="text/plain" href="llms.txt" title="Guide for AI agents and scripts">
@@ -17,6 +17,7 @@
   <symbol id="i-nail" viewBox="0 0 24 24"><path d="M2 6h2.5l1 4H17l5.5 2L17 14H5.5l-1 4H2z"/></symbol>
   <symbol id="i-nut" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 3.5h10L22 12l-5 8.5H7L2 12zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></symbol>
   <symbol id="i-washer" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/></symbol>
+  <symbol id="i-insert" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 4h7v2h2V4h6v3h3.500v10H18v3h-6v-2h-2v2H3zM4.500 9.500l4 -2.200v1.800l-4 2.200zm0 4l4-2.200v1.800l-4 2.200zm0 4l4-2.200v1.800l-4 2.200zM13.300 7.300l3.400 2.200v1.800l-3.400-2.200zm0 4l3.400 2.200v1.800l-3.400-2.200zm0 4l3.400 2.200v1.300h-.700l-2.700-1.700z"/></symbol>
   <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 4h16v5h-2.5V6.6h-4.1v10.8H16V20H8v-2.6h2.6V6.6H6.5V9H4z"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20v-4L15.5 4.5a1.4 1.4 0 0 1 2 0l2 2a1.4 1.4 0 0 1 0 2L8 20z"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h9V9z"/></symbol>
@@ -109,16 +110,20 @@
           <label><input type="radio" name="type" value="nail"><svg aria-hidden="true"><use href="#i-nail"/></svg>Nail</label>
           <label><input type="radio" name="type" value="nut"><svg aria-hidden="true"><use href="#i-nut"/></svg>Nut</label>
           <label><input type="radio" name="type" value="washer"><svg aria-hidden="true"><use href="#i-washer"/></svg>Washer</label>
+          <label><input type="radio" name="type" value="insert"><svg aria-hidden="true"><use href="#i-insert"/></svg>Insert</label>
           <label><input type="radio" name="type" value="text"><svg aria-hidden="true"><use href="#i-text"/></svg>Text</label>
         </fieldset>
 
-        <div class="field" data-for="screw"><span id="use-name" class="name">Screw type</span><select id="use" aria-labelledby="use-name"><option value="metal">Machine</option><option value="wood">Wood</option><option value="drywall">Drywall</option></select></div>
-        <div class="field" data-for="screw nail nut washer"><span id="thread-name" class="name">Diameter</span><select id="thread" aria-labelledby="thread-name"></select><p id="thread-help" class="help" hidden></p></div>
-        <div class="field" data-for="screw nail" data-standard id="length-field">
+        <div class="field" data-for="screw"><span id="use-name" class="name">Screw type</span><select id="use" aria-labelledby="use-name"><option value="metal">Machine</option><option value="set">Set screw</option><option value="wood">Wood</option><option value="drywall">Drywall</option></select></div>
+        <div class="field" data-for="nut"><span id="nut-name" class="name">Nut type</span><div class="types kinds" id="nut-kinds" role="radiogroup" aria-labelledby="nut-name"></div><p id="nut-help" class="help" hidden>A lock nut has a nylon ring inside.</p></div>
+        <div class="field" data-for="washer"><span id="washer-name" class="name">Washer type</span><div class="types kinds" id="washer-kinds" role="radiogroup" aria-labelledby="washer-name"></div></div>
+        <div class="field" data-for="screw nail nut washer insert"><span id="thread-name" class="name">Diameter</span><select id="thread" aria-labelledby="thread-name"></select><p id="thread-help" class="help" hidden></p></div>
+        <div class="field" data-for="screw nail insert" data-standard id="length-field">
           <div class="named"><span class="name" id="length-name">Length</span><button type="button" id="several" class="link" aria-expanded="false" aria-controls="lengths">Several lengths at once</button></div>
           <div class="pick"><button type="button" id="length" aria-labelledby="length-name length"></button></div>
           <div id="other-row" hidden><label for="other" class="hide">Other length in mm</label><span class="unit"><input id="other" type="number" inputmode="decimal" min="2" max="200" step="any" aria-describedby="wrong"> mm</span></div>
           <fieldset id="lengths" class="lengths" hidden><legend class="hide">Lengths in mm</legend><div id="length-boxes"></div><p id="known" class="help" aria-live="polite"></p><div class="more-length"><label for="length-more" class="name">Another length</label><span class="unit"><input id="length-more" type="number" inputmode="decimal" min="2" max="200" step="any" aria-describedby="length-wrong"> mm <button type="button" id="length-add" class="plain">Add length</button></span><p id="length-wrong" class="wrong" role="alert"></p></div></fieldset>
+          <p id="insert-help" class="help" hidden>There is no standard for heat-set inserts. These are the sizes of ruthex and CNC Kitchen. Yours is another one? Measure it and use custom sizes.</p>
         </div>
         <div data-for="screw nail" class="pick"><span id="head-name" class="name">Head</span><button type="button" id="head" aria-labelledby="head-name head"></button></div>
         <div class="field" data-for="text"><label for="words" class="name">Text, up to 6 lines</label><textarea id="words" class="words" rows="3" maxlength="120" aria-describedby="wrong">Spare parts</textarea></div>
@@ -162,7 +167,7 @@
         <button type="button" id="code-all" class="to-all" hidden>Apply to all</button>
         </div>
 
-        <label class="switch" data-for="screw nail nut washer"><span>Custom sizes</span><input type="checkbox" id="custom" role="switch"></label>
+        <label class="switch" data-for="screw nail nut washer insert"><span>Custom sizes</span><input type="checkbox" id="custom" role="switch"></label>
         <div id="own" hidden>
           <div id="drawing" class="paper"></div>
           <div class="grid" id="own-fields"></div>
@@ -304,7 +309,7 @@
   <div>
     <h2>Read a label</h2>
     <div id="samples" class="samples"></div>
-    <p class="help">Length runs from under the head to the tip. A countersunk or drywall screw and a nail are measured over their whole length. The hole of a nut is drawn as wide as its thread.</p>
+    <p class="help">Length runs from under the head to the tip. A countersunk or drywall screw and a nail are measured over their whole length. The hole of a nut and of an insert is drawn as wide as its thread. A nut that looks like any other but has a nylon ring inside is a lock nut.</p>
   </div>
   <details class="wide" id="tools">
     <summary>Tools and the sizes of their holes</summary>

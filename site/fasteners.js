@@ -130,11 +130,37 @@ export function nailHead(kind, d) {
   const n = NAILS[kind], l = Object.keys(n?.heads || {}).map(Number).sort((a, b) => a - b), i = l.findIndex((x) => x >= d); if (i < 0 || (i === 0 && l[0] !== d)) return;
   const [a, b] = [l[Math.max(0, i - 1)], l[i]], w = b === d ? n.heads[b] : n.heads[a] + ((n.heads[b] - n.heads[a]) * (d - a)) / (b - a), round = (v, k) => Math.round(v * k) / k; return [round(w, 10), Math.max(0.8, round(n.high * d, 100))];
 }
+/** Nuts and washers beside the usual ones. nuts: thread -> [across flats, whole height, height of the hexagon]. A square nut has only its side.
+ *  Lock nuts: width and height are the largest ones of the norm, the hexagon has its smallest height. M2 and M2.5 are not in DIN 985: sizes of makers. M10 is 17 wide here, 16 in ISO 7040.
+ *  COLLAR x across flats = the round collar with the nylon ring. The norm only says that it is not wider than the nut: by eye.
+ *  Square nuts: DIN 557, the thick kind, has the same widths. M10 is sold with 16 as well. */
+export const NUTS = {
+  hex:    { name: "Hex", norm: "ISO 4032", sizes: Object.fromEntries(Object.entries(SIZES).map(([t, s]) => [t, [s.flats]])) },
+  lock:   { name: "Lock", norm: "DIN 985", sizes: { "2": [4, 2.8, 1.6], "2.5": [5, 3.8, 2], "3": [5.5, 4, 2.4], "4": [7, 5, 2.9], "5": [8, 5, 3.2], "6": [10, 6, 4], "8": [13, 8, 5.5], "10": [17, 10, 6.5] } },
+  square: { name: "Square", norm: "DIN 562", sizes: { "1.6": [3.2], "2": [4], "2.5": [5], "3": [5.5], "4": [7], "5": [8], "6": [10], "8": [13], "10": [17] } },
+};
+export const COLLAR = 0.88;
+/** Washers: thread -> [outer diameter, hole]. Split lock washers: the largest outer and the smallest inner diameter of the norm. It gives no width for the gap. */
+export const WASHERS = {
+  plain:  { name: "Plain", norm: "ISO 7089", sizes: Object.fromEntries(Object.entries(SIZES).filter(([, s]) => s.outer).map(([t, s]) => [t, [s.outer, s.hole]])) },
+  spring: { name: "Spring", norm: "DIN 127 B", sizes: { "2": [4.4, 2.1], "2.5": [5.1, 2.6], "3": [6.2, 3.1], "4": [7.6, 4.1], "5": [9.2, 5.1], "6": [11.8, 6.1], "8": [14.8, 8.1], "10": [18.1, 10.2] } },
+};
+/** Screws without a head, set screws or grub screws: thread -> width of the tool hole. The hexagon is the same for every kind of point. The slot is the middle of its smallest and largest width, for M2 the largest.
+ *  M1.6 has 0.7 and is left out: less than 0.45 of steel stays round it, which does not print. Torx has a standard, DIN 34827, but no table was found. */
+export const SET = {
+  hex:  { norm: "ISO 4026", sizes: { "2": 0.9, "2.5": 1.3, "3": 1.5, "4": 2, "5": 2.5, "6": 3, "8": 4, "10": 5 } },
+  slot: { norm: "ISO 4766", sizes: { "2": 0.45, "2.5": 0.53, "3": 0.53, "4": 0.73, "5": 0.93, "6": 1.13, "8": 1.39, "10": 1.79 } },
+};
+/** Heat-set inserts have no standard. Sizes of ruthex: thread -> [diameter over the knurls, diameter of the smooth end, lengths, the usual one first]. The shortest one of M2, M2.5 and M3 is from CNC Kitchen, whose other inserts have the same sizes to 0.1 mm. Others sell M3 with 4.2, 4.4 or 5. */
+export const INSERTS = { norm: "ruthex, CNC Kitchen", sizes: { "2": [3.6, 3.1, [4, 3]], "2.5": [4.6, 3.9, [5.7, 4]], "3": [4.6, 3.9, [5.7, 4, 3]], "4": [6.3, 5.5, [8.1, 4]], "5": [7.1, 6.3, [9.5, 5.8]], "6": [8.7, 7.9, [12.7, 6.8]], "8": [10.1, 9.5, [12.7]], "10": [12.6, 11.8, [12.7]] } };
+/** Names of the kinds of nuts and washers, as they stand on a label and in a list. */
+export const RINGS = { nut: NUTS, washer: WASHERS };
+export const ringName = (type, kind) => (!kind || kind === "hex" || kind === "plain" ? type : `${RINGS[type][kind].name.toLowerCase()} ${type}`);
 export const DRIVES = { hex: "Hex socket", torx: "Torx", cross: "Phillips", pozi: "Pozidriv", slot: "Slot", combo: "Phillips + slot", square: "Square", hexpin: "Security hex", torxpin: "Security Torx", triangle: "Triangle", triwing: "Tri-wing", pentalobe: "Pentalobe", spanner: "Snake eye", none: "Plain" };
 /** These stand under a heading of their own in the menu. */
 export const SPECIAL = ["hexpin", "torxpin", "triangle", "triwing", "pentalobe", "spanner"];
 /** Other names people look for, for tool holes and for heads. */
-export const ALSO_HEAD = { cap: "shcs cylinder allen", button: "bhcs dome round", pan: "", countersunk: "flat csk fhcs", cheese: "fillister cylinder", hex: "bolt hexagon", round: "dome pan", bugle: "plasterboard", none: "headless rod grub" };
+export const ALSO_HEAD = { cap: "shcs cylinder allen", button: "bhcs dome round", pan: "", countersunk: "flat csk fhcs", cheese: "fillister cylinder", hex: "bolt hexagon", round: "dome pan", bugle: "plasterboard", none: "headless rod grub set screw setscrew stud" };
 export const ALSO = { hex: "allen key internal hexagon", torx: "star tx t6 t8 t10 t15 t20 t25 t30 t40 t45 t50", cross: "cross ph ph0 ph1 ph2 ph3 philips", pozi: "cross pz pz0 pz1 pz2 pz3 pozidrive supadriv", slot: "slotted flat blade straight minus", combo: "combination combined cross slotted flat ph", square: "robertson", hexpin: "pin tamper proof resistant allen key", torxpin: "pin tamper proof resistant star tx tr", triangle: "ta ta14 ta18 ta20 ta23 ta27 three sided security", triwing: "y type point three security triangle", pentalobe: "star five 5 lobe p2 p5 p6 security", spanner: "two 2 holes pins fork u u2.6 pig nose spanner security", none: "no hole outside wrench spanner" };
 export const THREADS = Object.keys(SIZES).sort((a, b) => a - b);
 export const SOURCES = {
@@ -156,6 +182,12 @@ export const SOURCES = {
   "DIN 7984": ["https://fasten.it/norms/norm/din_7984"],
   "ISO 4017": ["https://cdn.standards.iteh.ai/samples/63206/dd63a69c4be3432aac1914bccda73b2c/ISO-4017-2014.pdf", "https://fasten.it/norms/norm/din_en_iso_4017", "https://boltsparts.github.io/en/parts/standards/ISO4017.html"],
   "ISO 4032": ["https://fasten.it/norms/norm/din_en_iso_4032", "https://torqbolt.com/iso-4032-hexagon-nuts-dimensions-standards-specifications"],
+  "DIN 985": ["https://westfieldfasteners.co.uk/Standards/Nut-HexNy-M.pdf", "https://extranet.mandieselturbo.com/electronics/datasheets/Bossard/BN161/BN_161.pdf"],
+  "DIN 562": ["https://fasten.it/en/norms/norm/din_562", "https://www.globalfastener.com/standards/detail.php?sid=MjQw"],
+  "ISO 4026 to ISO 4029": ["https://cdn.standards.iteh.ai/samples/9714/6f55d27205c147f48f9a0369c47679ce/ISO-4026-1993.pdf", "https://westfieldfasteners.co.uk/Standards/ScrewBolt-GrubFlat-M.pdf", "https://cdn.standards.iteh.ai/samples/9720/fc06c682895143f193b9857d02a5cc7d/ISO-4029-1993.pdf"],
+  "ISO 4766": ["https://cdn.standards.iteh.ai/samples/80083/164f0386c6f44775a224aea254d03893/ISO-4766-2024.pdf", "https://fasten.it/norms/norm/din_551"],
+  "DIN 127 B": ["https://fasten.it/en/norms/norm/din_127", "https://www.westfieldfasteners.co.uk/Standards/Washer-SprgRec-M.pdf"],
+  "Heat-set inserts": ["https://cdn.shopify.com/s/files/1/0567/7019/9760/files/1Tabelle.PT05_eb2a30fa-5c34-46f8-b557-a6c432354560.jpg", "https://cdn.shopify.com/s/files/1/0654/4821/4767/files/Poster_Dimensions-Guidlines.pdf?v=1751444185", "https://www.spirol.com/assets/files/SPIROL-Inserts-for-Plastics-us.pdf"],
   "ISO 7089": ["https://fasten.it/norms/norm/din_en_iso_7089", "https://westfieldfasteners.co.uk/Standards/Washer_ISO7089_M.html"],
   "Chipboard screws": ["https://cloud.nextpim.de/Cloud/61192f5e7358552b8de65fc4/a3ba70a2-990d-432c-fb8c-08d79e6bb09c/Product_data_sheet_EcoTec_Spanplattenschraube_EN.pdf", "https://www.obo-bettermann.com/products/chipboard-screw-with-torx-countersunk-head-stainless-steel-8-4-40-3191060.html", "https://westfieldfasteners.co.uk/A2-ChpbdScrew-TXCsk-3.html"],
   "DIN 7997": ["https://fasten.it/norms/norm/din_7997", "https://www.aspenfasteners.com/content/pdf/Metric_DIN_7997_spec.pdf"],

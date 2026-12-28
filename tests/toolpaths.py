@@ -2,6 +2,8 @@
 import sys, zipfile, re, math
 z = zipfile.ZipFile(sys.argv[1]); g = z.read([n for n in z.namelist() if n.endswith("plate_1.gcode")][0]).decode(errors="ignore")
 x = y = e = 0; w = .42; tool = 2; layer = 0; feat = ""; seg = []; rel = "M83" in g
+first = re.search(r"^T([0-3])(?:\s|$)", g[g.index("; CHANGE_LAYER"):], re.M)  # the start code loads the first filament without a T line: it is the other one of the two
+if first: tool = 1 if first[1] == "2" else 2
 for l in g.split("\n"):
     if l.startswith("; CHANGE_LAYER"): layer += 1
     elif l.startswith("; LINE_WIDTH:"): w = float(l.split(":")[1])

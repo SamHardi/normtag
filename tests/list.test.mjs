@@ -25,7 +25,7 @@ test("other names for heads and tool holes, marks of a list", () => {
   assert.equal(says("2x40 flat head nail"), "2x40 flat");
 });
 test("a text that looks like a part says why it has no drawing", () => {
-  for (const t of ["M3", "4x40", "M3x6 foo", "M12x30", "M3x20 button slot", "20 countersunk", "M3 heat insert", "M4 nyloc nut", "M3x8 pan torx T30", "M4x10 DIN 965"]) assert.ok(loose(t), t); for (const t of ["Spare parts", "M3 tools", "12", "Nuts"]) assert.ok(!loose(t), t);
+  for (const t of ["M3", "4x40", "M3x6 foo", "M12x30", "M3x20 button slot", "20 countersunk", "M3 wing nut", "M4 t-slot nut", "M4 toothed washer", "M12 insert", "M1.6 lock nut", "M3x8 pan torx T30", "M4x10 DIN 965"]) assert.ok(loose(t), t); for (const t of ["Spare parts", "M3 tools", "12", "Nuts"]) assert.ok(!loose(t), t);
   assert.match(toItem(fromText("M3x6 foo")).notes[0], /"foo"/);
 });
 test("every M4 on a wide label and the short ones on the usual label are whole", () => {

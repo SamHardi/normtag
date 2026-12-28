@@ -1,6 +1,6 @@
 // NormTag, Copyright (C) 2026 SamHardi. AGPL-3.0-only, see LICENSE and NOTICE.md
 // The tables of all sizes at the bottom of the page, with their sources.
-import { SIZES, HEADS, USES, NAILS, DRIVES, THREADS, SOURCES, USUAL, EYE, BITS } from "./fasteners.js";
+import { SIZES, HEADS, USES, NAILS, NUTS, WASHERS, SET, INSERTS, DRIVES, THREADS, SOURCES, USUAL, EYE, BITS } from "./fasteners.js";
 import { el, little } from "./draw.js";
 import { headFront } from "./label.js";
 
@@ -26,9 +26,12 @@ export function showTools(place) {
 }
 
 export function showTables(place, sources) {
-  const of = (k) => THREADS.map((t) => SIZES[t][k]), kinds = Object.values(NAILS), nails = [...new Set(kinds.flatMap((n) => Object.keys(n.heads)))].sort((a, b) => a - b);
+  const of = (k) => THREADS.map((t) => SIZES[t][k]), part = (n, i) => THREADS.map((t) => [n.sizes[t]].flat(1)[i]), kinds = Object.values(NAILS), nails = [...new Set(kinds.flatMap((n) => Object.keys(n.heads)))].sort((a, b) => a - b);
   place.append(
-    table(THREADS.map((t) => `M${t}`), [...headGroups(HEADS, THREADS), ["Nut, ISO 4032", ["Across flats", of("flats")]], ["Washer, ISO 7089", ["Hole", of("hole")], ["Outer diameter", of("outer")]]]),
+    table(THREADS.map((t) => `M${t}`), [...headGroups(HEADS, THREADS), ...Object.entries(SET).map(([d, n]) => [`Set screw, no head, ${DRIVES[d]}, ${n.norm}`, ["Tool hole", THREADS.map((t) => n.sizes[t])]]),
+      ["Nut, ISO 4032", ["Across flats", of("flats")]], [`Lock nut, ${NUTS.lock.norm}. M2, M2.5: sizes of makers. Width of its ring by eye`, ["Across flats", part(NUTS.lock, 0)], ["Height", part(NUTS.lock, 1)]], [`Square nut, ${NUTS.square.norm}`, ["Across flats", part(NUTS.square, 0)]],
+      ["Washer, ISO 7089", ["Hole", of("hole")], ["Outer diameter", of("outer")]], [`Spring washer, ${WASHERS.spring.norm}. Width of its gap by eye`, ["Hole", part(WASHERS.spring, 1)], ["Outer diameter", part(WASHERS.spring, 0)]],
+      [`Heat-set insert. No standard, sizes of ${INSERTS.norm.replace(",", " and")}`, ["Outer diameter", part(INSERTS, 0)], ["Lengths", part(INSERTS, 2).map((l) => l?.toSorted((a, b) => a - b).join(", "))]]]),
     ...["wood", "drywall"].map((use) => table(USES[use].sizes, headGroups(USES[use].heads, USES[use].sizes, `${USES[use].name} screw, `))),
     table(kinds.map((n) => n.name), [["Nails, width of the head. Flat and lost head, large head: EN 10230-1. Drywall: DIN 18182-2", ...nails.map((d) => [d, kinds.map((n) => n.heads[d])])]]));
   Object.entries(SOURCES).forEach(([norm, urls], i) => {

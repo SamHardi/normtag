@@ -1,6 +1,6 @@
 # NormTag
 
-> Makes labels for screws, nails, nuts, washers or plain text, with the part drawn at its real size. They can be printed in 3D for Gridfinity bins (3MF in two colours, or STL), on paper (PDF, A4 or Letter) or with a label maker (PNG). Everything happens in the browser: there is no server, no account and no API to call.
+> Makes labels for screws, nails, nuts, washers, heat-set inserts or plain text, with the part drawn at its real size. They can be printed in 3D for Gridfinity bins (3MF in two colours, or STL), on paper (PDF, A4 or Letter) or with a label maker (PNG). Everything happens in the browser: there is no server, no account and no API to call.
 
 ## Give a person their labels: a link
 
@@ -48,8 +48,13 @@ This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from
     6x60 coach screw            also lag screw, lag bolt
     3.5x35 drywall
     2.5x50 nail
+    M3x6 set screw              no head, hex socket. Also grub screw, set screw slot
     M4 nut
+    M4 lock nut                 with a nylon ring. Also nyloc nut
+    M3 square nut
     M5 washer
+    M4 spring washer            split. Also split lock washer
+    M3 insert                   heat-set, the usual length, or M3x4 insert
     Spare parts                 anything else is written as it is
     Kitchen salt | fine         a | starts a new line, 6 lines at most
     Router [letters 4]          capitals of 4 mm, for paper and tape
@@ -58,11 +63,12 @@ This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from
     M3x12 [barcode, codeText "WS-10416"]
     Router [qr, codeText "https://example.com/r"]
 
-- Heads: cap (socket head, used when no head is named), button, pan, countersunk, cheese, hex. Threads M1 to M10.
+- Heads: cap (socket head, used when no head is named), button, pan, countersunk, cheese, hex, or set screw for none. Threads M1 to M10.
 - Tool holes by name: torx, phillips, pozidriv, slot, square, combo, security hex, security torx, tri-wing, triangle, pentalobe, snake eye. By eye are the sizes of the last four, of Phillips below M1.6 and of Torx up to M1.6.
 - If no head is named, a machine screw gets a socket cap head, or a pan head for a tool hole that no socket cap head has. If the person did not say which head, ask, or tell them what you chose. In "M3x8, M3x12 button" the first one is a socket cap: write the head with every full size.
 - Another tool than the usual one: M3x8 pan torx T8, M4x10 pan square #1, M2x4 pan pentalobe P2, M3x8 pan triangle TA20. For hex: M3x8 pan hex socket [driveWidth 1.5]. A tool that does not fit the head gives only text. The number of a PH or PZ tool changes nothing: it fits holes of several widths.
-- A part that is not known here, such as a carriage bolt, an M12 or #8 screw, a threaded insert or a lock nut, becomes a label with only its text. Tell the person. If they can measure it, give its sizes in JSON.
+- A part that is not known here, such as a carriage bolt, an M12 or #8 screw, a wing nut or a toothed washer, becomes a label with only its text. Tell the person. If they can measure it, give its sizes in JSON.
+- There is no standard for heat-set inserts: a thread gives the sizes of ruthex and CNC Kitchen. Lengths: M2 4, 3; M3 5.7, 4, 3; M4 8.1, 4; M5 9.5, 5.8; M6 12.7, 6.8; M8 12.7; M10 12.7; M2.5 5.7, 4, the first one if none is named. For another make ask for the outer diameter and the length, and give them in JSON.
 - What words cannot say stands in brackets, with the keys of the JSON: M3x20 button [side lines], screw [length 14, shank 3.5, headWidth 7, headHeight 2.5, head pan, text "Hinge"]. The page writes such lines itself.
 - How many screws there are says nothing about the labels: one entry is one label. For the same label several times: [copies 4].
 - For bins wider than one unit: &width=78 in the link, or M3x12 [labelWidth 78] for one label.
@@ -82,7 +88,7 @@ This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from
 }
 
 labelHeight: 11 for bins made for Cullenect labels, 9, 15 or 18 for tape of 12, 18 or 24 mm in a label maker, 9 to 100 for others. labelWidth: 36 for a Gridfinity bin of 1 unit, 42 x units - 6 for others (15 for half a unit, 57 for 1.5 units, 78, 99, 120, 141, 162), 15 to 170. Both are for the whole list; a label for another bin can have its own labelWidth and labelHeight. Leave both out to keep the size chosen on the page. If only one is given, the other is 11 or 36. margin: white all round the drawing, 0.8 to 10, for the whole list. Leave it out for bins: their labels need every bit of room. clip: the edge that holds in the bin, leave it out unless the bins are not made for Cullenect labels. Its keys: thickness (of the whole label, 0.8 to 4, usual 1.2), grooveDepth (how far the groove goes in, 0 = a smooth edge without a groove, 0 to 0.6, usual 0.2), grooveHeight (height of the groove, across the thickness of the label, 0.2 to 3, usual 0.6), grooveFromBack (from the back of the label to the groove, 0.2 to 3, usual 0.2). One entry in labels per label. All sizes are numbers in mm.
-A text such as "M3x20", "M3x20 button", "M3x20 pan torx", "4x40 wood", "3.5x35 drywall", "2.5x50 nail", "2x40 lost head nail", "M4 nut" or "M5 washer" may stand for an object. cross is Phillips, pozi Pozidriv, combo a cross and a slot in one, square Robertson. hexpin and torxpin have a pin in the middle, against theft.
+A text such as "M3x20", "M3x20 button", "M3x20 pan torx", "4x40 wood", "3.5x35 drywall", "2.5x50 nail", "2x40 lost head nail", "M4 nut", "M4 lock nut", "M3x6 set screw", "M3 insert" or "M5 washer" may stand for an object. cross is Phillips, pozi Pozidriv, combo a cross and a slot in one, square Robertson. hexpin and torxpin have a pin in the middle, against theft.
 Leave side out unless a certain drawing is asked for: then a part that has no room is drawn as lines, and the page says so.
 Give a thread or a diameter for standard parts. Add sizes only for parts that are not standard. Never guess a size: ask for it.
 
@@ -91,7 +97,7 @@ type "screw"
   thread: for metal: sets every size from the norm. One of M1, M1.2, M1.4, M1.6, M2, M2.5, M3, M4, M5, M6, M8, M10
   diameter: for wood and drywall: sets every size. 1 to 8
   length: under the head to the tip, for a countersunk or bugle head the whole screw. 2 to 200
-  head: shape of the head. Left out: cap for metal, countersunk for wood, bugle for drywall. none = a rod or a screw without a head. One of cap, button, pan, countersunk, cheese, hex, round, bugle, none
+  head: shape of the head. Left out: cap for metal, countersunk for wood, bugle for drywall. none = no head: a set screw (grub screw) with a drive, or a plain rod without one. One of cap, button, pan, countersunk, cheese, hex, round, bugle, none
   shank: diameter of the shank. 1 to 20
   headWidth: diameter of the head, for a hex head across flats. 1.5 to 40
   headHeight: height of the head. 0.5 to 20
@@ -107,15 +113,24 @@ type "nail"
   headHeight: height of the head. 0.5 to 12
   needed: length, and diameter or shank + headWidth + headHeight
 type "nut"
+  kind: hex = the usual nut, lock = with a nylon ring, drawn from the side too, square = four sides. Left out: hex. One of hex, lock, square
   thread: sets every size from the norm. One of M1, M1.2, M1.4, M1.6, M2, M2.5, M3, M4, M5, M6, M8, M10
-  flats: width across flats. 2 to 40
+  flats: width across flats, for a square nut its side. 2 to 40
   hole: diameter of the hole. 1 to 30
-  needed: thread or flats + hole
+  nutHeight: for a lock nut: height of the whole nut with its ring. 1 to 30
+  needed: thread or flats + hole, for a lock nut nutHeight too
 type "washer"
+  kind: plain = a flat ring, spring = a split lock washer, with its gap drawn wider than it is. Left out: plain. One of plain, spring
   thread: sets every size from the norm. One of M1.6, M2, M2.5, M3, M4, M5, M6, M8, M10
   outer: outer diameter. 2 to 60
   hole: diameter of the hole. 1 to 40
   needed: thread or outer + hole
+type "insert"
+  thread: thread in the insert. Sets the sizes, which are those of a maker: there is no norm. One of M2, M2.5, M3, M4, M5, M6, M8, M10
+  length: length of the insert. Left out: the usual one for this thread. 1.5 to 40
+  outer: largest diameter, over the knurls. 2 to 40
+  hole: diameter of the thread. 1 to 30
+  needed: thread or length + outer + hole
 type "text"
   text: what the label says. \n starts a new line, 6 lines at most. Left out: as many lines as give the largest letters
   letters: height of the capitals. Left out: as large as there is room where the label has only text, 5 at least, and 5 beside a drawing. Below 5 is for paper and tape: a 0.4 nozzle does not print it cleanly. 2.5 to 40
@@ -155,7 +170,13 @@ Heads, the tool holes (drive) that each can have, and the sizes. The first one i
   nail lost: no tool hole, every diameter from 1 to 5
   nail clout: no tool hole, every diameter from 2 to 3
   nail drywall: no tool hole, every diameter from 2.2 to 2.8
-  screw none: every thread or diameter, no other size is needed
+  screw none: hex (M2 M2.5 M3 M4 M5 M6 M8 M10); slot (M2 M2.5 M3 M4 M5 M6 M8 M10); none, a plain rod: every thread or diameter. With own sizes only shank is needed, and driveWidth for a drive
+Kinds of nuts and washers (kind), and the sizes:
+  nut hex: M1 M1.2 M1.4 M1.6 M2 M2.5 M3 M4 M5 M6 M8 M10
+  nut lock: M2 M2.5 M3 M4 M5 M6 M8 M10
+  nut square: M1.6 M2 M2.5 M3 M4 M5 M6 M8 M10
+  washer plain: M1.6 M2 M2.5 M3 M4 M5 M6 M8 M10
+  washer spring: M2 M2.5 M3 M4 M5 M6 M8 M10
 Tools and the driveWidth of their holes, for another tool than the usual one:
   torx, torxpin: T1 0.9, T2 1, T3 1.2, T4 1.35, T5 1.5, T6 1.75, T7 2.1, T8 2.4, T9 2.6, T10 2.8, T15 3.35, T20 3.95, T25 4.5, T27 5.1, T30 5.6, T40 6.75, T45 7.95, T50 8.95
   hex, hexpin: 0.7, 0.9, 1.3, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 8

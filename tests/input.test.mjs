@@ -18,7 +18,7 @@ test("wrong entries are named, not drawn", () => {
 });
 test("the usual examples are drawn whole", () => { for (const s of listSpecs("M3x8, M3x20, M3x12 button, M3x12 pan phillips, M3x16 countersunk torx, 3x20 wood, 2.2x25 nail, M3 nut, M3 washer, Spare parts")) { const l = drawLabel(toItem(s), 11); assert.deepEqual([l.losses, l.notes], [[], []], describe(s)); } });
 test("words after nut or washer make a text, and never stop the page", () => {
-  for (const t of ["M4 nut brass", "M3 nut nyloc", "M3 nuts & bolts", "M4 washer black", "M1 washer", "M5 nut (thin)", "M3 nut - 100"]) { const s = readJson(t).labels[0], i = toItem(s); assert.equal(s.type, "text"); assert.ok(i.notes.length, t); assert.ok(drawLabel(i, 11).words.length); }
+  for (const t of ["M4 nut brass", "M3 nut brass nyloc", "M3 nuts & bolts", "M4 washer black", "M1 washer", "M5 nut (thin)", "M3 nut - 100"]) { const s = readJson(t).labels[0], i = toItem(s); assert.equal(s.type, "text"); assert.ok(i.notes.length, t); assert.ok(drawLabel(i, 11).words.length); }
 });
 test("brackets belong to their own entry, back to the semicolon", () => {
   const widths = (t) => readJson(t).labels.map((l) => [toItem(l).text, l.labelWidth].join(" ").trim());
