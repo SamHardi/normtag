@@ -1,6 +1,6 @@
 # NormTag: labels that show the real screw
 
-Choose screws, nails, nuts, washers and heat-set inserts, or give your own sizes, and print the labels your way: with a 3D printer for Gridfinity bins, on paper, or with a label maker. The part on each label is drawn at its real size. The page is static: everything is made in the browser, nothing is sent anywhere.
+Choose screws, nails, nuts, washers and heat-set inserts, or give your own sizes, and print the labels your way: with a 3D printer for Gridfinity bins, on paper, or with a label maker. The part on each label is drawn at its real size, or as its shape only when it is too big for the label. The page is static: everything is made in the browser, nothing is sent anywhere.
 
 **Open it: https://samhardi.github.io/normtag/**
 
@@ -40,6 +40,7 @@ Choose screws, nails, nuts, washers and heat-set inserts, or give your own sizes
 - Undo and Redo for every change, also for "Clear all". What was just done is said, with an Undo beside it. The list is kept in the browser.
 - Labels for anything else: a text of up to six lines, at the left, in the middle or at the right, and at the top, in the middle or at the bottom. `https://samhardi.github.io/normtag/#text` opens the page there. Letters below 5 mm are for paper and tape: a 0.4 mm nozzle does not print them cleanly, the export says so.
 - Height of the letters, with or without a drawing: automatic, a usual height, or any other from 2.5 to 40 mm, for one label or for all of the same kind. Where there is no room for it, the page says so and takes the largest that fits.
+- Shape only, for the whole list or for one label: one large drawing for every size of a part, with its thread, the tool hole in the head and a short, medium or long shank. It is not to scale, and the page says so. A long M10 is then as clear on a label of 11 mm as an M3, and the text gives the real sizes. The steps between short, medium and long are our own choice: 12 and 30 mm for machine screws, 25 and 50 for wood, 35 and 55 for drywall, 35 and 70 for nails.
 - Margin round every label, 0.8 to 10 mm. "Shortest that fits" makes a label as short as what is on it, for one or for all: it saves tape.
 - A QR code or a barcode (Code 128) on any label, with the text of the label or with words of its own, such as a link. It stands at the right, a barcode on a high label below the rest. For paper and tape: a nozzle of 0.4 mm needs squares of 0.8 mm, so a label of 24 mm or more, and the page says so. For a label maker every square is a whole number of dots.
 - Two different parts that would get the same label, as on a very short one, are named. "Apply to all" says beforehand how many labels lose something.

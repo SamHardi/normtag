@@ -13,7 +13,7 @@ https://samhardi.github.io/normtag/#list=M3x12%20button%3B%20M4x16%2C%2020%20cou
 
 https://samhardi.github.io/normtag/#list=M3x12%20button%3B%204x40%20wood%20pozidriv%3B%20M4%20nut%3B%20Zip%20ties&width=78&sort=type&view=list
 
-- Settings behind the list, each may be left out: width, height and margin of the labels in mm, sort (label, type, diameter, length, with - in front of it for the other way round), view (grid or list). The person can change them.
+- Settings behind the list, each may be left out: width, height and margin of the labels in mm, realSize=false for shape only (see below), sort (label, type, diameter, length, with - in front of it for the other way round), view (grid or list). The person can change them.
 - The list may be JSON as well, see below.
 
 - The list of the link takes the place of the list that the person had on the page. Undo brings it back.
@@ -59,6 +59,7 @@ This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from
     Kitchen salt | fine         a | starts a new line, 6 lines at most
     Router [letters 4]          capitals of 4 mm, for paper and tape
     M3x12 [copies 4]            four times in the file
+    M8x40 hex [realSize false]  shape only, not to scale
     M3x12 [qr]                  with a QR code that says M3x12
     M3x12 [barcode, codeText "WS-10416"]
     Router [qr, codeText "https://example.com/r"]
@@ -71,6 +72,7 @@ This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from
 - There is no standard for heat-set inserts: a thread gives the sizes of ruthex and CNC Kitchen. Lengths: M2 4, 3; M3 5.7, 4, 3; M4 8.1, 4; M5 9.5, 5.8; M6 12.7, 6.8; M8 12.7; M10 12.7; M2.5 5.7, 4, the first one if none is named. For another make ask for the outer diameter and the length, and give them in JSON.
 - What words cannot say stands in brackets, with the keys of the JSON: M3x20 button [side lines], screw [length 14, shank 3.5, headWidth 7, headHeight 2.5, head pan, text "Hinge"]. The page writes such lines itself.
 - How many screws there are says nothing about the labels: one entry is one label. For the same label several times: [copies 4].
+- Shape only: a big screw has no room on a label of 11 mm at its real size. &realSize=false in the link draws every part large and clear, not to scale, with the tool hole in its head. [realSize false] does it for one label. The default is real size: a part can be laid on its label to compare. Tell the person when you choose shape only.
 - For bins wider than one unit: &width=78 in the link, or M3x12 [labelWidth 78] for one label.
 
 ## The list as JSON
@@ -87,7 +89,7 @@ This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from
   ]
 }
 
-labelHeight: 11 for bins made for Cullenect labels, 9, 15 or 18 for tape of 12, 18 or 24 mm in a label maker, 9 to 100 for others. labelWidth: 36 for a Gridfinity bin of 1 unit, 42 x units - 6 for others (15 for half a unit, 57 for 1.5 units, 78, 99, 120, 141, 162), 15 to 170. Both are for the whole list; a label for another bin can have its own labelWidth and labelHeight. Leave both out to keep the size chosen on the page. If only one is given, the other is 11 or 36. margin: white all round the drawing, 0.8 to 10, for the whole list. Leave it out for bins: their labels need every bit of room. clip: the edge that holds in the bin, leave it out unless the bins are not made for Cullenect labels. Its keys: thickness (of the whole label, 0.8 to 4, usual 1.2), grooveDepth (how far the groove goes in, 0 = a smooth edge without a groove, 0 to 0.6, usual 0.2), grooveHeight (height of the groove, across the thickness of the label, 0.2 to 3, usual 0.6), grooveFromBack (from the back of the label to the groove, 0.2 to 3, usual 0.2). One entry in labels per label. All sizes are numbers in mm.
+labelHeight: 11 for bins made for Cullenect labels, 9, 15 or 18 for tape of 12, 18 or 24 mm in a label maker, 9 to 100 for others. labelWidth: 36 for a Gridfinity bin of 1 unit, 42 x units - 6 for others (15 for half a unit, 57 for 1.5 units, 78, 99, 120, 141, 162), 15 to 170. Both are for the whole list; a label for another bin can have its own labelWidth and labelHeight. Leave both out to keep the size chosen on the page. If only one is given, the other is 11 or 36. margin: white all round the drawing, 0.8 to 10, for the whole list. Leave it out for bins: their labels need every bit of room. realSize: false draws every part as its shape only, not to scale; a label can have its own realSize. Leave it out for real size. clip: the edge that holds in the bin, leave it out unless the bins are not made for Cullenect labels. Its keys: thickness (of the whole label, 0.8 to 4, usual 1.2), grooveDepth (how far the groove goes in, 0 = a smooth edge without a groove, 0 to 0.6, usual 0.2), grooveHeight (height of the groove, across the thickness of the label, 0.2 to 3, usual 0.6), grooveFromBack (from the back of the label to the groove, 0.2 to 3, usual 0.2). One entry in labels per label. All sizes are numbers in mm.
 A text such as "M3x20", "M3x20 button", "M3x20 pan torx", "4x40 wood", "3.5x35 drywall", "2.5x50 nail", "2x40 lost head nail", "M4 nut", "M4 lock nut", "M3x6 set screw", "M3 insert" or "M5 washer" may stand for an object. cross is Phillips, pozi Pozidriv, combo a cross and a slot in one, square Robertson. hexpin and torxpin have a pin in the middle, against theft.
 Leave side out unless a certain drawing is asked for: then a part that has no room is drawn as lines, and the page says so.
 Give a thread or a diameter for standard parts. Add sizes only for parts that are not standard. Never guess a size: ask for it.
@@ -144,6 +146,7 @@ also for screw and nail
   front: the head from the front: true = the head with its tool hole, and an automatic side view gives way to it, "hole" = only the tool hole, which needs less room, "inside" = the tool hole in white in the head of the side view, nothing beside it, as large as the head allows, false = left out. Left out: automatic, the head, or only the tool hole where the head has no room. One of true, false, hole, inside
 also for every type but text
   show: what is on the label: both = the text and the drawing, text = the text alone, drawing = the drawing alone. Left out: both. One of both, text, drawing
+  realSize: true = the part at its real size, false = shape only, not to scale: one large drawing for every size of a part, with the tool hole in the head and a short, medium or long shank. For big parts on small labels. The text keeps the real sizes, side and front are not used. Left out: as the list says, real size if it says nothing. One of true, false
   text: what the label says. Left out: written for you, such as M3x20
   letters: height of the capitals. Left out: as large as there is room where the label has only text, 5 at least, and 5 beside a drawing. Below 5 is for paper and tape: a 0.4 nozzle does not print it cleanly. 2.5 to 40
   align: where the lines of a label with only text start. Left out: center. One of center, left, right

@@ -299,6 +299,7 @@ function laidOut(item, height, width, margin) {
     const o = drawLabel(item, height - 2 * (y - MARGIN_Y), width - 2 * (x - MARGIN_X)), less = y < margin - 1e-6 ? `above and below: it is ${mm(y)} mm there` : x < margin - 1e-6 ? `at the sides: it is ${mm(x)} mm there` : "";
     return { ...o, height, width, notes: [...(less ? [`No room for a margin of ${mm(margin)} mm ${less}.`] : []), ...o.notes] };
   }
+  if (item.free && item.kind !== "text") return shapeOnly(item, height, width);
   if (item.front === "inside" && item.kind === "screw") { // the tool hole in the head of the side view: nothing beside the shank, so there is more room for it
     if (item.s.drive === "none" || item.s.shape === "none") return drawLabel({ ...item, front: undefined }, height, width);
     const o = drawLabel({ ...item, front: false }, height, width), at = o.kind === "screw" && o.mode === "shape" && o.side.length && !o.losses.some((l) => l.word === "head cut") && inHead(item.s, o.side[0][0]);
@@ -451,6 +452,62 @@ function laidOut(item, height, width, margin) {
   return { ...item, notes, losses, alone, mode, kind, label: text, side, front: seen, words, art: [...side, ...seen, ...words], cut, smaller, letters: high ?? (words.length ? TEXT : undefined), height, width };
 }
 
+// ---------- shape only: one clear drawing for every size of a part, not to scale
+/** Up to which length a part is drawn short, and up to which medium, in mm. Our own choice: the lengths in the menus fall into three groups of about the same size. */
+export const TYPICAL = { metal: [12, 30], wood: [25, 50], drywall: [35, 55], nail: [35, 70] };
+const BARS = [3.6, 5.6, 7.6], FREE_HEIGHT = 11.15, FREE_WIDE = 17, FREE_TALL = 8.8; // what is seen of the shank. The drawings are made for a label of 11 mm: the widest and the highest one
+const FREE_HEADS = { cap: [8, 5.2], button: [8.4, 4.2], pan: [8, 5.1], countersunk: [8.4, 3.3], cheese: [8, 4.6], hex: [8, 3.8], round: [8.4, 4.2], bugle: [8.4, 3.6], flat: [6.6, 1.6], lost: [3.8, 1.9], clout: [8.4, 1] }; // width and height: thick enough to hold the tool hole, thicker than real heads
+const FREE_FIT = { button: 0.84, round: 0.84, pan: 0.9, countersunk: 0.8, bugle: 0.8 }; // smaller tool holes for heads that are round or pointed: they stay in the head
+const FREE_TOOLS = { hex: 4, torx: 4.6, cross: 5, pozi: 5.2, slot: 1.3, square: 3.8, combo: 4, hexpin: 4.4, torxpin: 5, triangle: 3.6, triwing: 5.2, pentalobe: 4.6, spanner: 5 };
+const PITCH = 1.2, THREAD_DEEP = 0.5; // deep enough for a nozzle of 0.4
+/** The outline of a screw with a thread: teeth along both edges of the shank from x0 on, also along the point. */
+function threaded(ring, x0, y = 0) {
+  const end = Math.max(...ring.map((p) => p[0])), low = ring.filter((p) => p[1] < y), up = ring.filter((p) => p[1] > y), teeth = [];
+  const radius = (x) => { for (let i = 1; i < low.length; i++) { const [a, p] = low[i - 1], [b, q] = low[i]; if (b > a && x >= a - 1e-9 && x <= b + 1e-9) return y - p - ((q - p) * (x - a)) / (b - a); } return 0; };
+  for (let x = x0; x + PITCH <= end + 1e-6; x += PITCH) { const deep = radius(x + PITCH / 2) - THREAD_DEEP; if (deep < WALL) break; teeth.push([x + 0.1, radius(x + 0.1)], [x + PITCH / 2, deep], [x + PITCH - 0.15, radius(x + PITCH - 0.15)]); }
+  const last = teeth.length ? teeth.at(-1)[0] : x0, before = (p) => p[0] <= x0 + 1e-6, after = (p) => p[0] > last + 1e-6;
+  return [...low.filter(before), ...teeth.map(([x, r]) => [x, y - r]), ...low.filter(after), ...up.filter(after), ...teeth.map(([x, r]) => [x, y + r]).reverse(), ...up.filter(before)];
+}
+/** A hexagon with a tool hole has no room for its edges: its cut corners tell it from a round head. */
+const cutCorners = (ring, c) => ring.flatMap(([x, y]) => (x < 1e-6 ? (y < 0 ? [[0, y + c], [c, y]] : [[c, y], [0, y - c]]) : [[x, y]]));
+/** The drawing alone: { side, front, wide }, from x = 0 to wide, its middle at y = 0. A screw lies with its head at the right and the tool hole in it. */
+function plainShape({ kind, s, free, length }) {
+  if (kind !== "screw") {
+    if (kind === "washer") { const p = { outer: 7.6, hole: 3.9 }; return { side: [(s.shape === "spring" ? springWasher : washer)(p, 0, 0)], front: [], wide: p.outer }; }
+    if (kind === "insert") { const long = 7.4, p = { outer: 9, hole: 5.4, pilot: 7.8 }; return { side: [insertSide(p, long, 0, 0)], front: [], wide: long }; }
+    if (s.shape === "square") return { side: [squareNut({ flats: 7.4, hole: 4.2 }, 0, 0)], front: [], wide: 7.4 };
+    if (s.shape === "lock") { const p = { flats: 7.4, body: 3.2, high: 5.4, collar: 6.5 }; return { side: [lockSide(p, 0, 0, true)], front: [], wide: p.high }; }
+    return { side: [nut({ flats: 7.6, hole: 4.2 }, 0, 0)], front: [], wide: 7.6 };
+  }
+  const rod = s.shape === "none", nail = free === "nail", tool = s.drive && s.drive !== "none", [head, height] = rod ? [5, 0] : s.shape === "hex" && tool ? [8, 5.2] : FREE_HEADS[s.shape], p = { shape: s.shape, head, height, d: rod ? 5 : nail ? 2.4 : s.tip ? 3.6 : 4.2, drive: s.drive, socket: FREE_TOOLS[s.drive] * (s.drive === "slot" ? 1 : FREE_FIT[s.shape] ?? 1), tip: s.tip };
+  const [short, medium] = TYPICAL[free], bar = BARS[length <= short ? 0 : length <= medium ? 1 : 2] + (s.tip ? 1.2 : 0), block = sideView(p, 0, 0, bar)[0], smooth = s.shape === "hex" && tool ? cutCorners(block, 1.1) : block, body = nail ? smooth : threaded(smooth, height + 0.2), hole = !rod && tool ? inHead(p, smooth)?.hole : undefined;
+  const wide = height + bar, flip = (r) => r.map(([x, y]) => [wide - x, y]).reverse(), edge = 0.6; // a hexagon from the side shows its edges, else it is the block of a socket cap
+  const white = hole ? hole.map((h) => flip(h[0])) : s.shape === "hex" ? [-2, 2].map((y) => [[wide - height + edge, y - 0.3], [wide - edge, y - 0.3], [wide - edge, y + 0.3], [wide - height + edge, y + 0.3]]) : [];
+  const side = [[flip(body), ...white], ...(hole || []).flatMap((h) => h.slice(1).map((pin) => [flip(pin)]))];
+  if (!rod || s.drive === "none") return { side, front: [], wide };
+  const end = 6.4; return { side, front: headFront({ ...p, head: end, tip: false, socket: { hex: 3.4, slot: 1.2 }[s.drive] ?? 0.55 * end }, wide + 1 + end / 2, 0), wide: wide + 1 + end }; // no head to put it in: the end stands beside it
+}
+/** Text at the left, the drawing at the right. All drawings on labels of one size are equally large, and grow with a higher label. */
+function shapeOnly(item, height, width) {
+  const W = width / 2 - MARGIN_X, top = height / 2 - MARGIN_Y, bare = item.show === "drawing", notes = [...(item.notes || [])], shape = plainShape(item), full = String(item.text).split("\n").map(known).filter((t) => t.trim()).join(" "), lost = [...new Set([...item.text].filter((c) => !GLYPHS[c] && c !== "\n"))].join(" ");
+  const low = Math.min(1, (height - 2 * MARGIN_TALL) / FREE_TALL), grown = Math.max(1, Math.min(height / FREE_HEIGHT, width / LABEL.width)), usual = TEXT;
+  const done = (k, text, words, x) => { const put = (all) => all.map((rings) => rings.map((r) => r.map(([a, b]) => [x + a * k, b * k]))), side = put(shape.side), front = put(shape.front);
+    if (!bare && lost) notes.push(`Not in the font, left out: ${lost}`); if (!bare && text !== full) { const gone = leftOut(full, text); notes.push(`No room for the word${gone.includes(" ") ? "s" : ""} "${gone}" beside the drawing, so the label says ${text}.`); } if (!bare && String(item.text).trim().includes("\n")) notes.push("Beside a drawing the text stands on one line. Text only keeps its lines.");
+    return { ...item, notes, losses: [], alone: false, mode: "free", label: text, side, front, words, art: [...side, ...front, ...words], cut: false, letters: words.length ? TEXT : undefined, height, width }; };
+  if (bare) { const k = Math.min(low < 1 ? low : height / FREE_HEIGHT, 2 * W / FREE_WIDE); return done(k, full, [], (-shape.wide * k) / 2); }
+  try {
+    const sizes = grown > 1 ? [grown, (1 + grown) / 2, 1] : [low], says = [...new Set([full, ...(item.brief ? [item.drawn ?? item.brief] : [])])], letters = (k) => { if (!wished) TEXT = usual * Math.max(1, k); };
+    const one = (text, k) => { letters(k); const x = W - shape.wide * k, ys = write(text, TEXT, 0, 0).flat(2).map((p) => p[1]); return textWidth(text, TEXT) <= x + W - GAP_FRONT + 1e-6 && (!ys.length || Math.max(...ys) - Math.min(...ys) <= 2 * (height / 2 - MARGIN_TIGHT)) ? done(k, text, seated(write(text, TEXT, -W, -TEXT / 2), top), x) : null; };
+    const two = (text, k) => { letters(k); const x = W - shape.wide * k, words = twoLines(text, -W, x + W - GAP_FRONT, 2 * top); return words && done(k, text, words, x); };
+    for (const text of says) for (const k of sizes) { const o = one(text, k); if (o) return o; }
+    for (const text of says) for (const k of sizes) { const o = two(text, k); if (o) return o; }
+    if (item.short) for (const k of sizes) { const o = one(item.short, k); if (o) return o; }
+  } finally { TEXT = usual; }
+  return drawLabel({ ...item, kind: "text", missing: NO_DRAWING }, height, width);
+}
+/** Accents and tails stay on the label. */
+const seated = (words, top) => { const ys = words.flat(2).map((p) => p[1]), off = Math.min(0, top - Math.max(...ys)) || Math.max(0, -top - Math.min(...ys)); return words.length && off ? moved(words, 0, off) : words; };
+
 // ---------- a QR code or a barcode beside the rest, or barcode bars below it on a high label
 export const UNIT = { min: 0.283, solid: 0.8 }; // the thinnest square or bar: 2 dots of a label maker with 180 dpi, 3 with 300. solid = for a nozzle of 0.4 mm
 const QUIET = 4, QUIET_LEAST = 2, QUIET_BARS = 10, BARS_BELOW = 15, BARS_LEAST = 4; // white round a code, in squares: 4 by the standard, 2 at the edge of a label that has no room for more. From BARS_BELOW mm on the bars may stand below the text. Bars lower than BARS_LEAST are hard to hit with a scanner
@@ -487,7 +544,7 @@ function withCode({ code, dot, ...item }, height, width, margin) {
 
 /** What shows this part whole when its drawing is not: { lines: true } = as length and width on this label, { width } = on a wider label, one of widths, with the head from the front as well if a label has room for it. */
 export function ways(item, height, width = LABEL.width, widths = WIDTHS, margin = 0) {
-  const asked = (it) => ((it.side ?? "auto") === "auto" ? "shape" : it.side), whole = (it, w) => { const o = drawLabel(it, height, w, margin); return !o.losses.length && o.mode === asked(it); }; const now = drawLabel(item, height, width, margin), faced = (o) => item.front === "inside" ? Boolean(o.inHead) || o.front.length > 0 : item.front === false || item.front === "hole" || item.s.shape === "none" || (o.front.length > 0 && !o.alone); if (item.kind !== "screw" || (!now.losses.length && now.mode === asked(item) && faced(now))) return {};
+  if (item.free) return {}; const asked = (it) => ((it.side ?? "auto") === "auto" ? "shape" : it.side), whole = (it, w) => { const o = drawLabel(it, height, w, margin); return !o.losses.length && o.mode === asked(it); }; const now = drawLabel(item, height, width, margin), faced = (o) => item.front === "inside" ? Boolean(o.inHead) || o.front.length > 0 : item.front === false || item.front === "hole" || item.s.shape === "none" || (o.front.length > 0 && !o.alone); if (item.kind !== "screw" || (!now.losses.length && now.mode === asked(item) && faced(now))) return {};
   return { ...(now.mode !== "lines" && ["shape", "outline"].includes(asked(item)) && whole({ ...item, side: "lines" }, width) ? { lines: true } : {}), ...(((w) => (w ? { width: w } : {}))(widths.find((w) => w > width && whole(item, w) && faced(drawLabel(item, height, w, margin))) ?? (now.losses.length || now.mode !== asked(item) ? widths.find((w) => w > width && whole(item, w)) : 0))) };
 }
 

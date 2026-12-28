@@ -43,7 +43,7 @@ export function ruler(width) {
 
 /** Where the sizes of a part can be seen on its label: [{ size, edge, from, to }], in mm from the middle, y upwards. edge = the side of the label where the line stands: the bottom for every width, so that the ruler reads it, and the nearest side for a height. A size that is not drawn, or not whole, is left out. */
 export function measures(l) {
-  const { s, mode } = l, list = [], lost = (...w) => l.losses.some((x) => w.includes(x.word)), box = (rings) => { const p = rings.flat(), x = p.map((q) => q[0]), y = p.map((q) => q[1]); return { x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; };
+  if (l.mode === "free") return []; const { s, mode } = l, list = [], lost = (...w) => l.losses.some((x) => w.includes(x.word)), box = (rings) => { const p = rings.flat(), x = p.map((q) => q[0]), y = p.map((q) => q[1]); return { x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; };
   const upright = (size, y, d, b) => list.push({ size, edge: b.x0 + l.width / 2 < l.width / 2 - b.x1 ? "left" : "right", from: y - d / 2, to: y + d / 2 });
   const flat = (size, x, d) => list.push({ size, edge: "bottom", from: x - d / 2, to: x + d / 2 });
   if (l.kind === "insert" || (l.kind === "nut" && s.shape === "lock")) { // from the side, and from its end where there was room

@@ -54,6 +54,7 @@
   <section class="stage" aria-label="Preview">
     <div id="own-size" class="sizes">
       <button type="button" id="size" class="quiet" aria-expanded="false" aria-controls="size-panel"><svg aria-hidden="true"><use href="#i-size"/></svg><span id="made-name">Label size</span><b id="size-now"></b><small id="size-for"></small></button>
+      <div class="made scale"><span id="scale-name">Drawing, all labels</span><div class="chips" role="radiogroup" aria-labelledby="scale-name"><label><input type="radio" name="scale" value="real" checked>Real size</label><label><input type="radio" name="scale" value="free">Shape only</label></div></div>
     <div id="size-panel" class="panel" hidden>
       <fieldset class="made"><legend class="hide">What the label is for</legend>
         <div class="chips"><label><input type="radio" name="made" value="grid" checked>Gridfinity</label><label><input type="radio" name="made" value="tape">Label maker</label><label><input type="radio" name="made" value="free">Other</label></div>
@@ -73,7 +74,7 @@
     </div>
     <div id="intro" class="intro">
       <h2>Labels that show the real screw</h2>
-      <p>Every part is drawn at its real size. Found a screw on the floor? Lay it on the label and see where it belongs. Print the labels in 3D for Gridfinity bins, on paper, or with a label maker.</p>
+      <p>Every part is drawn at its real size. Found a screw on the floor? Lay it on the label and see where it belongs. Too big for the label? Choose “Shape only”. Print the labels in 3D for Gridfinity bins, on paper, or with a label maker.</p>
       <button type="button" id="words-first" class="to-all">Label something else</button>
     </div>
     <div class="show">
@@ -137,6 +138,8 @@
         </div>
 
         <div class="group" role="group" aria-labelledby="view-group"><h3 id="view-group">Drawing</h3>
+        <div data-for="screw nail nut washer insert" class="field" id="scale-field"><span id="own-scale-name" class="name">This label</span><div class="chips" role="radiogroup" aria-labelledby="view-group own-scale-name"><label><input type="radio" name="own-scale" value="real" checked>Real size</label><label><input type="radio" name="own-scale" value="free">Shape only</label></div>
+        <button type="button" id="scale-all" class="to-all" hidden>Apply to all labels</button></div>
         <div class="pair">
           <div data-for="screw nail" class="pick"><span id="side-name" class="name">Side view</span><button type="button" id="side" aria-labelledby="side-name side"></button></div>
           <div data-for="screw nail" class="pick"><span id="front-name" class="name">Front view</span><button type="button" id="front" aria-labelledby="front-name front"></button></div>
