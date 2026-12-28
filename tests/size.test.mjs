@@ -1,6 +1,6 @@
 // The label itself: its width, and the edge that clicks into the bin
 import test from "node:test"; import assert from "node:assert/strict";
-import { checkSize, isCustom, listSpecs, readJson, same, sizeOf, toItem, usualSize, writeJson, writeList } from "../site/spec.js"; import { CLIP, LABEL, WIDTHS, drawLabel, labelMeshes, plateMax, arrange, BEDS } from "../site/label.js";
+import { checkSize, isCustom, listSpecs, readJson, same, sizeOf, toItem, usualSize, writeJson, writeList } from "../site/spec.js"; import { CLIP, LABEL, WIDTHS, drawLabel, labelMeshes, plateMax, arrange, BEDS, bedOf } from "../site/label.js";
 import { box, closed, make, near, sound, volume } from "./help.mjs";
 const LIST = listSpecs("M2x6, M3x20, M3x60, M4x100, M5x30 button, M6x20, M6x80 countersunk torx, 4x70 wood, 3.5x35 drywall, 2.5x50 nail, M3 nut, M6 nut, M4 washer, Spare parts, A long text for a hook");
 test("one to four units of Gridfinity", () => { assert.deepEqual(WIDTHS, [1, 2, 3, 4].map((n) => 42 * n - 6)); assert.equal(LABEL.width, WIDTHS[0]); });
@@ -43,7 +43,7 @@ test("labels of several sizes share the plates and never touch", () => {
   assert.equal(arrange([...Array(8).fill({ width: 162, height: 11 }), ...Array(8).fill({ width: 36, height: 11 })]).length, 1);
 });
 test("the space between labels is kept on the plate, and no plate grows", () => {
-  for (const [bed, { x, y }] of Object.entries(BEDS)) for (const gap of [1, 2, 3, 5, 10]) for (const width of [15, 36, 78, 170]) {
+  for (const [bed, { x, y }] of [...Object.keys(BEDS), 200, "250x210", "180x150", 500].map((b) => [b, bedOf(b)])) for (const gap of [1, 2.5, 5, 10]) for (const width of [15, 36, 78, 170]) {
     const plates = arrange(Array.from({ length: 120 }, (_, id) => ({ id, width, height: id % 2 ? 11 : 9 })), gap, bed); assert.equal(plates.flat().length, 120);
     for (const p of plates) p.forEach(({ label: l, at }, k) => { assert.ok(at[0] - l.width / 2 >= x[0] - 1e-6 && at[0] + l.width / 2 <= x[1] + 1e-6 && at[1] - l.height / 2 >= y[0] - 1e-6 && at[1] + l.height / 2 <= y[1] + 1e-6); for (const o of p.slice(k + 1)) assert.ok(Math.abs(o.at[0] - at[0]) >= width + gap - 1e-6 || Math.abs(o.at[1] - at[1]) >= (l.height + o.label.height) / 2 + gap - 1e-6); });
   }

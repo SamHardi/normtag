@@ -25,3 +25,7 @@ test("PNG: one bit for each dot, says its size, and the shank is as thick as it 
 test("many pictures come in a zip, with names that every computer takes", async () => {
   const b = await bytes(await makePng([label("M3x20"), label("M3x20"), label("1/4\" screws: Ø 5")], 180)), s = b.toString("utf8"); assert.equal(b.toString("latin1", 0, 2), "PK"); for (const n of ["1-M3x20.png", "2-M3x20.png"]) assert.ok(s.includes(n)); assert.equal(plainName('../a/b:"c"?'), "a-b-c"); assert.equal(plainName("..."), "label");
 });
+test("the lines to cut along can be left out, and a page can lie on its side", async () => {
+  const art = async (...more) => { const b = await bytes(await makePdf([label("M3x20"), label("M4 nut")], ...more)), s = b.toString("latin1"), from = s.indexOf("stream\n") + 7; return [inflateSync(b.subarray(from, from + +s.match(/Length (\d+)/)[1])).toString(), s.match(/MediaBox\[0 0 ([\d.]+) ([\d.]+)\]/).slice(1).map(Number)]; };
+  const [all, tall] = await art("A4", 0), [bare] = await art("A4", 0, false), [, wide] = await art("A4-landscape", 0); assert.equal(all.match(/ 36 11 re S/g).length, 2); assert.ok(!/ re S/.test(bare)); assert.ok(bare.includes(all.match(/\n[^\n]* h?f\*/)?.[0] ?? "")); assert.deepEqual(wide, [...tall].reverse());
+});

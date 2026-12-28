@@ -111,6 +111,7 @@ test("a length that is too long or too short is named as such", () => {
 test("the list can be sorted by type, diameter or length, and equal labels keep their order", () => {
   const list = readJson("Spare 10\nM4 washer\nM4x8 button\nM3x20\n3x40 wood\nM4 nut\nM3x8\nM1.6x5 pan\nM10 box\nM3x8 torx\n2.4x30 nail\nSpare 2").labels, says = (order) => sorted(list, order).map(toLine), before = structuredClone(list);
   assert.deepEqual(says("type"), ["M3x8", "M3x20", "M3x8 torx", "M4x8 button", "M1.6x5 pan", "3x40 wood", "2.4x30 nail", "M4 nut", "M4 washer", "M10 box", "Spare 2", "Spare 10"]);
+  assert.deepEqual(says("label"), ["2.4x30 nail", "3x40 wood", "M1.6x5 pan", "M3x8", "M3x8 torx", "M3x20", "M4 nut", "M4 washer", "M4x8 button", "M10 box", "Spare 2", "Spare 10"]); // 2 stands before 10
   assert.deepEqual(says("diameter").slice(0, 9), ["M1.6x5 pan", "2.4x30 nail", "M3x8", "M3x20", "M3x8 torx", "3x40 wood", "M4x8 button", "M4 nut", "M4 washer"]);
   assert.deepEqual(says("length").slice(0, 7), ["M1.6x5 pan", "M3x8", "M3x8 torx", "M4x8 button", "M3x20", "2.4x30 nail", "3x40 wood"]);
   assert.deepEqual(list, before); for (const o of Object.keys(ORDERS)) { const once = sorted(list, o); assert.equal(once.length, list.length); assert.deepEqual(sorted(once, o), once); }

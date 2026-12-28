@@ -1,6 +1,6 @@
 // NormTag, Copyright (C) 2026 SamHardi. AGPL-3.0-only, see LICENSE and NOTICE.md
 // Writes the files in the browser: 3MF (two colours) and STL, packed as zip. Nothing is sent anywhere.
-import { arrange, labelMeshes } from "./label.js";
+import { arrange, labelMeshes, bedSize } from "./label.js";
 
 const utf8 = new TextEncoder();
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
@@ -39,13 +39,13 @@ const MIDDLE = { 180: 128, 220: 110, 256: 128 }; // of the plate, in mm. 180 lie
  *  The part list in model_settings.config is how Bambu Studio and OrcaSlicer store that. No colours on purpose: with colours in a file
  *  that is not its own, Bambu Studio asks to match them and drops the filament numbers. */
 export async function make3mf(all, gap, bed = 180) {
-  const middle = MIDDLE[bed], plates = byPlate(all, gap, bed); if (plates.length > 1) return zip(await each(plates, async (l, n) => [[`plate-${n}.3mf`, await make3mf(l, gap, bed)]]));
+  const [mx, my] = MIDDLE[bed] ? [MIDDLE[bed], MIDDLE[bed]] : bedSize(bed).map((n) => n / 2), plates = byPlate(all, gap, bed); if (plates.length > 1) return zip(await each(plates, async (l, n) => [[`plate-${n}.3mf`, await make3mf(l, gap, bed)]]));
   const objects = [], items = [], config = [], plate = [];
   const mesh = (id, m, name) => `<object id="${id}" type="model" name="${esc(name)}"><mesh><vertices>${m.v.map((p) => `<vertex x="${p[0]}" y="${p[1]}" z="${p[2]}"/>`).join("")}</vertices><triangles>${m.t.map((t) => `<triangle v1="${t[0]}" v2="${t[1]}" v3="${t[2]}"/>`).join("")}</triangles></mesh></object>`;
   arrange(all, gap, bed)[0].forEach(({ label: l, at }, i) => {
     const m = labelMeshes(l), id = 1 + 3 * i, name = l.label || "blank", two = m.inlay.t.length > 0, parts = [[id, "label", 1], ...(two ? [[id + 1, "writing", 2]] : [])];
     objects.push(mesh(id, m.body, "label") + (two ? mesh(id + 1, m.inlay, "writing") : ""), `<object id="${id + 2}" type="model" name="${esc(name)}"><components>${parts.map((p) => `<component objectid="${p[0]}"/>`).join("")}</components></object>`);
-    items.push(`<item objectid="${id + 2}" transform="1 0 0 0 1 0 0 0 1 ${middle + at[0]} ${middle + at[1]} 0"/>`);
+    items.push(`<item objectid="${id + 2}" transform="1 0 0 0 1 0 0 0 1 ${mx + at[0]} ${my + at[1]} 0"/>`);
     config.push(`<object id="${id + 2}"><metadata key="name" value="${esc(name)}"/><metadata key="extruder" value="1"/>${SETTINGS}${parts.map((p) => `<part id="${p[0]}" subtype="normal_part"><metadata key="name" value="${p[1]}"/><metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/><metadata key="extruder" value="${p[2]}"/></part>`).join("")}</object>`);
     plate.push(`<model_instance><metadata key="object_id" value="${id + 2}"/><metadata key="instance_id" value="0"/></model_instance>`);
   });

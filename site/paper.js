@@ -6,7 +6,7 @@ const deflate = async (b) => new Uint8Array(await new Response(new Blob([b]).str
 const n3 = (v) => String(+v.toFixed(3)), utf8 = new TextEncoder();
 
 // ---------- PDF
-export const PAGES = { A4: [210, 297], Letter: [215.9, 279.4] };
+export const PAGES = { A4: [210, 297], "A4-landscape": [297, 210], Letter: [215.9, 279.4], "Letter-landscape": [279.4, 215.9] };
 const EDGE = 10, FOOT = 20, PT = 72 / 25.4; // mm: printers leave the edge white, the foot holds the line to measure
 /** gap = mm between two labels. With 0 one cut parts two of them. One list of { label, at } for each page, at = the middle of the label from the lower left corner of the page. */
 export function sheets(labels, page = "A4", gap = 0) {
@@ -19,9 +19,9 @@ export function sheets(labels, page = "A4", gap = 0) {
   return pages.map((rows) => { const left = (width + gap - Math.max(...rows.map((r) => r.w))) / 2; let y = height - EDGE; return rows.flatMap((r) => { const top = y; y -= r.h; return r.all.map(({ label, x }) => ({ label, at: [left + x, top - label.height / 2] })); }); });
 }
 export const RULE = { long: 50, x: EDGE, y: 9, text: `This line is 50 mm long. If yours is not, print again at 100 %, not "fit to page".` }; // the line to measure, in mm
-function content(list, page, i, n) {
+function content(list, page, i, n, cuts) {
   const [width] = PAGES[page], out = [`${n3(PT)} 0 0 ${n3(PT)} 0 0 cm`, "0.15 w 0.6 G"];
-  for (const { label: l, at } of list) out.push(`${n3(at[0] - l.width / 2)} ${n3(at[1] - l.height / 2)} ${n3(l.width)} ${n3(l.height)} re S`); // where to cut
+  if (cuts) for (const { label: l, at } of list) out.push(`${n3(at[0] - l.width / 2)} ${n3(at[1] - l.height / 2)} ${n3(l.width)} ${n3(l.height)} re S`); // where to cut
   out.push("0 g");
   for (const { label: l, at } of list) for (const rings of l.art) out.push(`${rings.map((r) => `${r.map(([x, y], k) => `${n3(at[0] + x)} ${n3(at[1] + y)} ${k ? "l" : "m"}`).join(" ")} h`).join(" ")} f*`);
   const text = (x, y, s) => `BT /F 3 Tf ${n3(x)} ${n3(y)} Td (${s.replace(/[\\()]/g, "\\$&")}) Tj ET`;
@@ -29,14 +29,15 @@ function content(list, page, i, n) {
   if (n > 1) out.push(text(width - EDGE - 9, 8, `${i + 1} / ${n}`));
   return out.join("\n");
 }
-export async function makePdf(labels, page = "A4", gap = 0) {
+/** cuts = false: without the lines to cut along. */
+export async function makePdf(labels, page = "A4", gap = 0, cuts = true) {
   const pages = sheets(labels, page, gap), [w, h] = PAGES[page].map((v) => n3(v * PT)), parts = [utf8.encode("%PDF-1.4\n")], at = []; let size = parts[0].length;
   const add = (...bits) => { for (const b of bits) { const u = typeof b === "string" ? utf8.encode(b) : b; parts.push(u); size += u.length; } }, object = (...bits) => { at.push(size); add(`${at.length} 0 obj\n`, ...bits, "\nendobj\n"); };
   object("<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</PrintScaling/None>>>>"); // asks the print window for the real size
   object(`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${5 + 2 * i} 0 R`).join(" ")}]>>`);
   object("<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"); object("<</Title(Labels)/Creator(NormTag)>>");
   for (const [i, list] of pages.entries()) {
-    const data = await deflate(utf8.encode(content(list, page, i, pages.length)));
+    const data = await deflate(utf8.encode(content(list, page, i, pages.length, cuts)));
     object(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${h}]/Resources<</Font<</F 3 0 R>>>>/Contents ${6 + 2 * i} 0 R>>`); object(`<</Length ${data.length}/Filter/FlateDecode>>stream\n`, data, "\nendstream");
   }
   const table = size; add(`xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer<</Size ${at.length + 1}/Root 1 0 R/Info 4 0 R>>\nstartxref\n${table}\n%%EOF\n`);

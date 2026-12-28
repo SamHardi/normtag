@@ -16,18 +16,18 @@ export const LETTER = "ABCDE";
 
 /** A label, from the same outlines as the files. */
 export function picture(l) {
-  const { width: w, height: h } = l;
-  return svg("svg", { viewBox: `${-w / 2} ${-h / 2} ${w} ${h}`, role: "img", "aria-label": l.label ? `Label ${l.label}` : "Empty label", class: "label" },
+  const { width: w, height: h } = l, all = svg("svg", { viewBox: `${-w / 2} ${-h / 2} ${w} ${h}`, role: "img", "aria-label": l.label ? `Label ${l.label}` : "Empty label", class: "label" },
     svg("path", { d: path([roundRect(w, h, LABEL.radius)]), fill: "#fff" }),
     svg("path", { d: l.art.map(path).join(""), fill: "#111", "fill-rule": "evenodd" }));
+  all.style.setProperty("--ratio", w / h); all.style.setProperty("--round", `${(100 * LABEL.radius) / w}%`); return all;
 }
 /** What one page or one plate will look like. all = { label, at } as sheets() and arrange() give them, rule = the line to measure at the foot of a page. */
-export function printout(all, [w, h], { name, rule, number } = {}) {
-  const line = { fill: "none", "vector-effect": "non-scaling-stroke" }, grid = Array.from({ length: Math.ceil(w / 10) - 1 }, (_, i) => `M${10 * i + 10} 0V${h}M0 ${10 * i + 10}H${w}`).join("");
+export function printout(all, [w, h], { name, rule, number, cuts = true } = {}) {
+  const line = { fill: "none", "vector-effect": "non-scaling-stroke" }, tens = (n) => Array.from({ length: Math.ceil(n / 10) - 1 }, (_, i) => 10 * i + 10), grid = [...tens(w).map((x) => `M${x} 0V${h}`), ...tens(h).map((y) => `M0 ${y}H${w}`)].join("");
   return svg("svg", { viewBox: `-1 -1 ${w + 2} ${h + 2}`, role: "img", "aria-label": name },
     svg("rect", { width: w, height: h, rx: rule ? 0 : 4, fill: rule ? "#fff" : "#4a4e53" }), ...(rule ? [] : [svg("path", { d: grid, stroke: "#5d6268", ...line })]),
     ...all.map(({ label: l, at: [x, y] }) => svg("g", { transform: `translate(${+(rule ? x : w / 2 + x).toFixed(3)} ${+(rule ? h - y : h / 2 - y).toFixed(3)})` },
-      rule ? svg("rect", { x: -l.width / 2, y: -l.height / 2, width: l.width, height: l.height, stroke: "#999", ...line }) : svg("path", { d: path([roundRect(l.width, l.height, LABEL.radius)]), fill: "#fff" }),
+      rule ? svg("rect", { x: -l.width / 2, y: -l.height / 2, width: l.width, height: l.height, stroke: cuts ? "#999" : "none", ...line }) : svg("path", { d: path([roundRect(l.width, l.height, LABEL.radius)]), fill: "#fff" }),
       svg("path", { d: l.art.map(path).join(""), fill: "#111", "fill-rule": "evenodd" }))),
     ...(rule ? [svg("path", { d: `M${rule.x} ${h - rule.y}h${rule.long}m0-1.5v3m${-rule.long} 0v-3`, stroke: "#555", ...line }), svg("text", { x: rule.x + rule.long + 4, y: h - rule.y + 1, "font-size": 3, fill: "#444" }, rule.text), ...(number ? [svg("text", { x: w - rule.x - 9, y: h - rule.y + 1, "font-size": 3, fill: "#444" }, number)] : [])] : []));
 }

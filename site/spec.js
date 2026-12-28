@@ -10,21 +10,22 @@ export const EXAMPLE = [{ type: "screw", thread: "M3", length: 20, head: "cap" }
 const mm = (min, max, about) => ({ min, max, about });
 export const SIDES = { auto: "Automatic", shape: "Full shape", outline: "Head + lines", lines: "Lines", length: "Length only", width: "Width only", none: "None" };
 const PICTURES = { side: { about: "seen from the side: auto = the whole part, or lines where it has no room, or only the text where that would be cut, shape = always the whole part, cut where it has no room, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, cut where it has no room, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: auto", list: Object.keys(SIDES), also: [true, false] }, front: { about: "the head from the front: true = the head with its tool hole, and an automatic side view gives way to it, \"hole\" = only the tool hole, which needs less room, false = left out. Left out: automatic, the head, or only the tool hole where the head has no room", list: [true, false, "hole"] } };
-const LETTER = mm(LETTERS.min, LETTERS.max, "height of the capitals, where the label has only text. Left out: as large as there is room, 5 at least. Below 5 is for paper and tape: a 0.4 nozzle does not print it cleanly"), ALIGN = { about: "where the lines of a label with only text start. Left out: center", list: ["center", "left"] }, COPIES = { about: "how many of this label are made in the file for the 3D printer and on paper. Left out: 1", min: 1, max: 99, whole: true };
+export const WORDS_MOST = 120, LINES_MOST = 6;
+const LETTER = mm(LETTERS.min, LETTERS.max, "height of the capitals. Left out: as large as there is room where the label has only text, 5 at least, and 5 beside a drawing. Below 5 is for paper and tape: a 0.4 nozzle does not print it cleanly"), ALIGN = { about: "where the lines of a label with only text start. Left out: center", list: ["center", "left", "right"] }, VERTICAL = { about: "where the text of a label with only text stands, when its letters are lower than the label. Left out: middle", list: ["middle", "top", "bottom"] }, COPIES = { about: "how many of this label are made in the file for the 3D printer and on paper. Left out: 1", min: 1, max: 99, whole: true };
 const CODE = { code: { about: "a code at the right of the label, or a barcode below the rest from 15 mm high on: qr = a QR code, barcode = a Code 128. For paper and tape: a 0.4 nozzle needs squares of 0.8 mm, so a label of 24 mm or more. Left out: none", list: ["qr", "barcode"] }, codeText: { about: "what the code says, such as a link. Up to 200 signs for a QR code, up to 40 plain letters, digits and signs for a barcode. The shorter it is, the easier it reads. Left out: the text of the label", long: 200 } };
-const TEXT = { show: { about: "what is on the label: both = the text and the drawing, text = the text alone, drawing = the drawing alone. Left out: both", list: ["both", "text", "drawing"] }, text: { about: "what the label says. Left out: written for you, such as M3x20" }, letters: LETTER, align: ALIGN, copies: COPIES, ...CODE };
+const TEXT = { show: { about: "what is on the label: both = the text and the drawing, text = the text alone, drawing = the drawing alone. Left out: both", list: ["both", "text", "drawing"] }, text: { about: "what the label says. Left out: written for you, such as M3x20" }, letters: LETTER, align: ALIGN, vertical: VERTICAL, copies: COPIES, ...CODE };
 /** A label of its own size, for a bin that is wider than the others. */
 const SIZED = { labelWidth: mm(WIDTH.min, WIDTH.max, "width of this label alone. Left out: the width of the whole list"), labelHeight: mm(HEIGHT.min, HEIGHT.max, "height of this label alone. Left out: the height of the whole list") };
 export const sizeOf = (spec, { width, height }) => ({ width: spec.labelWidth ?? width, height: spec.labelHeight ?? height });
 export const KEYS = {
   screw: { use: { about: "what the screw is for, metal if left out. wood and drywall screws have a pointed tip and go by diameter, not by thread", list: Object.keys(USES) }, thread: { about: "for metal: sets every size from the norm", list: THREADS.map((t) => `M${t}`) }, diameter: mm(1, 8, "for wood and drywall: sets every size"), length: mm(2, 200, "under the head to the tip, for a countersunk or bugle head the whole screw"), head: { about: "shape of the head. Left out: cap for metal, countersunk for wood, bugle for drywall. none = a rod or a screw without a head", list: [...Object.keys(SHAPES), "none"] },
-    shank: mm(1, 12, "diameter of the shank"), headWidth: mm(1.5, 24, "diameter of the head, for a hex head across flats"), headHeight: mm(0.5, 12, "height of the head"), drive: { about: "hole for the tool, none = a head without a hole. Left out: the usual one for this head. With own sizes it is needed as soon as there is a driveWidth", list: Object.keys(DRIVES) }, driveWidth: mm(0.4, 12, "width of that hole, for a slot its thickness. For another tool than the usual one see the list of tools"),
+    shank: mm(1, 20, "diameter of the shank"), headWidth: mm(1.5, 40, "diameter of the head, for a hex head across flats"), headHeight: mm(0.5, 20, "height of the head"), drive: { about: "hole for the tool, none = a head without a hole. Left out: the usual one for this head. With own sizes it is needed as soon as there is a driveWidth", list: Object.keys(DRIVES) }, driveWidth: mm(0.4, 20, "width of that hole, for a slot its thickness. For another tool than the usual one see the list of tools"),
     ...PICTURES, ...TEXT, ...SIZED },
   nail: { diameter: mm(1, 8, "sets every size from the norm"), length: mm(2, 200, "the whole nail with its head"), head: { about: `kind of nail, flat if left out. ${Object.entries(NAILS).map(([k, n]) => `${k} = ${k === "drywall" ? "" : `${n.name.toLowerCase()} `}${n.note}`).join(". ")}`, list: Object.keys(NAILS) },
     shank: mm(1, 8, "diameter of the nail, when it has its own sizes"), headWidth: mm(1, 18, "diameter of the head"), headHeight: mm(0.5, 12, "height of the head"), ...PICTURES, ...TEXT, ...SIZED },
-  nut: { thread: { about: "sets every size from the norm", list: THREADS.map((t) => `M${t}`) }, flats: mm(2, 24, "width across flats"), hole: mm(1, 14, "diameter of the hole"), ...TEXT, ...SIZED },
-  washer: { thread: { about: "sets every size from the norm", list: THREADS.filter((t) => SIZES[t].outer).map((t) => `M${t}`) }, outer: mm(2, 24, "outer diameter"), hole: mm(1, 14, "diameter of the hole"), ...TEXT, ...SIZED },
-  text: { text: { about: "what the label says. \\n starts a new line, 3 lines at most. Left out: as many lines as give the largest letters" }, letters: LETTER, align: ALIGN, copies: COPIES, ...CODE, ...SIZED },
+  nut: { thread: { about: "sets every size from the norm", list: THREADS.map((t) => `M${t}`) }, flats: mm(2, 40, "width across flats"), hole: mm(1, 30, "diameter of the hole"), ...TEXT, ...SIZED },
+  washer: { thread: { about: "sets every size from the norm", list: THREADS.filter((t) => SIZES[t].outer).map((t) => `M${t}`) }, outer: mm(2, 60, "outer diameter"), hole: mm(1, 40, "diameter of the hole"), ...TEXT, ...SIZED },
+  text: { text: { about: "what the label says. \\n starts a new line, 6 lines at most. Left out: as many lines as give the largest letters" }, letters: LETTER, align: ALIGN, vertical: VERTICAL, copies: COPIES, ...CODE, ...SIZED },
 };
 const HEAD_ONLY = ["headWidth", "headHeight", "drive", "driveWidth"];
 const NEEDS = { screw: ["shank", "headWidth", "headHeight"], nail: ["shank", "headWidth", "headHeight"], nut: ["flats", "hole"], washer: ["outer", "hole"], text: [] };
@@ -48,7 +49,7 @@ export function standard(spec) {
 }
 const pointed = (spec) => spec.type === "screw" || spec.type === "nail"; // seen from the side
 export const full = (spec) => ({ ...(pointed(spec) ? { head: usualHead(spec) } : {}), ...standard(spec), ...spec, ...(spec.show === "both" ? { show: undefined } : {}), ...(pointed(spec) ? { side: spec.side === false ? "none" : spec.side === true || spec.side === "auto" ? undefined : spec.side } : {}) });
-export const isCustom = (spec) => { const s = standard(spec); return Object.keys(KEYS[spec.type]).some((k) => !["use", "thread", "diameter", "length", "head", "text", "side", "front", "show", "letters", "align", "copies", "code", "codeText", "labelWidth", "labelHeight"].includes(k) && spec[k] !== undefined && spec[k] !== s[k] && !(k === "driveWidth" && otherBit(spec))); };
+export const isCustom = (spec) => { const s = standard(spec); return Object.keys(KEYS[spec.type]).some((k) => !["use", "thread", "diameter", "length", "head", "text", "side", "front", "show", "letters", "align", "vertical", "copies", "code", "codeText", "labelWidth", "labelHeight"].includes(k) && spec[k] !== undefined && spec[k] !== s[k] && !(k === "driveWidth" && otherBit(spec))); };
 /** The name of the tool, when it is not the usual one for this part. */
 export const otherBit = (spec) => { const f = full(spec), s = standard(spec); return f.driveWidth !== undefined && s.driveWidth !== undefined && f.driveWidth !== s.driveWidth ? bitName(f.drive, f.driveWidth) : undefined; };
 
@@ -62,8 +63,8 @@ export function check(spec) {
     else if (rule.list) { if (![...rule.list, ...(rule.also || [])].includes(v)) bad.push([k, `must be one of ${some(rule.list)}`]); }
     else if (rule.max) { if (typeof v !== "number" || !(v >= rule.min && v <= rule.max) || (rule.whole && v % 1)) bad.push([k, `must be a ${rule.whole ? "whole " : ""}number from ${rule.min} to ${rule.max}${rule.whole ? "" : ", in mm"}`]); }
     else if (rule.long) { if (typeof v !== "string" || !v.trim() || v.length > rule.long) bad.push([k, `must have 1 to ${rule.long} signs`]); }
-    else if (typeof v !== "string" || !v.trim() || v.length > 60) bad.push([k, "must have 1 to 60 signs"]);
-    else if (v.split("\n").filter((l) => l.trim()).length > 3) bad.push([k, "must have 3 lines at most"]);
+    else if (typeof v !== "string" || !v.trim() || v.length > WORDS_MOST) bad.push([k, `must have 1 to ${WORDS_MOST} signs`]);
+    else if (v.split("\n").filter((l) => l.trim()).length > LINES_MOST) bad.push([k, `must have ${LINES_MOST} lines at most`]);
     else if (![...v.normalize("NFC")].some((c) => c.trim() && GLYPHS[c])) bad.push([k, "has no sign that the font of the labels knows"]);
   }
   if (bad.length) return bad;
@@ -122,10 +123,11 @@ export function autoText(spec) {
 }
 const TYPES = ["screw", "nail", "nut", "washer", "text"], KINDS = Object.keys(USES), SHOWN = [...Object.keys(HEADS), ...KINDS.flatMap((k) => Object.keys(USES[k].heads ?? {})), ...Object.keys(NAILS)];
 /** What the list can be sorted by. */
-export const ORDERS = { type: "type", diameter: "diameter", length: "length" };
+export const ORDERS = { label: "label", type: "type", diameter: "diameter", length: "length" };
 /** The same labels in order: "length" from small to large, "-length" from large to small. What is equal stays as it was, what has no size comes last. */
 export function sorted(labels, order) {
   const down = order[0] === "-" ? -1 : 1, by = order.slice(down < 0 ? 1 : 0);
+  const said = (l) => (l.text ?? (l.type === "text" ? l.codeText : autoText(l))).replace(/\s+/g, " "); if (by === "label") return [...labels].sort((a, b) => said(a).localeCompare(said(b), "en", { numeric: true }) * down);
   const keys = (l) => {
     const f = full(l), words = l.type === "text", wide = words ? Infinity : pointed(l) ? f.shank : SIZES[size(l.thread)]?.d ?? f.hole, long = f.length ?? Infinity, kind = [TYPES.indexOf(l.type), l.type === "screw" ? KINDS.indexOf(l.use ?? "metal") : 0, SHOWN.indexOf(f.head)], tool = Object.keys(DRIVES).indexOf(f.drive);
     return { type: [...kind, wide, tool, long], diameter: [wide, ...kind, tool, long], length: [long, wide, ...kind, tool] }[by];
@@ -157,7 +159,7 @@ function unread(text) {
 }
 /** For drawLabel. */
 export function toItem(spec) {
-  const f = full(spec), text = spec.text ?? autoText(spec), base = { kind: spec.type, text, size: size(spec.thread), show: f.show ?? "both", ...(spec.letters ? { letters: spec.letters } : {}), ...(spec.align ? { align: spec.align } : {}), ...(spec.code ? { code: { kind: spec.code, text: codeSays(spec) } } : {}) }; if (f.show === "text") return { ...base, kind: "text" };
+  const f = full(spec), text = spec.text ?? autoText(spec), base = { kind: spec.type, text, size: size(spec.thread), show: f.show ?? "both", ...(spec.letters ? { letters: spec.letters } : {}), ...(spec.align ? { align: spec.align } : {}), ...(spec.vertical ? { vertical: spec.vertical } : {}), ...(spec.code ? { code: { kind: spec.code, text: codeSays(spec) } } : {}) }; if (f.show === "text") return { ...base, kind: "text" };
   const tip = by(spec) === "diameter"; Object.assign(base, pointed(spec) ? { kind: "screw", length: f.length, side: f.side ?? "auto" } : {}); // tip: pointed
   if (f.head === "none") return { ...base, front: false, s: { d: f.shank, head: f.shank, height: 0, shape: "none", drive: "none", tip } };
   if (pointed(spec)) return { ...base, front: f.front, s: { d: f.shank, head: f.headWidth, height: f.headHeight, shape: spec.type === "nail" && f.head === "drywall" ? "flat" : f.head, drive: f.drive ?? "none", socket: f.driveWidth, tip } };
@@ -460,7 +462,7 @@ This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from
     M4 nut
     M5 washer
     Spare parts                 anything else is written as it is
-    Kitchen salt | fine         a | starts a new line, 3 lines at most
+    Kitchen salt | fine         a | starts a new line, 6 lines at most
     Router [letters 4]          capitals of 4 mm, for paper and tape
     M3x12 [copies 4]            four times in the file
     M3x12 [qr]                  with a QR code that says M3x12

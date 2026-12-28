@@ -31,7 +31,7 @@ test("own sizes: every shape and tool hole, small and large", () => {
 });
 test("a wrong description says what is wrong and where", () => {
   for (const [json, says] of [['[{"type":"screw","thread":"M3","length":20,"head":"buton"}]', /labels\[0\]\.head: must be one of cap, button/], ['["M3x20",{"type":"bolt"}]', /labels\[1\]\.type/], ['[{"type":"screw","thread":"M3"}]', /length: is missing/], ['[{"type":"screw","thread":"M3","length":"20"}]', /length: must be a number/],
-    ['[{"type":"screw","length":20}]', /shank, headWidth, headHeight/], ['[{"type":"screw","thread":"M2","length":8,"head":"button"}]', /ISO 7380-1 has no M2/], ['[{"type":"nut","thread":"M3","size":4}]', /size: is not known/], ['{"labelHeight":7,"labels":[]}', /labelHeight: must be a number from 9 to 30/], ["[3, null]", /must be an object/], ["{]", /Not valid JSON/], ['{"x":1}', /labels: must be a list/],
+    ['[{"type":"screw","length":20}]', /shank, headWidth, headHeight/], ['[{"type":"screw","thread":"M2","length":8,"head":"button"}]', /ISO 7380-1 has no M2/], ['[{"type":"nut","thread":"M3","size":4}]', /size: is not known/], ['{"labelHeight":7,"labels":[]}', /labelHeight: must be a number from 9 to 100/], ["[3, null]", /must be an object/], ["{]", /Not valid JSON/], ['{"x":1}', /labels: must be a list/],
     ['[{"type":"screw","thread":"M3","length":20,"driveWidth":5}]', /driveWidth: must be .* at most/], ['[{"type":"screw","thread":"M6","length":4,"head":"countersunk"}]', /longer than the head/], ['[{"type":"screw","thread":"M3","length":1e999}]', /length/]]) assert.match(readJson(json).errors.join("\n"), says, json);
 });
 test("JSON comes back as it went out, short texts work, the guide for agents is right", () => {

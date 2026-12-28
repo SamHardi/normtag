@@ -59,15 +59,15 @@
       </fieldset>
       <div class="grid">
         <div data-made="grid"><label for="width" class="name">Bin width</label><select id="width"><option value="15">0.5 unit, 15 x 11 mm</option><option value="36" selected>1 unit, 36 x 11 mm</option><option value="57">1.5 units, 57 x 11 mm</option><option value="78">2 units, 78 x 11 mm</option><option value="99">2.5 units, 99 x 11 mm</option><option value="120">3 units, 120 x 11 mm</option><option value="141">3.5 units, 141 x 11 mm</option><option value="162">4 units, 162 x 11 mm</option></select></div>
-        <div data-made="tape"><label for="tape" class="name">Tape</label><select id="tape"><option value="9">12 mm, prints 9 mm high</option><option value="15">18 mm, prints 15 mm high</option><option value="18">24 mm, prints 18 mm high</option></select></div>
+        <div data-made="tape"><label for="tape" class="name">Tape</label><select id="tape"><option value="9">12 mm, prints 9 mm high</option><option value="15">18 mm, prints 15 mm high</option><option value="18">24 mm, prints 18 mm high</option><option value="other">Other…</option></select></div>
         <div data-made="tape free"><label for="own-width" class="name" id="own-width-name">Width</label><span class="unit"><input id="own-width" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
-        <div data-made="free"><label for="own-height" class="name">Height</label><span class="unit"><input id="own-height" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
+        <div data-made="free" id="height-field"><label for="own-height" class="name" id="own-height-name">Height</label><span class="unit"><input id="own-height" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
         <div data-made="tape free" id="margin-field"><label for="own-margin" class="name">Margin, all labels</label><span class="unit"><input id="own-margin" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
       </div>
       <p id="size-wrong" class="wrong" role="alert"></p>
       <p id="size-note" class="help"></p>
       <p id="size-cost" class="help" role="status"></p>
-      <div class="fits"><button type="button" id="fit" class="to-all">Shortest that fits</button><button type="button" id="fit-all" class="to-all">Shortest for each label</button><button type="button" id="size-all" class="to-all" hidden>Apply to all labels</button></div>
+      <div class="fits"><button type="button" id="fit" class="to-all">Shortest that fits</button><button type="button" id="fit-all" class="to-all">Shortest for each label</button><button type="button" id="size-high" class="to-all" hidden></button><button type="button" id="size-all" class="to-all" hidden>Apply to all labels</button></div>
     </div>
     </div>
     <div id="intro" class="intro">
@@ -118,10 +118,10 @@
           <div class="named"><span class="name" id="length-name">Length</span><button type="button" id="several" class="link" aria-expanded="false" aria-controls="lengths">Several lengths at once</button></div>
           <div class="pick"><button type="button" id="length" aria-labelledby="length-name length"></button></div>
           <div id="other-row" hidden><label for="other" class="hide">Other length in mm</label><span class="unit"><input id="other" type="number" inputmode="decimal" min="2" max="200" step="any" aria-describedby="wrong"> mm</span></div>
-          <fieldset id="lengths" class="lengths" hidden><legend class="hide">Lengths in mm</legend><div id="length-boxes"></div><p id="known" class="help" aria-live="polite"></p></fieldset>
+          <fieldset id="lengths" class="lengths" hidden><legend class="hide">Lengths in mm</legend><div id="length-boxes"></div><p id="known" class="help" aria-live="polite"></p><div class="more-length"><label for="length-more" class="name">Another length</label><span class="unit"><input id="length-more" type="number" inputmode="decimal" min="2" max="200" step="any" aria-describedby="length-wrong"> mm <button type="button" id="length-add" class="plain">Add length</button></span><p id="length-wrong" class="wrong" role="alert"></p></div></fieldset>
         </div>
         <div data-for="screw nail" class="pick"><span id="head-name" class="name">Head</span><button type="button" id="head" aria-labelledby="head-name head"></button></div>
-        <div class="field" data-for="text"><label for="words" class="name">Text, up to 3 lines</label><textarea id="words" class="words" rows="3" maxlength="60" aria-describedby="wrong">Spare parts</textarea></div>
+        <div class="field" data-for="text"><label for="words" class="name">Text, up to 6 lines</label><textarea id="words" class="words" rows="3" maxlength="120" aria-describedby="wrong">Spare parts</textarea></div>
         </div>
 
         <div class="group" role="group" aria-labelledby="tool-group"><h3 id="tool-group">Tool</h3>
@@ -142,10 +142,14 @@
         <div id="own-words" class="field"></div>
 
         <div class="group" id="type-setting" role="group" aria-labelledby="letters-group"><h3 id="letters-group">Letters</h3>
-        <div class="pair">
-          <div class="pick"><span id="letters-name" class="name"><span class="hide">Letters </span>Height</span><button type="button" id="letters" aria-labelledby="letters-name letters"></button></div>
-          <div class="field"><span id="align-name" class="name">Align</span><div class="chips" role="radiogroup" aria-labelledby="align-name"><label><input type="radio" name="align" value="left">Left</label><label><input type="radio" name="align" value="center" checked>Centre</label></div></div>
+        <div class="pair"><div class="pick"><span id="letters-name" class="name"><span class="hide">Letters </span>Height</span><button type="button" id="letters" aria-labelledby="letters-name letters"></button></div>
+        <div id="letters-row" hidden><label for="letters-own" class="name">Height in mm</label><input id="letters-own" type="number" inputmode="decimal" step="any" aria-describedby="letters-wrong"></div></div>
+        <p id="letters-wrong" class="wrong" role="alert"></p><p id="letters-note" class="help" hidden>Below 5 mm: for paper and tape, too small for a 3D printer.</p>
+        <div class="pair" id="places">
+          <div class="field"><span id="align-name" class="name">Align</span><div class="chips" role="radiogroup" aria-labelledby="align-name"><label><input type="radio" name="align" value="left">Left</label><label><input type="radio" name="align" value="center" checked>Centre</label><label><input type="radio" name="align" value="right">Right</label></div></div>
+          <div class="field"><span id="vertical-name" class="name">Position</span><div class="chips" role="radiogroup" aria-labelledby="vertical-name"><label><input type="radio" name="vertical" value="top">Top</label><label><input type="radio" name="vertical" value="middle" checked>Middle</label><label><input type="radio" name="vertical" value="bottom">Bottom</label></div></div>
         </div>
+        <p id="places-help" class="help" hidden></p>
         <button type="button" id="letters-all" class="to-all" hidden>Apply to all text labels</button>
         </div>
 
@@ -155,6 +159,7 @@
           <div class="field" id="code-says"><label for="code-text" class="name">What the code says</label><input id="code-text" type="text" maxlength="200" autocapitalize="off" spellcheck="false" aria-describedby="wrong code-help"></div>
           <p id="code-help" class="help"></p>
         </div>
+        <button type="button" id="code-all" class="to-all" hidden>Apply to all</button>
         </div>
 
         <label class="switch" data-for="screw nail nut washer"><span>Custom sizes</span><input type="checkbox" id="custom" role="switch"></label>
@@ -199,8 +204,9 @@
       <button type="button" id="clear" class="quiet" data-when="list">Clear all</button>
       <button type="button" id="pick-done" class="new" data-when="pick" hidden>Done</button>
       <button type="button" id="pick-all" class="quiet" data-when="pick" hidden>Select all</button>
-      <select id="pick-width" aria-label="Width of the selected labels" data-when="pick" hidden><option value="">Width…</option><option value="15">15 mm, 0.5 unit</option><option value="36">36 mm, 1 unit</option><option value="57">57 mm, 1.5 units</option><option value="78">78 mm, 2 units</option><option value="99">99 mm, 2.5 units</option><option value="120">120 mm, 3 units</option><option value="141">141 mm, 3.5 units</option><option value="162">162 mm, 4 units</option></select>
-      <button type="button" id="pick-copy" class="quiet" data-when="pick" hidden>Copy</button>
+      <select id="pick-size" aria-label="Change the selected labels" data-when="pick" hidden></select>
+      <span id="pick-own" class="unit" hidden><span id="pick-name"></span> <input id="pick-mm" type="number" inputmode="decimal" step="any"> <span id="pick-unit">mm</span> <button type="button" id="pick-set" class="quiet">Apply</button></span>
+      <button type="button" id="pick-copy" class="quiet" data-when="pick" hidden>Copy as text</button>
       <button type="button" id="pick-get" class="quiet" data-when="pick" hidden>Export</button>
       <button type="button" id="pick-remove" class="quiet" data-when="pick" hidden>Remove</button>
     </div>
@@ -230,8 +236,8 @@
       <div data-use="3d">
         <p class="help">For bins with a slot for <a href="https://github.com/CullenJWebb/Cullenect-Labels">Cullenect</a> labels, and a printer that prints two colours.</p>
         <div><span class="name" id="file-name">File</span><select id="file" aria-labelledby="file-name"><option value="3mf">3MF: Bambu Studio, OrcaSlicer</option><option value="stl">STL: other slicers</option></select></div>
-        <div><span class="name" id="bed-name">Plate</span><select id="bed" aria-labelledby="bed-name"><option value="180">180 x 180 mm, fits most printers</option><option value="220">220 x 220 mm</option><option value="256">256 x 256 mm, most Bambu Lab</option></select></div>
-        <div><span class="name" id="space-name">Space between labels</span><select id="space" aria-labelledby="space-name"><option value="1">1 mm</option><option value="2">2 mm</option><option value="3">3 mm, usual</option><option value="5">5 mm</option><option value="10">10 mm</option></select></div>
+        <div><span class="name" id="bed-name">Plate</span><select id="bed" aria-labelledby="bed-name"><option value="180">180 x 180 mm, fits most printers</option><option value="220">220 x 220 mm</option><option value="256">256 x 256 mm, most Bambu Lab</option><option value="other">Other…</option></select><span class="unit" hidden><input id="bed-own" type="number" inputmode="decimal" step="any" min="180" max="500" aria-label="Width of the plate in mm" aria-describedby="how-wrong"> x <input id="bed-deep" type="number" inputmode="decimal" step="any" min="150" max="500" aria-label="Depth of the plate in mm" aria-describedby="how-wrong"> mm</span></div>
+        <div><span class="name" id="space-name">Space between labels</span><select id="space" aria-labelledby="space-name"><option value="1">1 mm</option><option value="2">2 mm</option><option value="3">3 mm, usual</option><option value="5">5 mm</option><option value="10">10 mm</option><option value="other">Other…</option></select><span class="unit" hidden><input id="space-own" type="number" inputmode="decimal" step="any" aria-label="Space between labels in mm" aria-describedby="how-wrong"> mm</span></div>
         <p id="small-note" class="note" hidden></p>
         <p id="code-note" class="note" hidden></p>
         <label class="switch"><span>Firmer hold<small>Labels of 11 mm become 11.15 mm high. For labels that sit loose.</small></span><input type="checkbox" id="firm" role="switch"></label>
@@ -246,15 +252,17 @@
         </details>
       </div>
       <div data-use="paper" hidden>
-        <p class="help">A PDF with lines to cut along. Print it at 100 %, not "fit to page".</p>
-        <div><span class="name" id="page-name">Page</span><select id="page" aria-labelledby="page-name"><option value="A4">A4</option><option value="Letter">Letter</option></select></div>
-        <div><span class="name" id="gap-name">Space between labels</span><select id="gap" aria-labelledby="gap-name"><option value="0">0 mm, shared cuts</option><option value="1">1 mm</option><option value="2">2 mm</option><option value="3">3 mm</option><option value="5">5 mm</option><option value="10">10 mm</option></select></div>
+        <p class="help">A PDF. Print it at 100 %, not "fit to page".</p>
+        <div><span class="name" id="page-name">Page</span><select id="page" aria-labelledby="page-name"><option value="A4">A4</option><option value="A4-landscape">A4, landscape</option><option value="Letter">Letter</option><option value="Letter-landscape">Letter, landscape</option></select></div>
+        <div><span class="name" id="gap-name">Space between labels</span><select id="gap" aria-labelledby="gap-name"><option value="0">0 mm, shared cuts</option><option value="1">1 mm</option><option value="2">2 mm</option><option value="3">3 mm</option><option value="5">5 mm</option><option value="10">10 mm</option><option value="other">Other…</option></select><span class="unit" hidden><input id="gap-own" type="number" inputmode="decimal" step="any" aria-label="Space between labels in mm" aria-describedby="how-wrong"> mm</span></div>
+        <label class="switch"><span>Lines to cut along<small id="cuts-note" hidden>Without them, leave some space between the labels.</small></span><input type="checkbox" id="cuts" role="switch"></label>
       </div>
       <div data-use="tape" hidden>
         <p class="help">A black and white picture (PNG) of each label. Open it in the program of your label maker and print it at its own size.</p>
-        <div><span class="name" id="maker-name">Label maker</span><select id="maker" aria-labelledby="maker-name"><option value="ptouch">Brother P-touch, 180 dpi</option><option value="ql">Brother QL, 300 dpi</option><option value="manager">Dymo LabelManager, 180 dpi</option><option value="writer">Dymo LabelWriter, 300 dpi</option><option value="niimbot">Niimbot, 203 dpi</option><option value="phomemo">Phomemo, 203 dpi</option><option value="other">Another one, 300 dpi</option></select></div>
+        <div><span class="name" id="maker-name">Label maker</span><select id="maker" aria-labelledby="maker-name"><option value="ptouch">Brother P-touch, 180 dpi</option><option value="ql">Brother QL, 300 dpi</option><option value="manager">Dymo LabelManager, 180 dpi</option><option value="writer">Dymo LabelWriter, 300 dpi</option><option value="niimbot">Niimbot, 203 dpi</option><option value="phomemo">Phomemo, 203 dpi</option><option value="other">Other…</option></select><span class="unit" hidden><input id="dpi-own" type="number" inputmode="numeric" step="1" aria-label="Dots per inch of the label maker" aria-describedby="how-wrong"> dpi</span></div>
         <div id="tape-note" class="note" hidden><p>Tape of 12 mm prints only about 9 mm of its height. <span id="tape-high"></span></p><button type="button" id="tape-fit" class="to-all">Apply 9 mm high to all</button></div>
       </div>
+      <p id="how-wrong" class="wrong" role="alert"></p>
     </div>
     <section id="leaf" class="leaf" aria-label="Preview">
       <div id="leaf-view"></div>
@@ -266,7 +274,7 @@
         <div id="export-sorting" class="sorting"><button type="button" id="export-sort" class="quiet" aria-haspopup="menu" aria-expanded="false" aria-controls="export-orders"><svg aria-hidden="true"><use href="#i-sort"/></svg><span id="export-sort-now">Sort</span><svg class="way" aria-hidden="true"><use href="#i-up"/></svg></button><div id="export-orders" class="orders" role="menu" aria-label="Sort" hidden></div></div></div>
       <p id="copies-wrong" class="wrong" role="alert"></p>
       <table>
-      <thead><tr><th colspan="3"><span class="hide">Label</span></th><th class="wide"><span class="hide">Size</span></th><th class="copies">Copies</th></tr></thead>
+      <thead><tr><th colspan="3"><span class="hide">Label</span></th><th class="copies"><label for="copies-all">Copies</label><input id="copies-all" type="number" inputmode="numeric" min="1" max="99" step="1" placeholder="All" aria-label="Copies of every ticked label" aria-describedby="copies-wrong"></th></tr></thead>
       <tbody id="export-rows"></tbody>
     </table></div>
   </div>
@@ -287,7 +295,7 @@
     </ol>
     <p class="help">Another slicer: export STL and load both files together, as one object with two parts. Use the Arachne wall generator, the 3MF already asks for it.</p>
     <h3>On paper</h3>
-    <p>Print the PDF at 100 %, not "fit to page": only then are the parts at real size. Measure the line at the foot of the page, it must be 50 mm long. Then cut along the grey lines.</p>
+    <p>Print the PDF at 100 %, not "fit to page": only then are the parts at real size. Measure the line at the foot of the page, it must be 50 mm long. Then cut along the grey lines, if you left them on.</p>
     <h3>With a label maker</h3>
     <p>Open the pictures in the program of your label maker and print them at their own size. Tape of 12 mm prints only about 9 mm of its height: choose "Label maker" above the preview, then your tape. "Shortest that fits" saves tape.</p>
     <h3>QR code and barcode</h3>
