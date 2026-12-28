@@ -109,7 +109,7 @@ function offer(text, opened) {
 }
 
 /** Only for screen readers: what the page shows already. */
-const tell = (text) => { say(""); $("told").textContent = text; };
+const tell = (text) => { say(""); $($("export").open ? "told-export" : "told").textContent = text; /* behind an open window nothing is read out */ };
 
 // ---------- the labels
 const draw = (spec) => {
@@ -141,7 +141,7 @@ function dropdown(button, box, run) {
   button.addEventListener("click", (e) => { show(box.hidden); if (!box.hidden) box.firstElementChild.focus({ focusVisible: e.detail === 0 }); });
   button.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" && box.hidden) { e.preventDefault(); button.click(); } });
   box.addEventListener("keydown", (e) => menuKeys(e, box, () => { show(false); button.focus(); }));
-  box.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; show(false); button.focus({ preventScroll: true, focusVisible: false }); run(b); });
+  box.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; show(false); button.focus({ preventScroll: true, focusVisible: e.detail === 0 }); run(b); });
   document.addEventListener("pointerdown", (e) => { if (!box.hidden && !box.parentElement.contains(e.target)) show(false); }); return show;
 }
 $("acts").addEventListener("keydown", (e) => menuKeys(e, $("acts"), () => acts()));
@@ -196,8 +196,8 @@ const chosenOnes = () => labels.filter((l) => picking.has(l));
 $("select").addEventListener("click", (e) => { select(true); $("pick-all").focus({ focusVisible: e.detail === 0 }); }); $("pick-done").addEventListener("click", (e) => { select(false); $("select").focus({ focusVisible: e.detail === 0 }); });
 $("pick-all").addEventListener("click", () => { const seen = seenLabels(), none = seen.every((l) => picking.has(l)); for (const l of seen) if (none) picking.delete(l); else picking.add(l); picked(); });
 $("pick-copy").addEventListener("click", () => copy(`${writeList(chosenOnes(), size)}\n`, `List of ${count(picking.size)}`));
-$("pick-get").addEventListener("click", () => { if (ready()) choose(chosenOnes()); });
-$("pick-remove").addEventListener("click", () => { const n = count(picking.size); remember(`removal of ${n}`); labels = labels.filter((l) => !picking.has(l)); picking = null; render(); preview(); offer(`${n} removed.`); (labels.length > 1 ? $("select") : $("count")).focus({ focusVisible: false }); });
+$("pick-get").addEventListener("click", (e) => { if (ready()) choose(chosenOnes(), e.detail === 0); });
+$("pick-remove").addEventListener("click", (e) => { const n = count(picking.size); remember(`removal of ${n}`); labels = labels.filter((l) => !picking.has(l)); picking = null; render(); preview(); offer(`${n} removed.`); (labels.length > 1 ? $("select") : $("count")).focus({ focusVisible: e.detail === 0 }); });
 $("pick-width").addEventListener("change", (e) => {
   const width = +e.target.value, n = count(picking.size); e.target.value = ""; const now = new Map(chosenOnes().map((l) => { const { labelWidth, ...rest } = l; return [l, width === size.width ? rest : { ...rest, labelWidth: width }]; }));
   remember(`width of ${n}`); labels = labels.map((l) => now.get(l) ?? l); picking = new Set(now.values()); anchor = undefined; render(); preview(); offer(`${n}: ${width} mm wide now.`);
@@ -528,7 +528,7 @@ function show(spec, act = true) {
   const told = JSON.stringify([l.notes, out, bin, wordy() && l.smaller]); if ($("notes").dataset.of === told) return; $("notes").dataset.of = told; // said once, not at every change
   if (out.lines) { const b = el("button", { type: "button", class: "link" }, "Draw it as lines"); b.addEventListener("click", () => { VIEWS[type()].side = "lines"; lists(); preview(); $("side").focus({ preventScroll: true }); }); more.push(b); }
   const unread = ["text cut", "no word", "no drawing"], whole = Boolean(out.width); if (spec && act && !whole && l.losses.some((x) => unread.includes(x.word))) out.width = widths.find((w) => w > l.width && !draw({ ...spec, labelWidth: w }).losses.some((x) => unread.includes(x.word))); // at least the text
-  if (out.width) { const b = el("button", { type: "button", class: "link" }, `Use a label of ${out.width} mm`); b.addEventListener("click", () => { setOwn({ width: out.width }); $("add").focus({ preventScroll: true, focusVisible: false }); }); more.push(el("span", {}, b, `: ${whole ? "it" : "the text"} fits whole there.${bin ? ` The bin must be ${(out.width + 6) / 42} ${(out.width + 6) / 42 > 1 ? "units" : "unit"} wide.` : ""}`)); }
+  if (out.width) { const b = el("button", { type: "button", class: "link" }, `Use a label of ${out.width} mm`); b.addEventListener("click", (e) => { setOwn({ width: out.width }); $("add").focus({ preventScroll: true, focusVisible: e.detail === 0 }); }); more.push(el("span", {}, b, `: ${whole ? "it" : "the text"} fits whole there.${bin ? ` The bin must be ${(out.width + 6) / 42} ${(out.width + 6) / 42 > 1 ? "units" : "unit"} wide.` : ""}`)); }
   if (spec && act && l.smaller && wordy()) { const b = el("button", { type: "button", class: "link" }, `Use letters of ${l.smaller} mm`); b.addEventListener("click", () => { style = { ...style, letters: l.smaller }; preview(); $("letters").focus({ preventScroll: true }); }); more.push(el("span", {}, b, ": fine on paper and tape, too small for a 3D printer.")); }
   const short = (n) => (out.lines ? n.replace(/ There is room when the side view is .*$/, "") : n); // the button says it already
   $("notes").replaceChildren(...l.notes.map((n) => el("p", l.losses.some((x) => x.note === n) ? { class: "cut" } : {}, short(n))), ...(more.length ? [el("p", { class: "ways" }, ...more)] : []));
@@ -550,7 +550,7 @@ function preview() {
 
   const spec = read(), norm = own ? standard(base()) : {}, gap = own && owned().find(([k]) => $(`own-${k}`).value === "" && (norm[k] === undefined || !spec[by(spec)]));
   const none = lots && !ticked().fit.length, bad = gap ? [[gap[0], ""]] : check(spec); faulty = bad.length > 0; tally();
-  const wrong = none ? "Choose at least one length." : gap ? `Enter the ${gap[1].toLowerCase()}.` : !bad.length ? "" : t === "text" ? "Type the text for the label." : `${nameOf(bad[0][0]) ?? upper(bad[0][0])} ${bad[0][1]}.`;
+  const wrong = none ? "Choose at least one length." : gap ? `Enter the ${gap[1].toLowerCase()}.` : !bad.length ? "" : t === "text" && !spec.text ? "Type the text for the label." : `${nameOf(bad[0][0]) ?? upper(bad[0][0])} ${bad[0][1]}.`;
   if ($("wrong").textContent !== wrong) $("wrong").textContent = wrong;
   for (const i of document.querySelectorAll("#own input")) i.setAttribute("aria-invalid", bad.some(([k]) => i.id === `own-${k}`));
   $("other").setAttribute("aria-invalid", !own && !lots && bad.some(([k]) => k === "length")); $("words").setAttribute("aria-invalid", t === "text" && faulty); if (t !== "text") $("own-text").placeholder = faulty ? "" : autoText({ ...spec, text: undefined });
@@ -622,7 +622,7 @@ function load(spec, i, quiet = false) {
   if (quiet) return; $("build").querySelector(".fields").scrollTop = 0; if (phone.matches) $("form-name").scrollIntoView({ block: "center" }); $("form-name").focus({ preventScroll: true });
 }
 /** A width or height that was typed for one label does not stay in the field for the next one. */
-function leaveSize() { for (const k of ["height", "width"]) { sizeWrong(k, ""); if (document.activeElement === $(`own-${k}`)) document.activeElement.blur(); } }
+function leaveSize() { for (const k of ["height", "width", "margin"]) { sizeWrong(k, ""); if (document.activeElement === $(`own-${k}`)) document.activeElement.blur(); } }
 function stop() { leaveSize(); const back = editing >= 0 && drafted; if (editing >= 0) { shows = usually; style = usualStyle; mine = usualMine; } editing = -1; $("cancel").hidden = true; loose = false; $("form-name").textContent = $("paste").hidden ? "New label" : "Edit the list"; $("tabs").hidden = false; if ($("own-text")) $("own-text").value = ""; if (type() === "text") $("words").value = ""; if (back) { touched.clear(); away = {}; fields(back); loose = false; } idle(); }
 /** Puts the label back as it was when it was opened, then leaves it. This is one more step for Undo: nothing is lost. */
 function cancel() {
@@ -677,7 +677,7 @@ $("custom").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.prev
 $("words").addEventListener("focus", () => $("words").select());
 $("words").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.isComposing) { e.preventDefault(); $("add").click(); } }); // Enter alone starts a new line
 /** The form for a label with only text. */
-function plainWords(focus) { if (editing >= 0) { stop(); render(); } open("build"); setSeveral(false); touched.clear(); away = {}; fields({ type: "text", text: "" }); preview(); $("wrong").textContent = ""; if (focus) $("words").focus({ preventScroll: !phone.matches }); }
+function plainWords(focus) { if (editing >= 0) { stop(); render(); } open("build"); setSeveral(false); touched.clear(); away = {}; fields({ type: "text", text: "" }); preview(); $("wrong").textContent = ""; $("words").setAttribute("aria-invalid", false); /* nothing was typed yet */ if (focus) $("words").focus({ preventScroll: !phone.matches }); }
 $("words-first").addEventListener("click", () => plainWords(true));
 $("undo").addEventListener("click", undo); $("redo").addEventListener("click", redo);
 $("clear").addEventListener("click", () => { leaveText(); const all = count(labels.length, sample ? "example" : "label"); stop(); change([], "clear all", `${all} removed.`, offer); preview(); $("count").focus(); });
@@ -690,8 +690,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "y" && e.ctrlKey && !e.metaKey && !e.altKey && !typing) { e.preventDefault(); redo(); }
 });
 /** On a phone the preview and the bar with the button lie over the form: a field with the focus moves out from under them. */
-$("build").addEventListener("focusin", (e) => {
-  const bar = $("build").querySelector(".go"), b = bar.getBoundingClientRect(), r = e.target.getBoundingClientRect(), v = document.querySelector(".view"), over = v.getBoundingClientRect().bottom; if (bar.contains(e.target) || !phone.matches) return;
+$("build").parentElement.addEventListener("focusin", (e) => { // the head of the form too
+  const bar = $("build").querySelector(".go"), b = bar.getBoundingClientRect(), r = (e.target.closest("label") ?? e.target).getBoundingClientRect(), v = document.querySelector(".view"), over = v.getBoundingClientRect().bottom; if (bar.contains(e.target) || !phone.matches) return;
   if (r.bottom > b.top - 8 && b.top > innerHeight / 2) scrollBy(0, r.bottom - b.top + 24); else if (r.top < over + 8 && getComputedStyle(v).position === "sticky") scrollBy(0, r.top - over - 32);
 });
 
@@ -790,7 +790,7 @@ function madeFor() {
 function showSize() {
   const now = chosen(), kind = madeFor();
   for (const b of document.querySelectorAll("[name=made]")) b.checked = b.value === kind; for (const d of document.querySelectorAll("[data-made]")) d.hidden = !d.dataset.made.split(" ").includes(kind);
-  if (kind === "grid") $("width").value = now.width; if (kind === "tape") $("tape").value = now.height; for (const k of ["width", "height"]) if (document.activeElement !== $(`own-${k}`)) $(`own-${k}`).value = now[k]; if (document.activeElement !== $("own-margin")) $("own-margin").value = size.margin ?? MARGIN.min; if (size.margin) $("margin-field").hidden = false; /* also for a bin, when it was set */ tight();
+  if (kind === "grid") $("width").value = now.width; if (kind === "tape") $("tape").value = now.height; for (const k of ["width", "height"]) if (document.activeElement !== $(`own-${k}`)) { $(`own-${k}`).value = now[k]; if (sizeFaults[k]) sizeWrong(k, ""); } if (document.activeElement !== $("own-margin")) { $("own-margin").value = size.margin ?? MARGIN.min; if (sizeFaults.margin) sizeWrong("margin", ""); } if (size.margin) $("margin-field").hidden = false; /* also for a bin, when it was set */ tight();
   $("own-width-name").textContent = kind === "tape" ? "Length" : "Width"; $("made-name").textContent = $("paste").hidden ? "Label size" : "Usual label size"; // the text has one size for all its labels
   $("size-all").hidden = sample || !labels.some((l, i) => { const s = sizeOf(l, size); return i !== editing && (s.width !== now.width || s.height !== now.height); });
   $("size-all").textContent = `Apply ${now.width} x ${now.height} mm to all`;
@@ -812,7 +812,8 @@ $("size").addEventListener("click", (e) => { sizes($("size-panel").hidden); if (
 document.addEventListener("pointerdown", (e) => { if (!wide.matches && !$("size-panel").hidden && !e.target.closest("#own-size")) sizes(false); });
 $("own-size").addEventListener("focusout", (e) => { if (!wide.matches && e.relatedTarget && !e.relatedTarget.closest("#own-size")) sizes(false); });
 $("own-size").addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("size-panel").hidden) { e.stopPropagation(); sizes(false); $("size").focus(); } });
-function sizeWrong(k, text) { $(`own-${k}`).setAttribute("aria-invalid", text !== ""); $("size-wrong").textContent = text; tally(); }
+const sizeFaults = {};
+function sizeWrong(k, text) { sizeFaults[k] = text; $(`own-${k}`).setAttribute("aria-invalid", text !== ""); const all = Object.values(sizeFaults).filter(Boolean).join(" "); if ($("size-wrong").textContent !== all) $("size-wrong").textContent = all; tally(); }
 for (const [k, r] of [["height", HEIGHT], ["width", WIDTH]]) {
   const own = $(`own-${k}`); own.min = r.min; own.max = r.max;
   own.addEventListener("input", () => { made = { kind: madeFor(), at: spot(), had: made?.at === spot() ? made.had : undefined }; const ok = !checkSize({ ...size, [k]: +own.value }).length; sizeWrong(k, ok ? "" : `The ${k === "width" ? $("own-width-name").textContent.toLowerCase() : k} must be from ${r.min} to ${r.max} mm.`); if (ok) setOwn({ [k]: +own.value }, k); });
@@ -887,7 +888,7 @@ async function save(list) {
     say(`Saved ${a.download}. ${f.next(list)} `, el("a", { href: "#printing" }, "How to print"));
   } catch (e) { console.error(e); say("The file could not be made. Please try a recent version of your browser."); } finally { making = false; }
 }
-$("get").addEventListener("click", () => { if (ready()) choose(); });
+$("get").addEventListener("click", (e) => { if (ready()) choose(null, e.detail === 0); });
 
 // ---------- the export window: how to print, and which labels
 const ticks = () => [...$("export-rows").querySelectorAll("input[type=checkbox]")], chosenRows = () => labels.filter((_, i) => ticks()[i]?.checked), taken = () => copied(chosenRows());
@@ -915,30 +916,30 @@ $("export").addEventListener("change", (e) => {
   const k = e.target.name || e.target.id; if (!Object.hasOwn(HOW, k)) return; how = { ...how, [k]: k === "firm" ? e.target.checked : e.target.value }; if (k === "use") leaf = 0;
   try { localStorage.setItem(`${STORE}-export`, JSON.stringify(how)); } catch { /* only for this visit */ } showHow();
 });
-$("tape-fit").addEventListener("click", () => {
+$("tape-fit").addEventListener("click", (e) => {
   const on = ticks().map((t) => t.checked); stop(); remember("9 mm high for all"); size = { ...size, height: 9 }; labels = labels.map(({ labelHeight, ...l }) => l); mine = usualMine = null; session++; render(); preview();
-  listed((_, i) => on[i]); $("export-get").focus({ focusVisible: false }); tell("All labels are 9 mm high now.");
+  listed((_, i) => on[i]); $("export-get").focus({ focusVisible: e.detail === 0 }); tell("All labels are 9 mm high now.");
 });
 let unticked = new Set(); // labels without a tick the last time
 /** only = these alone are ticked, for this time. */
 let special = false;
-function choose(only) {
-  leaf = 0;   special = Boolean(only); const found = only ? labels.map((l) => only.includes(l)) : $("find").value && !sample ? [...$("labels").children].map((li) => !li.hidden) : null;
-  listed((spec, i) => (found ? found[i] : !unticked.has(spec))); if (!usualClip(size.clip)) $("clip").open = true; showHow(); $("export").showModal(); document.querySelector(".export-list").scrollTop = 0; $("export-get").focus({ focusVisible: false });
+function choose(only, keys) { // keys = opened with the keyboard: the focus must be seen
+  $("copies-wrong").textContent = ""; leaf = 0;   special = Boolean(only); const found = only ? labels.map((l) => only.includes(l)) : $("find").value && !sample ? [...$("labels").children].map((li) => !li.hidden) : null;
+  listed((spec, i) => (found ? found[i] : !unticked.has(spec))); if (!usualClip(size.clip)) $("clip").open = true; showHow(); $("export").showModal(); document.querySelector(".export-list").scrollTop = 0; $("export-get").focus({ focusVisible: keys });
 }
 function listed(ticked) {
   $("export-sorting").hidden = $("sorting").hidden; $("export-rows").replaceChildren(...labels.map((spec, i) => {
     const l = draw(spec), what = describe(spec), on = ticked(spec, i), size = `${l.width} x ${l.height} mm`;
-    return el("tr", {}, el("td", {}, el("input", { type: "checkbox", ...(on ? { checked: "" } : {}), "aria-label": `${l.label}, ${what}, ${size}` })), el("td", {}, picture(l)), el("td", {}, el("b", {}, l.label), ` ${what}`, ...(missing(l).length ? [el("em", {}, ` ${missing(l).join(", ")}`)] : [])), el("td", {}, size), el("td", { class: "copies" }, el("input", { type: "number", inputmode: "numeric", min: 1, max: 99, step: 1, value: spec.copies ?? 1, "data-at": i, "aria-label": `Copies of ${l.label}` })));
+    return el("tr", {}, el("td", {}, el("input", { type: "checkbox", ...(on ? { checked: "" } : {}), "aria-label": `${l.label}, ${what}, ${size}` })), el("td", {}, picture(l)), el("td", {}, el("b", {}, l.label), ` ${what}`, ...(missing(l).length ? [el("em", {}, ` ${missing(l).join(", ")}`)] : [])), el("td", {}, size), el("td", { class: "copies" }, el("input", { type: "number", inputmode: "numeric", min: 1, max: 99, step: 1, value: spec.copies ?? 1, "data-at": i, "aria-label": `Copies of ${l.label}, ${what}, ${size}`, "aria-describedby": "copies-wrong" })));
   }));
   counted();
 }
 /** The same order as the list on the page: it also says where each label lies on the page or the plate. */
 dropdown($("export-sort"), $("export-orders"), (b) => { const off = new Set(labels.filter((_, i) => !ticks()[i].checked)); sort(b.dataset.by); leaf = 0; listed((spec) => !off.has(spec)); document.querySelector(".export-list").scrollTop = 0; });
 $("export-all").addEventListener("change", (e) => { for (const t of ticks()) t.checked = e.target.checked; counted(); });
-$("export-rows").addEventListener("change", (e) => { if (e.target.type === "number") { e.target.value = labels[e.target.dataset.at].copies ?? 1; e.target.removeAttribute("aria-invalid"); } counted(); }); // a wrong number goes back to the last right one
+$("export-rows").addEventListener("change", (e) => { if (e.target.type === "number") { const n = labels[e.target.dataset.at].copies ?? 1; if (e.target.getAttribute("aria-invalid") === "true") $("copies-wrong").textContent = `Copies: 1 to 99. It is ${n} again.`; e.target.value = n; e.target.removeAttribute("aria-invalid"); } counted(); }); // a wrong number goes back to the last right one, and that is said
 $("export-rows").addEventListener("input", (e) => {
-  if (e.target.type !== "number") return; const i = +e.target.dataset.at, n = +e.target.value, ok = Number.isInteger(n) && n >= 1 && n <= 99; e.target.setAttribute("aria-invalid", !ok); if (!ok) return;
+  if (e.target.type !== "number") return; const i = +e.target.dataset.at, n = +e.target.value, ok = Number.isInteger(n) && n >= 1 && n <= 99; e.target.setAttribute("aria-invalid", !ok); $("copies-wrong").textContent = ok ? "" : "Copies: a whole number from 1 to 99."; if (!ok) return;
   remember("the number of copies", `copies ${i}`); const { copies, ...l } = labels[i]; labels = labels.with(i, n > 1 ? { ...l, copies: n } : l); render(); counted();
 });
 $("export-rows").addEventListener("click", (e) => { if (!e.target.closest("input, .copies")) e.target.closest("tr")?.querySelector("input").click(); }); // anywhere on the row

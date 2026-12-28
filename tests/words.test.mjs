@@ -11,6 +11,7 @@ test("the chosen height of the letters is the height that is drawn", () => {
   for (const n of [3, 4, 5]) assert.ok(Math.abs(draw(words("Router", { letters: n })).letters - n) < 0.05, `${n}`); assert.match(draw(words("Router", { letters: 12 }), 9).notes.join(), /No room for letters of 12 mm/);
   assert.ok(check(words("a", { letters: LETTERS.min - 1 })).length && check(words("a", { letters: LETTERS.max + 1 })).length);
 });
+test("lines chosen by hand are a text, not a part that was not understood", () => assert.deepEqual(toItem(words("M4\nwashers")).notes, []));
 test("left is left", () => { const l = edges(draw(words("Salt", { align: "left", letters: 4 }))), c = edges(draw(words("Salt", { letters: 4 }))); assert.ok(l[0] < -16.5 && Math.abs(c[0] + c[2]) < 0.6); });
 test("nothing is drawn in the margin, for every kind of label", () => {
   for (const spec of [words("Kitchen salt"), words("Kitchen salt\nfine"), { type: "screw", thread: "M3", length: 12, head: "cap" }, { type: "nut", thread: "M4" }]) for (const m of [1, 2, 3, 5]) { const [a, b, c, d] = edges(draw(spec, 20, 60, m)); assert.ok(a >= m - 30 - 0.02 && c <= 30 - m + 0.02 && b >= m - 10 - 0.02 && d <= 10 - m + 0.02, `${JSON.stringify(spec)} ${m}: ${[a, b, c, d]}`); }

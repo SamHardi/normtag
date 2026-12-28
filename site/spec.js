@@ -142,7 +142,7 @@ export function toItem(spec) {
   const tip = by(spec) === "diameter"; Object.assign(base, pointed(spec) ? { kind: "screw", length: f.length, side: f.side ?? "auto" } : {}); // tip: pointed
   if (f.head === "none") return { ...base, front: false, s: { d: f.shank, head: f.shank, height: 0, shape: "none", drive: "none", tip } };
   if (pointed(spec)) return { ...base, front: f.front, s: { d: f.shank, head: f.headWidth, height: f.headHeight, shape: spec.type === "nail" && f.head === "drywall" ? "flat" : f.head, drive: f.drive ?? "none", socket: f.driveWidth, tip } };
-  if (spec.type === "text") return { ...base, notes: unread(text) };
+  if (spec.type === "text") return { ...base, notes: text.includes("\n") ? [] : unread(text) }; // who chose the lines meant a text
   return { ...base, ...(spec.text === undefined && spec.thread ? { short: spec.thread } : {}), s: spec.type === "nut" ? { flats: f.flats, hole: f.hole } : { outer: f.outer, hole: f.hole } };
 }
 export function describe(spec) {
