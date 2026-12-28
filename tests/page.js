@@ -38,7 +38,7 @@
   await set("#own-width", "50"); await press("[name=made][value=grid]"); ok("back to a bin", [now(), shown()], ["36 x 11 mm", 1]);
   await press("[name=shows][value=text]"); await press("#new"); ok("a new label starts from new", [$("#width").value, $("[name=shows]:checked").value], ["36", "both"]);
   await set("#own-text", "Lid"); await press("#add"); ok("own text", [names().includes("Lid"), $("#own-text").value, $("#custom").checked], [true, "", false]);
-  await set("#width", "78"); await press("#size-all"); ok("one size for all", toast(), "All labels are 78 x 11 mm now. Undo"); await back(); await press("#new"); ok("and back", $("#width").value, "36");
+  await set("#width", "78"); await press("#size-all"); ok("one look for all that changes the whole list", all(".to-all").map((b) => [b.id, /^Apply .*to all/.test(b.textContent)].join()), ["size-all,true", "shows-all,true", "alike,true", "tape-fit,true"]); ok("one size for all", toast(), "All labels are 78 x 11 mm now. Undo"); await back(); await press("#new"); ok("and back", $("#width").value, "36");
   await openLabel("M4x20"); const wider = all("#notes .link").find((b) => /label of/.test(b.textContent)); if (wider) { await press(wider); ok("a wider label in one press", $("#width").value !== "36"); } await press("#cancel");
 
   // the list as text

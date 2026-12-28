@@ -65,7 +65,7 @@
       </div>
       <p id="size-wrong" class="wrong" role="alert"></p>
       <p id="size-note" class="help"></p>
-      <button type="button" id="size-all" class="quiet" hidden>Apply to all labels</button>
+      <button type="button" id="size-all" class="quiet to-all" hidden>Apply to all labels</button>
     </div>
     </div>
     <div id="intro" class="intro">
@@ -93,7 +93,7 @@
       <label class="pickone"><input type="radio" name="shows" value="both" checked> Text and drawing</label>
       <label class="pickone"><input type="radio" name="shows" value="text"> Text only</label>
       <label class="pickone"><input type="radio" name="shows" value="drawing"> Drawing only</label>
-      <button type="button" id="shows-all" class="link" hidden>Do the same for all my labels</button>
+      <button type="button" id="shows-all" class="to-all" hidden>Apply to all</button>
     </div>
     </div>
 
@@ -133,7 +133,7 @@
           <div data-for="screw nail" class="pick"><span id="side-name" class="name">Side view</span><button type="button" id="side" aria-labelledby="side-name side"></button></div>
           <div data-for="screw nail" class="pick"><span id="front-name" class="name">Front view</span><button type="button" id="front" aria-labelledby="front-name front"></button></div>
         </div>
-        <button type="button" id="alike" class="link" hidden>Use these two views for all screws and nails</button>
+        <button type="button" id="alike" class="to-all" hidden>Apply to all screws and nails</button>
         </div>
 
         <div id="own-words" class="field"></div>
@@ -232,7 +232,7 @@
       <div data-use="tape" hidden>
         <p class="help">A black and white picture (PNG) of each label. Open it in the program of your label maker and print it at its own size.</p>
         <div><span class="name" id="maker-name">Label maker</span><select id="maker" aria-labelledby="maker-name"><option value="ptouch">Brother P-touch, 180 dpi</option><option value="ql">Brother QL, 300 dpi</option><option value="manager">Dymo LabelManager, 180 dpi</option><option value="writer">Dymo LabelWriter, 300 dpi</option><option value="niimbot">Niimbot, 203 dpi</option><option value="phomemo">Phomemo, 203 dpi</option><option value="other">Another one, 300 dpi</option></select></div>
-        <div id="tape-note" class="note" hidden><p>Tape of 12 mm prints only about 9 mm of its height. <span id="tape-high"></span></p><button type="button" id="tape-fit" class="link">Make all my labels 9 mm high</button></div>
+        <div id="tape-note" class="note" hidden><p>Tape of 12 mm prints only about 9 mm of its height. <span id="tape-high"></span></p><button type="button" id="tape-fit" class="to-all">Apply 9 mm high to all</button></div>
       </div>
     </div>
     <section id="leaf" class="leaf" aria-label="Preview">
