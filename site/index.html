@@ -58,7 +58,7 @@
         <div class="chips"><label><input type="radio" name="made" value="grid" checked>Gridfinity</label><label><input type="radio" name="made" value="tape">Label maker</label><label><input type="radio" name="made" value="free">Other</label></div>
       </fieldset>
       <div class="grid">
-        <div data-made="grid"><label for="width" class="name">Bin width</label><select id="width"><option value="36">1 unit, 36 x 11 mm</option><option value="57">1.5 units, 57 x 11 mm</option><option value="78">2 units, 78 x 11 mm</option><option value="99">2.5 units, 99 x 11 mm</option><option value="120">3 units, 120 x 11 mm</option><option value="141">3.5 units, 141 x 11 mm</option><option value="162">4 units, 162 x 11 mm</option></select></div>
+        <div data-made="grid"><label for="width" class="name">Bin width</label><select id="width"><option value="15">0.5 unit, 15 x 11 mm</option><option value="36" selected>1 unit, 36 x 11 mm</option><option value="57">1.5 units, 57 x 11 mm</option><option value="78">2 units, 78 x 11 mm</option><option value="99">2.5 units, 99 x 11 mm</option><option value="120">3 units, 120 x 11 mm</option><option value="141">3.5 units, 141 x 11 mm</option><option value="162">4 units, 162 x 11 mm</option></select></div>
         <div data-made="tape"><label for="tape" class="name">Tape</label><select id="tape"><option value="9">12 mm, prints 9 mm high</option><option value="15">18 mm, prints 15 mm high</option><option value="18">24 mm, prints 18 mm high</option></select></div>
         <div data-made="tape free"><label for="own-width" class="name" id="own-width-name">Width</label><span class="unit"><input id="own-width" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
         <div data-made="free"><label for="own-height" class="name">Height</label><span class="unit"><input id="own-height" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
@@ -180,7 +180,7 @@
       <button type="button" id="clear" class="quiet" data-when="list">Clear all</button>
       <button type="button" id="pick-done" class="new" data-when="pick" hidden>Done</button>
       <button type="button" id="pick-all" class="quiet" data-when="pick" hidden>Select all</button>
-      <select id="pick-width" aria-label="Width of the selected labels" data-when="pick" hidden><option value="">Width…</option><option value="36">36 mm, 1 unit</option><option value="57">57 mm, 1.5 units</option><option value="78">78 mm, 2 units</option><option value="99">99 mm, 2.5 units</option><option value="120">120 mm, 3 units</option><option value="141">141 mm, 3.5 units</option><option value="162">162 mm, 4 units</option></select>
+      <select id="pick-width" aria-label="Width of the selected labels" data-when="pick" hidden><option value="">Width…</option><option value="15">15 mm, 0.5 unit</option><option value="36">36 mm, 1 unit</option><option value="57">57 mm, 1.5 units</option><option value="78">78 mm, 2 units</option><option value="99">99 mm, 2.5 units</option><option value="120">120 mm, 3 units</option><option value="141">141 mm, 3.5 units</option><option value="162">162 mm, 4 units</option></select>
       <button type="button" id="pick-copy" class="quiet" data-when="pick" hidden>Copy</button>
       <button type="button" id="pick-get" class="quiet" data-when="pick" hidden>Export</button>
       <button type="button" id="pick-remove" class="quiet" data-when="pick" hidden>Remove</button>

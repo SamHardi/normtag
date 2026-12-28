@@ -10,7 +10,7 @@ export const LABEL = { width: 36, radius: 0.5, inlay: 0.4 };
 export const CLIP = { thickness: 1.2, grooveDepth: 0.2, grooveHeight: 0.6, grooveFromBack: 0.2 }; // the edge that clicks into the bin
 export const HEIGHTS = [11, 11.15]; // the standard, and one that holds firmer: the ribs of the slot stand 10.9 apart. Any height of HEIGHT works, but bins made for Cullenect hold 11
 export const WIDTHS = [36, 78, 120, 162]; // 1 to 4 units of Gridfinity
-export const BINS = [36, 57, 78, 99, 120, 141, 162]; // the same with half units, for bins on a grid with half steps
+export const BINS = [15, 36, 57, 78, 99, 120, 141, 162]; // the same with half units, for bins on a grid with half steps
 export const TAPES = { 12: 9, 18: 15, 24: 18 }; // height that label makers print on each tape. Brother P-touch: 18.0 on 24 mm, 15.8 on 18 mm
 export const HEIGHT = { min: 9, max: 30 }, WIDTH = { min: 15, max: 170 };
 const MARGIN_X = 0.8, MARGIN_Y = 0.6, MARGIN_TALL = 0.5, GAP_Y = 0.55, GAP_X = 1.1;
