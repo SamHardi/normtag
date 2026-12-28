@@ -1,7 +1,7 @@
 // node --test tests/*.test.mjs
 import test from "node:test"; import assert from "node:assert/strict";
 import { SIZES as BASE, HEADS } from "../site/fasteners.js";
-import { drawLabel, labelMeshes, platePositions, textWidth, plateMax, HEIGHTS, LABEL } from "../site/label.js";
+import { drawLabel, labelMeshes, arrange, textWidth, plateMax, HEIGHTS, LABEL } from "../site/label.js";
 import { CAP, GLYPHS } from "../site/font.js";
 
 import { asLines, box, near, volume, closed, gap, parseItem, parseList } from "./help.mjs";
@@ -57,6 +57,6 @@ test("writing: capitals of 5 mm or more, clear of the pictures, which come after
   }
 });
 test("plate fits a bed of 180 mm, labels stay apart", () => {
-  for (const h of [9, 11, 11.15, 14, 20, 30]) { const n = plateMax(h), p = platePositions(n, h), b = box(p); assert.ok(n >= 20 && b[1] - b[0] + 36 <= 172 && b[3] - b[2] + h <= 172, `${h}: ${n}`); assert.equal(new Set(p.map(String)).size, n); }
+  for (const h of [9, 11, 11.15, 14, 20, 30]) { const n = plateMax(h), p = arrange(Array(n).fill({ height: h }))[0].map((x) => x.at), b = box(p); assert.ok(n >= 20 && b[1] - b[0] + 36 <= 172 && b[3] - b[2] + h <= 172, `${h}: ${n}`); assert.equal(new Set(p.map(String)).size, n); }
   assert.equal(plateMax(11), 40);
 });

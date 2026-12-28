@@ -1,6 +1,6 @@
 // NormTag, Copyright (C) 2026 SamHardi. AGPL-3.0-only, see LICENSE and NOTICE.md
 // Writes the files in the browser: 3MF (two colours) and STL, packed as zip. Nothing is sent anywhere.
-import { labelMeshes, plateMax, platePositions } from "./label.js";
+import { arrange, labelMeshes } from "./label.js";
 
 const utf8 = new TextEncoder();
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
@@ -24,7 +24,7 @@ export async function zip(files) {
 }
 
 /** More labels than one plate holds: one file for each plate, together in a zip. */
-export const byPlate = (labels) => { const max = plateMax(labels[0].height, labels[0].width); return Array.from({ length: Math.ceil(labels.length / max) }, (_, i) => labels.slice(i * max, (i + 1) * max)); };
+export const byPlate = (labels) => arrange(labels).map((p) => p.map((x) => x.label));
 /** One plate after the other, with a pause between them: the page stays alive. */
 async function each(plates, files) {
   const all = {}; for (const [i, l] of plates.entries()) { await new Promise((next) => setTimeout(next)); for (const [name, data] of await files(l, i + 1)) all[name] = data; } return all;
@@ -40,12 +40,12 @@ const BED = 128; // middle of the plate. Slicers move the labels to the middle o
  *  that is not its own, Bambu Studio asks to match them and drops the filament numbers. */
 export async function make3mf(all) {
   const plates = byPlate(all); if (plates.length > 1) return zip(await each(plates, async (l, n) => [[`plate-${n}.3mf`, await make3mf(l)]]));
-  const labels = plates[0], pos = platePositions(labels.length, labels[0].height, labels[0].width), objects = [], items = [], config = [], plate = [];
+  const objects = [], items = [], config = [], plate = [];
   const mesh = (id, m, name) => `<object id="${id}" type="model" name="${esc(name)}"><mesh><vertices>${m.v.map((p) => `<vertex x="${p[0]}" y="${p[1]}" z="${p[2]}"/>`).join("")}</vertices><triangles>${m.t.map((t) => `<triangle v1="${t[0]}" v2="${t[1]}" v3="${t[2]}"/>`).join("")}</triangles></mesh></object>`;
-  labels.forEach((l, i) => {
+  arrange(all)[0].forEach(({ label: l, at }, i) => {
     const m = labelMeshes(l), id = 1 + 3 * i, name = l.label || "blank", two = m.inlay.t.length > 0, parts = [[id, "label", 1], ...(two ? [[id + 1, "writing", 2]] : [])];
     objects.push(mesh(id, m.body, "label") + (two ? mesh(id + 1, m.inlay, "writing") : ""), `<object id="${id + 2}" type="model" name="${esc(name)}"><components>${parts.map((p) => `<component objectid="${p[0]}"/>`).join("")}</components></object>`);
-    items.push(`<item objectid="${id + 2}" transform="1 0 0 0 1 0 0 0 1 ${BED + pos[i][0]} ${BED + pos[i][1]} 0"/>`);
+    items.push(`<item objectid="${id + 2}" transform="1 0 0 0 1 0 0 0 1 ${BED + at[0]} ${BED + at[1]} 0"/>`);
     config.push(`<object id="${id + 2}"><metadata key="name" value="${esc(name)}"/><metadata key="extruder" value="1"/>${SETTINGS}${parts.map((p) => `<part id="${p[0]}" subtype="normal_part"><metadata key="name" value="${p[1]}"/><metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/><metadata key="extruder" value="${p[2]}"/></part>`).join("")}</object>`);
     plate.push(`<model_instance><metadata key="object_id" value="${id + 2}"/><metadata key="instance_id" value="0"/></model_instance>`);
   });
@@ -73,6 +73,6 @@ export async function makeStl(list) {
   return zip(stlFiles(list));
 }
 function stlFiles(labels) {
-  const pos = platePositions(labels.length, labels[0].height, labels[0].width), all = labels.map((l, i) => ({ ...labelMeshes(l), at: pos[i] }));
+  const all = arrange(labels)[0].map(({ label, at }) => ({ ...labelMeshes(label), at }));
   return { "labels.stl": stl(all.map((a) => ({ m: a.body, at: a.at }))), "writing.stl": stl(all.map((a) => ({ m: a.inlay, at: a.at }))) };
 }

@@ -1,6 +1,6 @@
 // The label itself: its width, and the edge that clicks into the bin
 import test from "node:test"; import assert from "node:assert/strict";
-import { checkSize, listSpecs, readJson, toItem, usualSize, writeJson } from "../site/spec.js"; import { CLIP, LABEL, WIDTHS, drawLabel, labelMeshes, plateMax, platePositions } from "../site/label.js";
+import { checkSize, isCustom, listSpecs, readJson, same, sizeOf, toItem, usualSize, writeJson, writeList } from "../site/spec.js"; import { CLIP, LABEL, WIDTHS, drawLabel, labelMeshes, plateMax, arrange } from "../site/label.js";
 import { box, closed, make, near, sound, volume } from "./help.mjs";
 const LIST = listSpecs("M2x6, M3x20, M3x60, M4x100, M5x30 button, M6x20, M6x80 countersunk torx, 4x70 wood, 3.5x35 drywall, 2.5x50 nail, M3 nut, M6 nut, M4 washer, Spare parts, A long text for a hook");
 test("one to four units of Gridfinity", () => { assert.deepEqual(WIDTHS, [1, 2, 3, 4].map((n) => 42 * n - 6)); assert.equal(LABEL.width, WIDTHS[0]); });
@@ -23,4 +23,22 @@ test("sizes that cannot be made are named", () => {
 test("width and clip in the JSON", () => {
   const size = { height: 11, width: 78, clip: { ...CLIP, grooveDepth: 0.3 } }, r = readJson(writeJson(LIST, size)); assert.deepEqual(r, { labels: LIST, size, errors: [] }); assert.ok(!/labelWidth|clip/.test(writeJson(LIST))); assert.equal(readJson('{"labels":["M3x8"]}').size, undefined);
 });
-test("wide labels stay on the plate", () => { for (const w of [15, 24, ...WIDTHS, 170]) for (const h of [9, 11, 30]) { const n = plateMax(h, w), b = box(platePositions(n, h, w)); assert.ok(n >= 5 && b[1] - b[0] + w <= 173 && b[3] - b[2] + h <= 173, `${w} x ${h}: ${n}`); } });
+test("wide labels stay on the plate", () => { for (const w of [15, 24, ...WIDTHS, 170]) for (const h of [9, 11, 30]) { const n = plateMax(h, w), b = box(arrange(Array(n).fill({ height: h, width: w }))[0].map((x) => x.at)); assert.ok(n >= 5 && b[1] - b[0] + w <= 173 && b[3] - b[2] + h <= 173, `${w} x ${h}: ${n}`); } });
+test("a label can have a size of its own", () => {
+  const own = [{ type: "screw", thread: "M5", length: 60, head: "cap", labelWidth: 78 }, { type: "text", text: "Spare parts", labelWidth: 120, labelHeight: 14 }, { type: "nut", thread: "M4" }];
+  for (const text of [writeList(own, usualSize()), writeJson(own)]) { const r = readJson(text); assert.deepEqual(r.errors, []); assert.ok(r.labels.every((l, i) => same(l, own[i])), text); }
+  assert.match(writeList(own, usualSize()), /^M5x60 \[labelWidth 78\]\nSpare parts \[labelWidth 120, labelHeight 14\]\nM4 nut$/);
+  assert.deepEqual(own.map((l) => sizeOf(l, usualSize())), [{ width: 78, height: 11 }, { width: 120, height: 14 }, { width: 36, height: 11 }]);
+  assert.match(readJson('{"labels":[{"type":"text","text":"A","labelWidth":300}]}').errors[0], /labels\[0\].labelWidth: must be a number from 15 to 170/); assert.ok(!isCustom(own[0]));
+});
+test("labels of several sizes share the plates and never touch", () => {
+  let seed = 7; const pick = (l) => l[(seed = (seed * 1103515245 + 12345) % 2147483648) % l.length];
+  for (let run = 0; run < 200; run++) {
+    const all = Array.from({ length: 1 + run % 90 }, (_, id) => ({ id, width: pick([15, 36, 36, 78, 120, 162, 170]), height: pick([9, 11, 11, 11.15, 14, 30]) })), plates = arrange(all); assert.deepEqual(plates.flat().map((x) => x.label.id).sort((a, b) => a - b), all.map((l) => l.id));
+    for (const p of plates) for (const [i, { label: a, at: [x, y] }] of p.entries()) {
+      assert.ok(Math.abs(x) + a.width / 2 <= 86.5 && Math.abs(y) + a.height / 2 <= 86.5, `run ${run}: over the edge`);
+      for (const { label: b, at: [u, v] } of p.slice(i + 1)) assert.ok(Math.abs(x - u) >= (a.width + b.width) / 2 + 2.99 || Math.abs(y - v) >= (a.height + b.height) / 2 + 2.99, `run ${run}: too close`);
+    }
+  }
+  assert.equal(arrange([...Array(8).fill({ width: 162, height: 11 }), ...Array(8).fill({ width: 36, height: 11 })]).length, 1);
+});

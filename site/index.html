@@ -44,6 +44,29 @@
 </header>
 <main>
   <section class="stage" aria-label="Preview">
+    <div id="own-size" class="sizes">
+      <button type="button" id="size" class="quiet" aria-expanded="false" aria-controls="size-panel"><svg aria-hidden="true"><use href="#i-size"/></svg><span>Label size</span><b id="size-now"></b></button>
+    <div id="size-panel" class="panel" hidden>
+      <div class="grid">
+        <div><label for="width" class="name">Label width</label><select id="width"><option value="36">36 mm, 1 unit</option><option value="78">78 mm, 2 units</option><option value="120">120 mm, 3 units</option><option value="162">162 mm, 4 units</option><option value="other">Other…</option></select>
+          <span id="own-width-row" class="unit" hidden><input id="own-width" type="number" inputmode="decimal" step="any" aria-label="Label width in mm" aria-describedby="size-wrong"> mm</span></div>
+        <div><label for="height" class="name">Label height</label><select id="height"><option value="11">11 mm, standard</option><option value="11.15">11.15 mm, for a firmer hold</option><option value="other">Other…</option></select>
+          <span id="own-height-row" class="unit" hidden><input id="own-height" type="number" inputmode="decimal" step="any" aria-label="Label height in mm" aria-describedby="size-wrong"> mm</span></div>
+      </div>
+      <button type="button" id="size-all" class="quiet" hidden>Apply to all labels</button>
+      <p id="size-wrong" class="wrong" role="alert"></p>
+      <p id="size-note" class="help"></p>
+      <details id="clip">
+        <summary>Clip on the back <b id="clip-now"></b></summary>
+        <p class="help">The same for all labels. A groove runs round the edge of the label. The ribs in the slot of the bin click into it. The standard fits bins made for Cullenect labels: change it only for bins with another slot. All sizes in mm.</p>
+        <div id="clip-drawing" class="paper"></div>
+        <div class="grid" id="clip-fields"></div>
+        <p class="help">Heights in steps of 0.2 mm print best, because the layers are 0.2 mm.</p>
+        <p id="clip-wrong" class="wrong" role="alert"></p>
+        <button type="button" id="clip-reset" class="quiet">Back to the standard clip</button>
+      </details>
+    </div>
+    </div>
     <div id="intro" class="intro">
       <h2>Labels that show the real screw</h2>
       <p>Printed labels for Gridfinity bins, with every part at its real size. Found a screw on the floor? Lay it on the label and see where it belongs.</p>
@@ -138,31 +161,15 @@
     </div>
   </section>
 
+  <div id="split-list" class="divide" role="separator" aria-orientation="vertical" aria-label="Width of the list" aria-valuemin="0" aria-valuemax="100" tabindex="0" title="Double click: usual size"></div>
+  <div id="split-make" class="divide" role="separator" aria-orientation="vertical" aria-label="Width of the form" aria-valuemin="0" aria-valuemax="100" tabindex="0" title="Double click: usual size"></div>
+
   <section class="list" aria-label="Your labels">
     <div class="bar">
       <h2 id="count" tabindex="-1">Labels</h2>
-      <button type="button" id="size" class="quiet" aria-expanded="false" aria-controls="size-panel"><svg aria-hidden="true"><use href="#i-size"/></svg><span>Label size</span><b id="size-now"></b></button>
+      <button type="button" id="new" class="new"><b aria-hidden="true">+</b> New label</button>
       <button type="button" id="copy-list" class="quiet"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy list</button>
       <button type="button" id="clear" class="quiet">Clear all</button>
-    </div>
-    <div id="size-panel" class="panel" hidden>
-      <div class="grid">
-        <div><label for="width" class="name">Width of all labels</label><select id="width"><option value="36">36 mm, bin of 1 unit</option><option value="78">78 mm, 2 units</option><option value="120">120 mm, 3 units</option><option value="162">162 mm, 4 units</option><option value="other">Other…</option></select>
-          <span id="own-width-row" class="unit" hidden><input id="own-width" type="number" inputmode="decimal" step="any" aria-label="Label width in mm" aria-describedby="size-wrong"> mm</span></div>
-        <div><label for="height" class="name">Height of all labels</label><select id="height"><option value="11">11 mm, standard</option><option value="11.15">11.15 mm, for a firmer hold</option><option value="other">Other…</option></select>
-          <span id="own-height-row" class="unit" hidden><input id="own-height" type="number" inputmode="decimal" step="any" aria-label="Label height in mm" aria-describedby="size-wrong"> mm</span></div>
-      </div>
-      <p id="size-wrong" class="wrong" role="alert"></p>
-      <p id="size-note" class="help"></p>
-      <details id="clip">
-        <summary>Clip on the back <b id="clip-now"></b></summary>
-        <p class="help">A groove runs round the edge of the label. The ribs in the slot of the bin click into it. The standard fits bins made for Cullenect labels: change it only for bins with another slot. All sizes in mm.</p>
-        <div id="clip-drawing" class="paper"></div>
-        <div class="grid" id="clip-fields"></div>
-        <p class="help">Heights in steps of 0.2 mm print best, because the layers are 0.2 mm.</p>
-        <p id="clip-wrong" class="wrong" role="alert"></p>
-        <button type="button" id="clip-reset" class="quiet">Back to the standard clip</button>
-      </details>
     </div>
     <div id="over" class="over">
       <input type="search" id="find" class="seek" placeholder="Search" aria-label="Search your labels" autocomplete="off" autocapitalize="off" spellcheck="false">
