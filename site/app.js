@@ -6,10 +6,11 @@ import {
 } from "./spec.js";
 import { picker } from "./picker.js";
 import {
-  drawLabel, ways, sideView, sizeLines, headLines, lengthLine, widthLine, headFront, plateMax, arrange,
-  LABEL, CLIP, HEIGHT, WIDTH, HEIGHTS, WIDTHS,
+  drawLabel, ways, sideView, sizeLines, headLines, lengthLine, widthLine, headFront, arrange,
+  LABEL, CLIP, HEIGHT, WIDTH, WIDTHS,
 } from "./label.js";
 import { make3mf, makeStl } from "./files.js";
+import { PAGES, sheets, makePdf, makePng, plainName } from "./paper.js";
 import { el, icon, picture, ruler, measures, sheet, little, drawing, clipDrawing, LETTER } from "./draw.js";
 import { showTables, showTools } from "./tables.js";
 
@@ -102,7 +103,6 @@ const tell = (text) => { say(""); $("told").textContent = text; };
 
 // ---------- the labels
 const draw = (spec) => { const { height, width } = sizeOf(spec, size); return { ...drawLabel(toItem(spec), height, width), clip: size.clip }; };
-const plateCount = (list = labels) => arrange(list.map((l) => sizeOf(l, size))).length;
 const missing = (l) => [...l.losses.map((x) => x.word), ...(l.kind === "text" && l.notes.length > l.losses.length ? ["no drawing"] : [])]; // a word is enough here, the preview says it all
 const count = (n, word = "label") => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -197,11 +197,11 @@ function render() {
   const widths = labels.map((l) => sizeOf(l, size).width), widest = Math.max(...widths, 0); $("labels").classList.toggle("wide", widest > 60); $("labels").classList.toggle("mixed", widths.some((w) => w !== widest));
   widths.forEach((w, i) => { const li = $("labels").children[i]; li.classList.toggle("big", w > 60); li.classList.toggle("huge", w > 100); }); if (sample || !labels.length) $("find").value = ""; sift(); const rest = [...$("labels").children].filter((li) => !li.hidden);
   if (had) (rest.find((li) => [...$("labels").children].indexOf(li) >= at) ?? rest.at(-1))?.querySelector(".icon, .tick")?.focus({ preventScroll: true });
-  const n = labels.length, plates = plateCount();
+  const n = labels.length;
   $("find").hidden = !$("find").value && (sample || n <= 8); $("sorting").hidden = (sample && !order) || n < 2; // a short list is seen at once
   $("jump").hidden = !n; $("jump").textContent = count(n, sample ? "example" : "label");
   for (const b of document.querySelectorAll(".bar [data-when]")) b.hidden = b.dataset.when === "pick" ? !picking : Boolean(picking) || (!n && b.id !== "new"); $("select").hidden ||= sample || n < 2; if ($("share").parentElement.hidden) shareMenu(false); welcome ??= sample; $("intro").hidden = !sample && !(phone.matches && welcome); // on a phone it stands above: the page would jump
-  $("get3mf").disabled = $("get-more").disabled = $("getstl-2").disabled = !n; $("get3mf").replaceChildren("Download 3MF", ...(plates > 1 ? [el("span", { class: "plates" }, ` (${plates} plates)`)] : []));
+  $("get").disabled = !n;
   $("over").hidden = !n;
   $("undo").setAttribute("aria-disabled", !past.length); // not disabled: it would lose the focus
   $("undo").title = past.length ? `Undo: ${past.at(-1).what}` : ""; $("redo").setAttribute("aria-disabled", !future.length); $("redo").title = future.length ? `Redo: ${future.at(-1).what}` : "";
@@ -214,7 +214,7 @@ function sift() {
   labels.forEach((l, i) => { const li = $("labels").children[i], name = li.querySelector("span"), all = `${l.type} ${l.type === "screw" ? (l.use ?? "machine bolt") : ""} ${full(l).drive === "hex" ? "allen" : ""} ${name.title} ${name.textContent}`.toLowerCase(); li.hidden = i !== editing && !asked.every((w) => all.includes(w)); shown += !li.hidden; });
   const n = labels.length; $("count").textContent = !n ? "Your labels" : sample ? count(n, "example") : asked.length ? `${shown} of ${count(n)}` : count(n); $("empty").firstElementChild.textContent = n ? "No label has these words." : "No labels yet."; $("find-clear").hidden = !n; $("empty").hidden = shown > 0; $("clear").textContent = shown < n ? `Clear all ${n}` : "Clear all"; document.querySelector(".list").classList.toggle("sought", asked.length > 0);
   $("heads").hidden = !shown; columns(); showOrder(); if (picking) picked();
-  const plates = plateCount(), even = !$("labels").classList.contains("mixed"), one = sizeOf(labels[0] ?? {}, size), max = plateMax(one.height, one.width); $("plates").textContent = sample ? "Your first label takes their place." : shown < n ? `The download has all ${count(n)}.` : plates < 2 ? "" : `${even && n > max ? `One plate holds ${max} of them. ` : ""}`;
+  $("plates").textContent = sample ? "Your first label takes their place." : "";
 }
 $("find").addEventListener("input", () => { sift(); $("labels").scrollTop = 0; tell($("count").textContent); });
 function unsift() { $("find").value = ""; sift(); tell($("count").textContent); }
@@ -743,18 +743,17 @@ addEventListener("hashchange", fromLink);
 // ---------- the size of the label that is shown, and of the whole list
 function showSize() {
   const now = chosen(), boxed = !$("paste").hidden;
-  for (const [k, list] of [["height", HEIGHTS], ["width", WIDTHS]]) {
+  for (const [k, list] of [["height", [11, 9]], ["width", WIDTHS]]) {
     const own = $(`own-${k}`), typing = document.activeElement === own;
     if (!list.includes(now[k])) $(k).value = "other"; else if (!typing) $(k).value = now[k];
     $(`own-${k}-row`).hidden = $(k).value !== "other"; if (!typing) own.value = now[k];
   }
   $("size-all").hidden = sample || !labels.some((l, i) => { const s = sizeOf(l, size); return i !== editing && (s.width !== now.width || s.height !== now.height); });
   $("size-all").textContent = `Apply ${now.width} x ${now.height} mm to all`; for (const k of ["width", "height"]) document.querySelector(`label[for=${k}]`).textContent = boxed ? `Usual ${k}` : `Label ${k}`; // the text has one size for all its labels
-  const { height: h, width: w } = now, { clip } = size, usual = usualClip(clip), say = [];
-  if (!WIDTHS.includes(w)) say.push("Bins made for Cullenect labels hold widths of 36, 78, 120 and 162 mm.");
-  if (h === 11.15) say.push("11.15 mm is 0.15 mm higher than the standard, so the slot of the bin should hold the label more firmly. Use it if your labels sit loose."); else if (h !== 11) say.push("Bins made for Cullenect labels hold labels of 11 mm. Use another height only for other holders.");
-  $("size-now").textContent = `${w} x ${h} mm`; $("size-note").textContent = say.join(" ");
-  $("clip-now").textContent = usual ? "standard" : "changed"; $("clip-reset").hidden = usual && $("clip-wrong").textContent === "";
+  const { height: h, width: w } = now, say = [];
+  if (!WIDTHS.includes(w)) say.push("The slots of Gridfinity bins hold widths of 36, 78, 120 and 162 mm.");
+  if (h === 9) say.push("For label makers: tape of 12 mm prints about 9 mm of its height."); else if (h !== 11 && h !== 11.15) say.push("The slots of Gridfinity bins hold labels of 11 mm.");
+  $("size-now").textContent = `${w} x ${h} mm`; $("size-note").textContent = say.join(" "); showClip();
 }
 function setSize(next, key) { remember("the label size", key); size = { ...size, ...next }; render(); if (!$("paste").hidden) told(readJson($("source").value)); if (!$("paste").hidden || editing < 0 || !faulty) preview(); }
 /** Another width or height: for the label that is shown, or for the list while that is in the box or empty. */
@@ -778,6 +777,7 @@ for (const [k, r] of [["height", HEIGHT], ["width", WIDTH]]) {
   $(k).addEventListener("change", () => { const v = $(k).value; wrong(""); if (v === "other") { $(`own-${k}-row`).hidden = false; own.focus(); own.select(); } else setOwn({ [k]: +v }); });
   own.addEventListener("input", () => { const ok = !checkSize({ ...size, [k]: +own.value }).length; wrong(ok ? "" : `The ${k} must be from ${r.min} to ${r.max} mm.`); if (ok) setOwn({ [k]: +own.value }, k); });
 }
+function showClip() { const usual = usualClip(size.clip); $("clip-now").textContent = usual ? "standard" : "changed"; $("clip-reset").hidden = usual && $("clip-wrong").textContent === ""; }
 const CLIP_NAMES = { thickness: "Thickness", grooveDepth: "Groove depth", grooveHeight: "Groove height", grooveFromBack: "Groove to back" };
 /** Fields for the edge that clicks into the bin. A wrong set is named, and the last correct one stays in use. */
 function clipFields() {
@@ -795,46 +795,70 @@ $("clip-reset").addEventListener("click", () => { setSize({ clip: { ...CLIP } })
 
 // ---------- the files
 let making = false;
-const file = (end) => `normtag-${sample ? "examples" : "labels"}${end}`;
-/** How each format is made, how its file is called for n plates, and what comes next. */
+let how = { use: "3d", file: "3mf", firm: false, page: /^America/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) && /-(US|CA|MX)\b/i.test(navigator.language) ? "Letter" : "A4", maker: "ptouch" }; // how the labels were printed the last time
+const DPI = { ptouch: 180, ql: 300, manager: 180, writer: 300, niimbot: 203, phomemo: 203, other: 300 }, TAPE = ["ptouch", "manager"]; // these print on tape of 12 mm, and not on its edges
+const HOW = { use: ["3d", "paper", "tape"], file: ["3mf", "stl"], firm: [true, false], page: Object.keys(PAGES), maker: Object.keys(DPI) };
+try { const kept = JSON.parse(localStorage.getItem(`${STORE}-export`)) ?? {}; for (const [k, list] of Object.entries(HOW)) if (list.includes(kept[k])) how[k] = kept[k]; } catch { /* as it is */ }
+const name = (end) => `normtag-${sample ? "examples" : "labels"}${end}`, some = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** The label as it is printed in 3D: with the firmer hold it is a little higher. */
+const solid = (spec) => { const s = sizeOf(spec, size), l = draw(spec); return how.firm && s.height === 11 ? { ...drawLabel(toItem(spec), 11.15, s.width), clip: size.clip } : l; };
+const plates = (list) => arrange(list.map((l) => { const s = sizeOf(l, size); return how.firm && s.height === 11 ? { ...s, height: 11.15 } : s; })).length;
+/** For each format: its name on the button, how many parts it has, how it is made, how the file is called and what comes next. */
 const FORMATS = {
-  "3mf": [make3mf, (n) => file(n > 1 ? `-${n}-plates.zip` : ".3mf"), (n) => `${n > 1 ? "Unzip it, then open each plate" : "Open it"} in Bambu Studio or OrcaSlicer. Filament 1 is the label, filament 2 the writing.`],
-  stl: [makeStl, (n) => file(n > 1 ? `-stl-${n}-plates.zip` : "-stl.zip"), () => "Unzip it and load both files together, as one object with two parts."],
+  "3mf": { button: "3MF", parts: (list) => (plates(list) > 1 ? some(plates(list), "plate") : ""), make: (list) => make3mf(list.map(solid)), file: (list) => name(plates(list) > 1 ? `-${plates(list)}-plates.zip` : ".3mf"),
+    next: (list) => `${plates(list) > 1 ? "Unzip it, then open each plate" : "Open it"} in Bambu Studio or OrcaSlicer. Filament 1 is the label, filament 2 the writing.` },
+  stl: { button: "STL", parts: (list) => (plates(list) > 1 ? some(plates(list), "plate") : ""), make: (list) => makeStl(list.map(solid)), file: (list) => name(plates(list) > 1 ? `-stl-${plates(list)}-plates.zip` : "-stl.zip"), next: () => "Unzip it and load both files together, as one object with two parts." },
+  paper: { button: "PDF", parts: (list) => some(sheets(list.map((l) => sizeOf(l, size)), how.page).length, "page"), make: (list) => makePdf(list.map(draw), how.page), file: () => name(`-${how.page}.pdf`), next: () => 'Print it at 100 %, not "fit to page".' },
+  tape: { button: "PNG", parts: () => "", make: (list) => makePng(list.map(draw), DPI[how.maker]), file: (list) => (list.length > 1 ? name(`-${DPI[how.maker]}dpi.zip`) : `${plainName(draw(list[0]).label)}.png`), next: (list) => `${list.length > 1 ? "Unzip it, then open the pictures" : "Open it"} in the program of your label maker.` },
 };
+const format = () => FORMATS[how.use === "3d" ? how.file : how.use];
 /** The list as it stands in the box, unless a line there is wrong. */
 function ready() {
   if (later) typed(); const bad = !$("paste").hidden && $("source").getAttribute("aria-invalid") === "true"; if (bad) say("No file was made: your list has a mistake. It is named under the box."); return !bad;
 }
-async function save(format, list) {
-  const [make, name, next] = FORMATS[format], plates = plateCount(list); say("Making the file…"); if (making) return; making = true;
+async function save(list) {
+  const f = format(); say("Making the file…"); if (making) return; making = true;
   try {
     await new Promise((next) => setTimeout(next, 40)); // so that the message is seen
-    const blob = await make(list.map(draw)), a = el("a", { download: name(plates) }); a.href = URL.createObjectURL(blob); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    say(`Saved ${a.download}. ${next(plates)} `, el("a", { href: "#printing" }, "How to print"));
+    const blob = await f.make(list), a = el("a", { download: f.file(list) }); a.href = URL.createObjectURL(blob); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    say(`Saved ${a.download}. ${f.next(list)} `, el("a", { href: "#printing" }, "How to print"));
   } catch (e) { console.error(e); say("The file could not be made. Please try a recent version of your browser."); } finally { making = false; }
 }
-$("get3mf").addEventListener("click", () => { if (ready()) save("3mf", labels); });
-$("getstl-2").addEventListener("click", () => { $("info").close(); if (ready()) save("stl", labels); }); // the messages stand behind the window
+$("get").addEventListener("click", () => { if (ready()) choose(); });
 
-// ---------- the menu under the arrow: a format for all labels, or the window to choose them
-dropdown($("get-more"), $("ways"), ({ dataset: { way } }) => { if (!ready()) return; if (way) save(way, labels); else choose(); });
-
-// ---------- the window to choose the labels and the format
+// ---------- the export window: how to print, and which labels
 const ticks = () => [...$("export-rows").querySelectorAll("input")], taken = () => labels.filter((_, i) => ticks()[i]?.checked);
 function counted() {
-  const all = ticks().length, list = taken(), n = list.length, plates = plateCount(list); $("export-all").checked = n === all; $("export-all").indeterminate = n > 0 && n < all;
-  $("export-count").textContent = !n ? "Choose at least one label." : `${n} of ${count(all)}${plates > 1 ? `, ${plates} plates` : ""}`; $("export-get").disabled = !n;
+  const all = ticks().length, list = taken(), n = list.length, f = format(), parts = n ? f.parts(list) : ""; $("export-all").checked = n === all; $("export-all").indeterminate = n > 0 && n < all;
+  $("export-count").textContent = !n ? "Choose at least one label." : `${n === all ? count(n) : `${n} of ${count(all)}`}${parts ? `, ${parts}` : ""}`; $("export-get").disabled = !n; $("export-get").textContent = `Download ${f.button}`;
+  const high = list.filter((l) => sizeOf(l, size).height > 9).length; $("tape-note").hidden = !high || !TAPE.includes(how.maker); $("tape-high").textContent = high === n ? "These labels are higher." : `${high} of these labels ${high === 1 ? "is" : "are"} higher.`;
 }
+/** Shows what belongs to the way of printing, and keeps it for the next time. */
+function showHow() {
+  for (const b of document.querySelectorAll("[name=use]")) b.checked = b.value === how.use; for (const d of document.querySelectorAll("[data-use]")) d.hidden = d.dataset.use !== how.use;
+  for (const k of ["file", "page", "maker"]) $(k).value = how[k]; $("firm").checked = how.firm; counted();
+}
+$("export").addEventListener("change", (e) => {
+  const k = e.target.name || e.target.id; if (!Object.hasOwn(HOW, k)) return; how = { ...how, [k]: k === "firm" ? e.target.checked : e.target.value };
+  try { localStorage.setItem(`${STORE}-export`, JSON.stringify(how)); } catch { /* only for this visit */ } showHow();
+});
+$("tape-fit").addEventListener("click", () => {
+  const on = ticks().map((t) => t.checked); stop(); remember("9 mm high for all"); size = { ...size, height: 9 }; labels = labels.map(({ labelHeight, ...l }) => l); mine = usualMine = null; session++; render(); preview();
+  listed((_, i) => on[i]); $("export-get").focus({ focusVisible: false }); tell("All labels are 9 mm high now.");
+});
 let unticked = new Set(); // labels without a tick the last time
 /** only = these alone are ticked, for this time. */
 let special = false;
 function choose(only) {
   special = Boolean(only); const found = only ? labels.map((l) => only.includes(l)) : $("find").value && !sample ? [...$("labels").children].map((li) => !li.hidden) : null;
+  listed((spec, i) => (found ? found[i] : !unticked.has(spec))); if (!usualClip(size.clip)) $("clip").open = true; showHow(); $("export").showModal(); document.querySelector(".export-list").scrollTop = 0; $("export-get").focus({ focusVisible: false });
+}
+function listed(ticked) {
   $("export-rows").replaceChildren(...labels.map((spec, i) => {
-    const l = draw(spec), what = describe(spec), on = found ? found[i] : !unticked.has(spec), size = `${l.width} x ${l.height} mm`;
+    const l = draw(spec), what = describe(spec), on = ticked(spec, i), size = `${l.width} x ${l.height} mm`;
     return el("tr", {}, el("td", {}, el("input", { type: "checkbox", ...(on ? { checked: "" } : {}), "aria-label": `${l.label}, ${what}, ${size}` })), el("td", {}, picture(l)), el("td", {}, el("b", {}, l.label), ` ${what}`, ...(missing(l).length ? [el("em", {}, ` ${missing(l).join(", ")}`)] : [])), el("td", {}, size));
   }));
-  counted(); $("export").showModal(); document.querySelector(".export-list").scrollTop = 0; $("export-all").focus({ focusVisible: false });
+  counted();
 }
 $("export-all").addEventListener("change", (e) => { for (const t of ticks()) t.checked = e.target.checked; counted(); });
 $("export-rows").addEventListener("change", counted);
@@ -842,7 +866,7 @@ $("export-rows").addEventListener("click", (e) => { if (!e.target.closest("input
 $("export").addEventListener("close", () => { if (!special) unticked = new Set(labels.filter((l, i) => ticks()[i] && !ticks()[i].checked)); });
 for (const id of ["export-close", "export-cancel"]) $(id).addEventListener("click", () => $("export").close());
 $("export").addEventListener("click", (e) => { if (e.target === $("export")) $("export").close(); }); // beside the window
-$("export-get").addEventListener("click", () => { const list = taken(); $("export").close(); save(document.querySelector("[name=format]:checked").value, list); });
+$("export-get").addEventListener("click", () => { const list = taken(); $("export").close(); save(list); });
 
 // ---------- help: a window with its own address, so that Back closes it
 function info() {

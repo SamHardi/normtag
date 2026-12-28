@@ -1,15 +1,20 @@
-# NormTag: screw labels for Gridfinity bins
+# NormTag: labels that show the real screw
 
-Choose screws, nails, nuts and washers, or give your own sizes, and download printable labels in two colours. The part on each label is drawn at its real size. The page is static: everything is made in the browser, nothing is sent anywhere.
+Choose screws, nails, nuts and washers, or give your own sizes, and print the labels your way: with a 3D printer for Gridfinity bins, on paper, or with a label maker. The part on each label is drawn at its real size. The page is static: everything is made in the browser, nothing is sent anywhere.
 
 **Open it: https://samhardi.github.io/normtag/**
 
 ![The page](docs/preview.jpg)
 
-- Label shape: [Cullenect Labels](https://github.com/CullenJWebb/Cullenect-Labels) v2 by Cullen J Webb (MIT), 36 x 11 x 1.2 mm.
+- Export: one window for the three ways to print, with the settings that belong to each.
+  - 3D printer: 3MF in two colours for Bambu Studio and OrcaSlicer (filament 1 = label, filament 2 = writing), or STL for other slicers. More labels than one plate holds give a zip with one file for each plate. A firmer hold (11.15 mm instead of 11 mm: the ribs of the slot stand 10.9 mm apart) and the clip on the back are set here.
+  - Paper: a PDF, A4 or Letter, labels edge to edge with lines to cut along, and a line of 50 mm to check that it was printed at 100 %.
+  - Label maker: a black and white PNG for each label at the resolution of the machine (180, 203 or 300 dpi). The file says its real size. Tape of 12 mm prints only about 9 mm of its height, so 9 mm is offered as a label height.
+  - No PDF or PNG has been printed yet, and the programs of the label makers were not tried.
+- Shape of the 3D label: [Cullenect Labels](https://github.com/CullenJWebb/Cullenect-Labels) v2 by Cullen J Webb (MIT), 36 x 11 x 1.2 mm.
 - Round the big label a coloured line shows where each size is measured, and the same line stands in the table of sizes. Widths are marked on the ruler. The lines are not printed.
-- Label size, above the preview, for one label or for all of them: 36, 78, 120 or 162 mm wide, for bins of 1 to 4 units (42 x units - 6), or any width from 15 to 170 mm. 11 mm high, or any height from 9 to 30 mm. 11.15 mm is offered for a firmer hold: the ribs of the slot stand 10.9 mm apart, so they grip a slightly higher label more. Labels of several sizes share a plate.
-- For bins with another slot, the same for all labels: thickness of the label, and depth, height and place of the groove that clicks behind the ribs.
+- Label size, above the preview, for one label or for all of them: 36, 78, 120 or 162 mm wide, for bins of 1 to 4 units (42 x units - 6), or any width from 15 to 170 mm. 11 mm high, or any height from 9 to 30 mm. Labels of several sizes share a plate.
+- In the export for a 3D printer, for bins with another slot, the same for all labels: thickness of the label, and depth, height and place of the groove that clicks behind the ribs.
 - Threads M1 to M10. M8 and M10 are too big for a label of 11 mm: most show the text and the tool hole, or lines. The whole part needs a label of 16 to 22 mm for another holder. Screw heads: socket cap (hex ISO 4762, Torx ISO 14579), button (ISO 7380-1, from M3), pan (Phillips and Pozidriv ISO 7045, Torx ISO 14583, slot ISO 1580), countersunk (hex ISO 10642, Phillips and Pozidriv ISO 7046-1, Torx ISO 14581, slot ISO 2009), cheese (slot ISO 1207, Torx ISO 14580, hex DIN 7984), hex (ISO 4017). Nuts (ISO 4032), washers (ISO 7089, from M1.6), and plain text.
 - Small screws of electronics: slot from M1 (DIN 84, DIN 963), hex socket from M1.4 (DIN 912), Phillips and Pozidriv from M1.6. By eye: Phillips below M1.6, Torx and Pentalobe up to M1.6. Heads below 3.7 mm are drawn full, with the hole left open: they have no room for an outline.
 - Screws for wood, 2.5 to 6 mm: countersunk (Torx chipboard screws from 3 mm, Phillips and Pozidriv DIN 7997, slot DIN 97), round (Phillips and Pozidriv DIN 7996, slot DIN 96), hex coach screws from 4 mm (DIN 571). Drywall screws, 3.5 to 4.8 mm (DIN 18182-2). All with a pointed tip.
@@ -26,11 +31,9 @@ Choose screws, nails, nuts and washers, or give your own sizes, and download pri
 - The list as text, one label per line, to change, add or delete lines by hand: `M3x6, 8, 10`, `4x40 wood`. The labels follow at once. What words cannot say stands in brackets with the names of the JSON, as in `M3x20 button [side lines, headWidth 7]`. Shop names (SHCS, button head cap screw), standard numbers (DIN 912, ISO 7380), cells from a spreadsheet and numbers of pieces are understood too. JSON pasted there becomes lines, for scripts and AI agents, see below. "Copy list" copies these lines, to keep them or to share them: pasted back into the box, they make the same labels. The size of the whole list is not in them, it is in the JSON. A label with a size of its own has it in brackets: `M5x60 [labelWidth 78]`.
 - On a wide screen the list, the preview and the form stand side by side, and the lines between them can be moved. "New label" gives an empty form at any time: what was changed in the label that was open stays.
 - The labels stand side by side or in a table, where a click on the head of a column sorts. Sorted by type, diameter or length, the list stays in that order when labels are added or changed. A long list has a search field.
-- "Select" ticks several labels, Shift + click takes all between two: set their width, copy, download or remove them together.
+- "Select" ticks several labels, Shift + click takes all between two: set their width, copy, export or remove them together.
 - "Share" copies a link that opens the page with this list, in the same size, order and view, or the list as text.
 - Undo and Redo for every change, also for "Clear all". What was just done is said, with an Undo beside it. The list is kept in the browser.
-- One click downloads all labels as 3MF. The menu beside the button has STL, and a window to choose the labels.
-- Files: 3MF for Bambu Studio and OrcaSlicer (filament 1 = label, filament 2 = writing), and STL files for other slicers. More labels than one plate holds give a zip with one file for each plate.
 - The front view is always to the right of the text. Where the whole head has no room, the tool hole is drawn alone, still at its real size. If even that does not fit, the page says so: use lines for the side view, or a higher label.
 - A part that would be cut under the text is drawn beside it when it fits there whole. With the automatic side view, a screw that would still be cut is drawn as lines, length and width at real size, when these fit whole. What does not fit either way is cut at a zigzag edge and reported on the page, with a way out: draw it as lines, or use wider labels. Pointed parts are broken in the middle, so the tip stays.
 
@@ -81,6 +84,7 @@ A link can carry a list: `https://samhardi.github.io/normtag/#list=` followed by
 | `site/picker.js` | drop-down list with drawings |
 | `site/label.js` | drawing of a label, meshes, plate |
 | `site/files.js` | 3MF, STL and zip |
+| `site/paper.js` | PDF and PNG |
 | `site/font.js` | letters, made by `tools/build_font.py` from Barlow Condensed Medium |
 | `site/vendor/` | earcut 3.3.0 (ISC), the font (SIL OFL 1.1) and the licence texts of others |
 

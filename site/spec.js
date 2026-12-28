@@ -369,11 +369,11 @@ export function agentPage() {
   const link = (list) => `${PAGE}#list=${encodeURIComponent(list)}`;
   return `# NormTag
 
-> Makes printable labels for Gridfinity bins: screws, nails, nuts, washers or plain text, with the part drawn at its real size. The result is a 3MF file in two colours, or STL files. Everything happens in the browser: there is no server, no account and no API to call.
+> Makes labels for screws, nails, nuts, washers or plain text, with the part drawn at its real size. They can be printed in 3D for Gridfinity bins (3MF in two colours, or STL), on paper (PDF, A4 or Letter) or with a label maker (PNG). Everything happens in the browser: there is no server, no account and no API to call.
 
 ## Give a person their labels: a link
 
-Put the list behind #list= and give the person the link. The page opens with the labels made, the person looks at them and presses "Download 3MF". This needs no browser on your side.
+Put the list behind #list= and give the person the link. The page opens with the labels made, the person looks at them and presses "Export". This needs no browser on your side.
 
 ${link("M3x12 button; M4x16, 20 countersunk; M4 nut; 4x40 wood; Spare parts")}
 
@@ -393,7 +393,7 @@ ${link("M3x12 button; 4x40 wood pozidriv; M4 nut; Zip ties")}&width=78&sort=type
 1. Open ${PAGE} and press the tab "Edit as a list".
 2. Fill the box "Your labels, one per line", with lines or with JSON. It takes the place of what was there. The labels are made at once.
 3. Read the text under the box: the number of labels, what was not understood and what had no room. A front view that shows only the tool hole, or is left out, is not named there: the pictures show it, and the command below prints it. With a mistake in JSON the list does not change.
-4. Press "Download 3MF" at the top. The message at the bottom names the file. The arrow beside it opens a menu: STL files for another slicer, or "Choose labels…" for some of them only.
+4. Press "Export" at the top. Choose 3D printer (3MF or STL), Paper (PDF) or Label maker (PNG), and which labels. Then press "Download". The message at the bottom names the file.
 
 ## In a program
 
@@ -402,7 +402,7 @@ Node 20 or later, nothing to install:
     git clone https://github.com/SamHardi/normtag && cd normtag
     node tests/make.mjs labels "M3x12 button; M4 nut"
 
-This writes labels.3mf, and labels.zip with the STL files. It prints how each entry was read, and what had no room: a way to check a list before you hand it over. The second argument may be JSON.
+This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from the page only. It prints how each entry was read, and what had no room: a way to check a list before you hand it over. The second argument may be JSON.
 
 ## The list as text
 
@@ -436,12 +436,14 @@ ${format().join("\n")}
 
 ## Print
 
-Bambu Studio or OrcaSlicer: filament 1 is the label, filament 2 the writing. Front face down, no supports. The bins need a slot for Cullenect labels.
+- 3D printer: Bambu Studio or OrcaSlicer, filament 1 is the label, filament 2 the writing. Front face down, no supports. The bins need a slot for Cullenect labels.
+- Paper: print the PDF at 100 %, not "fit to page". The line at its foot must be 50 mm long.
+- Label maker: tape of 12 mm prints only about 9 mm of its height, so put &height=9 behind the list.
 `;
 }
 function format() {
   const lines = [writeJson([...EXAMPLE, { type: "screw", use: "wood", diameter: 4, length: 30, drive: "torx" }, { type: "nail", diameter: 2.5, length: 25, head: "flat", side: "length" }, { type: "nut", thread: "M4" }, { type: "screw", length: 16, head: "pan", shank: 3.5, headWidth: 7, headHeight: 2.6, drive: "torx", driveWidth: 3.35, text: "Hinge" }, { type: "text", text: "Spare parts" }]), "",
-    `labelHeight: 11 for bins made for Cullenect labels, ${HEIGHT.min} to ${HEIGHT.max} for others. labelWidth: 36 for a Gridfinity bin of 1 unit, 42 x units - 6 for wider ones (78, 120, 162), ${WIDTH.min} to ${WIDTH.max}. Both are for the whole list; a label for another bin can have its own labelWidth and labelHeight. Leave both out to keep the size chosen on the page. If only one is given, the other is 11 or 36. clip: the edge that holds in the bin, leave it out unless the bins are not made for Cullenect labels. Its keys: ${Object.entries(CLIP_KEYS).map(([k, r]) => `${k} (${r.about}, ${r.min} to ${r.max}, usual ${CLIP[k]})`).join(", ")}. One entry in labels per label. All sizes are numbers in mm.`, "A text such as \"M3x20\", \"M3x20 button\", \"M3x20 pan torx\", \"4x40 wood\", \"3.5x35 drywall\", \"2.5x50 nail\", \"2x40 lost head nail\", \"M4 nut\" or \"M5 washer\" may stand for an object. cross is Phillips, pozi Pozidriv, combo a cross and a slot in one, square Robertson. hexpin and torxpin have a pin in the middle, against theft.",
+    `labelHeight: 11 for bins made for Cullenect labels, 9 for tape of 12 mm in a label maker, ${HEIGHT.min} to ${HEIGHT.max} for others. labelWidth: 36 for a Gridfinity bin of 1 unit, 42 x units - 6 for wider ones (78, 120, 162), ${WIDTH.min} to ${WIDTH.max}. Both are for the whole list; a label for another bin can have its own labelWidth and labelHeight. Leave both out to keep the size chosen on the page. If only one is given, the other is 11 or 36. clip: the edge that holds in the bin, leave it out unless the bins are not made for Cullenect labels. Its keys: ${Object.entries(CLIP_KEYS).map(([k, r]) => `${k} (${r.about}, ${r.min} to ${r.max}, usual ${CLIP[k]})`).join(", ")}. One entry in labels per label. All sizes are numbers in mm.`, "A text such as \"M3x20\", \"M3x20 button\", \"M3x20 pan torx\", \"4x40 wood\", \"3.5x35 drywall\", \"2.5x50 nail\", \"2x40 lost head nail\", \"M4 nut\" or \"M5 washer\" may stand for an object. cross is Phillips, pozi Pozidriv, combo a cross and a slot in one, square Robertson. hexpin and torxpin have a pin in the middle, against theft.",
     "Leave side out unless a certain drawing is asked for: then a part that has no room is drawn as lines, and the page says so.",
     "Give a thread or a diameter for standard parts. Add sizes only for parts that are not standard. Never guess a size: ask for it.", ""];
   const key = (k, r) => `  ${k}: ${r.about}${r.list ? `. One of ${r.list.join(", ")}` : r.max ? `. ${r.min} to ${r.max}` : ""}`, shared = { ...PICTURES, ...TEXT };
