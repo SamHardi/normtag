@@ -85,7 +85,7 @@ const tell = (text) => { say(""); $("told").textContent = text; };
 
 // ---------- the labels
 const draw = (spec) => { const { height, width } = sizeOf(spec, size); return { ...drawLabel(toItem(spec), height, width), clip: size.clip }; };
-const plateCount = () => arrange(labels.map((l) => sizeOf(l, size))).length;
+const plateCount = (list = labels) => arrange(list.map((l) => sizeOf(l, size))).length;
 const missing = (l) => [...l.losses.map((x) => x.word), ...(l.kind === "text" && l.notes.length > l.losses.length ? ["no drawing"] : [])]; // a word is enough here, the preview says it all
 const count = (n, word = "label") => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -141,7 +141,7 @@ function render() {
   $("find").hidden = !$("find").value && (sample || n <= 8); $("sorting").hidden = (sample && !order) || n < 2; // a short list is seen at once
   $("jump").hidden = sample || !n; $("jump").textContent = count(n);
   $("clear").hidden = $("copy-list").hidden = !n; welcome ??= sample; $("intro").hidden = !sample && !(phone.matches && welcome); // on a phone it stands above: the page would jump
-  $("get3mf").disabled = $("getstl").disabled = $("getstl-2").disabled = !n; $("get3mf").replaceChildren("Download 3MF", ...(plates > 1 ? [el("span", { class: "plates" }, ` (${plates} plates)`)] : []));
+  $("get3mf").disabled = $("get-more").disabled = $("getstl-2").disabled = !n; $("get3mf").replaceChildren("Download 3MF", ...(plates > 1 ? [el("span", { class: "plates" }, ` (${plates} plates)`)] : []));
   $("over").hidden = !n;
   $("undo").setAttribute("aria-disabled", !past.length); // not disabled: it would lose the focus
   $("undo").title = past.length ? `Undo: ${past.at(-1).what}` : "";
@@ -568,7 +568,8 @@ $("undo").addEventListener("click", undo);
 $("clear").addEventListener("click", () => { stop(); change([], "clear all", "Undo brings them back."); preview(); $("count").focus(); });
 document.addEventListener("keydown", (e) => {
   const typing = e.target.matches?.("textarea, input[type=text], input[type=number]");
-  if (e.key === "Escape" && editing >= 0 && !$("info").open && !e.target.closest?.("#size-panel")) cancel();
+  if (document.querySelector("dialog[open]")) return;
+  if (e.key === "Escape" && editing >= 0 && !e.target.closest?.("#size-panel")) cancel();
   if (e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !typing) { e.preventDefault(); undo(); }
 });
 /** On a phone the preview and the bar with the button lie over the form: a field with the focus moves out from under them. */
@@ -692,19 +693,53 @@ $("clip-reset").addEventListener("click", () => { setSize({ clip: { ...CLIP } })
 // ---------- the files
 let making = false;
 const file = (end) => `normtag-${sample ? "examples" : "labels"}${end}`;
-async function save(make, name, next) {
-  if (later) typed(); if (!$("paste").hidden && $("source").getAttribute("aria-invalid") === "true") return say("No file was made: your list has a mistake. It is named under the box.");
-  const plates = plateCount(); say("Making the file…"); if (making) return; making = true;
+/** How each format is made, how its file is called for n plates, and what comes next. */
+const FORMATS = {
+  "3mf": [make3mf, (n) => file(n > 1 ? `-${n}-plates.zip` : ".3mf"), (n) => `${n > 1 ? "Unzip it, then open each plate" : "Open it"} in Bambu Studio or OrcaSlicer. Filament 1 is the label, filament 2 the writing.`],
+  stl: [makeStl, (n) => file(n > 1 ? `-stl-${n}-plates.zip` : "-stl.zip"), () => "Unzip it and load both files together, as one object with two parts."],
+};
+/** The list as it stands in the box, unless a line there is wrong. */
+function ready() {
+  if (later) typed(); const bad = !$("paste").hidden && $("source").getAttribute("aria-invalid") === "true"; if (bad) say("No file was made: your list has a mistake. It is named under the box."); return !bad;
+}
+async function save(format, list) {
+  const [make, name, next] = FORMATS[format], plates = plateCount(list); say("Making the file…"); if (making) return; making = true;
   try {
     await new Promise((next) => setTimeout(next, 40)); // so that the message is seen
-    const blob = await make(labels.map(draw)), a = el("a", { download: name(plates) }); a.href = URL.createObjectURL(blob); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    say(`Saved ${a.download}. ${next(plates > 1)} `, el("a", { href: "#printing" }, "How to print"));
+    const blob = await make(list.map(draw)), a = el("a", { download: name(plates) }); a.href = URL.createObjectURL(blob); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    say(`Saved ${a.download}. ${next(plates)} `, el("a", { href: "#printing" }, "How to print"));
   } catch (e) { console.error(e); say("The file could not be made. Please try a recent version of your browser."); } finally { making = false; }
 }
-$("get3mf").addEventListener("click", () => save(make3mf, (n) => file(n > 1 ? `-${n}-plates.zip` : ".3mf"),
-  (zip) => `${zip ? "Unzip it, then open each plate" : "Open it"} in Bambu Studio or OrcaSlicer. Filament 1 is the label, filament 2 the writing.`));
-$("getstl-2").addEventListener("click", () => $("info").close()); // its messages stand behind the window
-for (const id of ["getstl", "getstl-2"]) $(id).addEventListener("click", () => save(makeStl, (n) => file(n > 1 ? `-stl-${n}-plates.zip` : "-stl.zip"), () => "Unzip it and load both files together, as one object with two parts."));
+$("get3mf").addEventListener("click", () => { if (ready()) save("3mf", labels); });
+$("getstl-2").addEventListener("click", () => { $("info").close(); if (ready()) save("stl", labels); }); // the messages stand behind the window
+
+// ---------- the menu under the arrow: a format for all labels, or the window to choose them
+function getMenu(on) { $("ways").hidden = !on; $("get-more").setAttribute("aria-expanded", on); }
+$("get-more").addEventListener("click", (e) => { getMenu($("ways").hidden); if (!$("ways").hidden) $("ways").firstElementChild.focus({ focusVisible: e.detail === 0 }); });
+$("get-more").addEventListener("keydown", (e) => { if (e.key === "ArrowDown" && $("ways").hidden) { e.preventDefault(); $("get-more").click(); } });
+$("ways").addEventListener("keydown", (e) => menuKeys(e, $("ways"), () => { getMenu(false); $("get-more").focus(); }));
+$("ways").addEventListener("click", (e) => { const way = e.target.closest("button")?.dataset.way; if (way === undefined) return; getMenu(false); $("get-more").focus({ preventScroll: true, focusVisible: false }); if (!ready()) return; if (way) save(way, labels); else choose(); });
+document.addEventListener("pointerdown", (e) => { if (!$("ways").hidden && !e.target.closest(".get")) getMenu(false); });
+
+// ---------- the window to choose the labels and the format
+const ticks = () => [...$("export-rows").querySelectorAll("input")], taken = () => labels.filter((_, i) => ticks()[i]?.checked);
+function counted() {
+  const all = ticks().length, list = taken(), n = list.length, plates = plateCount(list); $("export-all").checked = n === all; $("export-all").indeterminate = n > 0 && n < all;
+  $("export-count").textContent = !n ? "Choose at least one label." : `${n} of ${count(all)}${plates > 1 ? `, ${plates} plates` : ""}`; $("export-get").disabled = !n;
+}
+function choose() {
+  $("export-rows").replaceChildren(...labels.map((spec) => {
+    const l = draw(spec), what = describe(spec), size = `${l.width} x ${l.height} mm`;
+    return el("tr", {}, el("td", {}, el("input", { type: "checkbox", checked: "", "aria-label": `${l.label}, ${what}, ${size}` })), el("td", {}, picture(l)), el("td", {}, el("b", {}, l.label), ` ${what}`), el("td", {}, size));
+  }));
+  counted(); $("export").showModal(); document.querySelector(".export-list").scrollTop = 0; $("export-all").focus({ focusVisible: false });
+}
+$("export-all").addEventListener("change", (e) => { for (const t of ticks()) t.checked = e.target.checked; counted(); });
+$("export-rows").addEventListener("change", counted);
+$("export-rows").addEventListener("click", (e) => { if (!e.target.closest("input")) e.target.closest("tr")?.querySelector("input").click(); }); // anywhere on the row
+for (const id of ["export-close", "export-cancel"]) $(id).addEventListener("click", () => $("export").close());
+$("export").addEventListener("click", (e) => { if (e.target === $("export")) $("export").close(); }); // beside the window
+$("export-get").addEventListener("click", () => { const list = taken(); $("export").close(); save(document.querySelector("[name=format]:checked").value, list); });
 
 // ---------- more info: a window with its own address, so that Back closes it
 function info() {

@@ -21,7 +21,7 @@ https://samhardi.github.io/normtag/#list=%7B%22labelWidth%22%3A78%2C%22labels%22
 1. Open https://samhardi.github.io/normtag/ and press the tab "Edit as a list".
 2. Fill the box "Your labels, one per line", with lines or with JSON. It takes the place of what was there. The labels are made at once.
 3. Read the text under the box: the number of labels, what was not understood and what had no room. A front view that shows only the tool hole, or is left out, is not named there: the pictures show it, and the command below prints it. With a mistake in JSON the list does not change.
-4. Press "Download 3MF" at the top. The message at the bottom names the file. For another slicer press "STL".
+4. Press "Download 3MF" at the top. The message at the bottom names the file. The arrow beside it opens a menu: STL files for another slicer, or "Choose labels…" for some of them only.
 
 ## In a program
 

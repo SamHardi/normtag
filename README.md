@@ -26,6 +26,7 @@ Choose screws, nails, nuts and washers, or give your own sizes, and download pri
 - On a wide screen the list, the preview and the form stand side by side, and the lines between them can be moved. "New label" gives an empty form at any time: what was changed in the label that was open stays.
 - The labels stand side by side or in a table, where a click on the head of a column sorts. Sorted by type, diameter or length, the list stays in that order when labels are added or changed. A long list has a search field.
 - Undo for every change, also for "Clear all". The list is kept in the browser.
+- One click downloads all labels as 3MF. The menu beside the button has STL, and a window to choose the labels.
 - Files: 3MF for Bambu Studio and OrcaSlicer (filament 1 = label, filament 2 = writing), and STL files for other slicers. More labels than one plate holds give a zip with one file for each plate.
 - The front view is always to the right of the text. Where the whole head has no room, the tool hole is drawn alone, still at its real size. If even that does not fit, the page says so: use lines for the side view, or a higher label.
 - A part that would be cut under the text is drawn beside it when it fits there whole. With the automatic side view, a screw that would still be cut is drawn as lines, length and width at real size, when these fit whole. What does not fit either way is cut at a zigzag edge and reported on the page, with a way out: draw it as lines, or use wider labels. Pointed parts are broken in the middle, so the tip stays.

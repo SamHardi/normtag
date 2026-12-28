@@ -25,6 +25,7 @@
   <symbol id="i-double" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h9V9zm3.7 1.8h1.6v2.4h2.4v1.6h-2.4v2.4H8.7v-2.4H6.3v-1.6h2.4z"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 5h7v5.5H4zm9 0h7v5.5h-7zm-9 8.5h7V19H4zm9 0h7V19h-7z"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="m12 4.6 6.6 6.6-1.6 1.6-3.9-3.9v10.5h-2.2V8.9L7 12.8l-1.6-1.6z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m12 15.6-6.6-6.6L7 7.4l5 5 5-5L18.6 9z"/></symbol>
   <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 5.5h16v2.2H4zm0 5.4h11v2.2H4zm0 5.4h6v2.2H4z"/></symbol>
   <symbol id="i-rows" viewBox="0 0 24 24"><path d="M4 5.5h16v2.2H4zm0 5.4h16v2.2H4zm0 5.4h16v2.2H4z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9.5 4 4 9.2l5.5 5.2v-4H15a3.8 3.8 0 0 1 0 7.6H8v2h7a5.8 5.8 0 0 0 0-11.6H9.5z"/></symbol>
@@ -39,8 +40,13 @@
   <a href="llms.txt" class="hide" tabindex="-1">Guide for AI agents and scripts: how to use this page, and links that open a ready list</a>
   <a id="jump" href="#count" hidden></a>
   <button type="button" id="undo" class="quiet" aria-disabled="true"><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
-  <button type="button" id="getstl" class="quiet">STL</button>
-  <button type="button" id="get3mf" class="main">Download 3MF</button>
+  <div class="get"><button type="button" id="get3mf" class="main">Download 3MF</button><button type="button" id="get-more" class="main" aria-label="More ways to download" title="More ways to download" aria-haspopup="menu" aria-expanded="false" aria-controls="ways"><svg aria-hidden="true"><use href="#i-down"/></svg></button>
+    <div id="ways" class="orders" role="menu" aria-label="Download" hidden>
+      <button type="button" role="menuitem" tabindex="-1" data-way="3mf"><span>3MF file<small>Bambu Studio, OrcaSlicer</small></span></button>
+      <button type="button" role="menuitem" tabindex="-1" data-way="stl"><span>STL files<small>Other slicers</small></span></button>
+      <button type="button" role="menuitem" tabindex="-1" data-way="">Choose labels…</button>
+    </div>
+  </div>
 </header>
 <main>
   <section class="stage" aria-label="Preview">
@@ -183,6 +189,21 @@
   </section>
 </main>
 <div id="acts" class="orders acts" role="menu" hidden></div>
+
+<dialog id="export" class="info export" aria-labelledby="export-name">
+  <div class="info-top"><h2 id="export-name">Choose labels to download</h2><button type="button" id="export-close" class="icon" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#i-remove"/></svg></button></div>
+  <div class="export-list" tabindex="-1"><table>
+    <thead><tr><th><input type="checkbox" id="export-all"></th><th colspan="2"><label for="export-all">All</label></th><th>Size</th></tr></thead>
+    <tbody id="export-rows"></tbody>
+  </table></div>
+  <div class="export-foot">
+    <div class="chips" role="radiogroup" aria-label="Format">
+      <label><input type="radio" name="format" value="3mf" checked><span><b>3MF</b> Bambu Studio, OrcaSlicer</span></label>
+      <label><input type="radio" name="format" value="stl"><span><b>STL</b> other slicers</span></label>
+    </div>
+    <div class="go"><p id="export-count" class="help" role="status"></p><button type="button" id="export-cancel" class="plain">Cancel</button><button type="button" id="export-get" class="main">Download</button></div>
+  </div>
+</dialog>
 
 <dialog id="info" class="info" aria-labelledby="info-name">
 <div class="info-top"><h2 id="info-name">More info</h2><button type="button" id="info-close" class="icon" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#i-remove"/></svg></button></div>
