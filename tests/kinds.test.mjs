@@ -1,6 +1,6 @@
 // Nails, screws for wood and drywall
 import test from "node:test"; import assert from "node:assert/strict";
-import { USES, NAILS, HEADS, SHAPES, THREADS, nailHead } from "../site/fasteners.js"; import { fromText, describe, readJson, check, full, toItem, standard } from "../site/spec.js"; import { drawLabel } from "../site/label.js";
+import { USES, NAILS, HEADS, SHAPES, THREADS, nailHead } from "../site/fasteners.js"; import { fromText, describe, readJson, check, full, toItem, standard } from "../site/spec.js"; import { drawLabel, whole } from "../site/label.js";
 import { asLines, box, near, make, sound, gap } from "./help.mjs";
 const says = (l, r) => l.notes.some((n) => r.test(n)), all = (l) => box(l.side.flatMap((s) => s[0]));
 const apart = (l, name) => { if (l.front.length) for (const s of l.side) assert.ok(gap(l.front[0][0], s[0]) >= 0.45, `${name}: ${gap(l.front[0][0], s[0])}`); if (l.side.length > 1) assert.ok(gap(l.side[0][0], l.side[1][0]) >= 0.45, name); };
@@ -9,12 +9,12 @@ const PARTS = [...["wood", "drywall"].flatMap((use) => Object.entries(USES[use].
   ...Object.entries(NAILS).flatMap(([head, n]) => n.common.map((d) => ({ spec: { type: "nail", diameter: d, head }, z: nailHead(head, d) })))];
 for (const h of [9, 11, 11.15, 16]) test(`nails, wood and drywall screws at real size, label ${h}`, () => {
   assert.ok(PARTS.length > 60);
-  for (const { spec, z: [width] } of PARTS) for (const length of [16, 25, 32, 50, 90]) {
+  for (const { spec, z: [width, high] } of PARTS) for (const length of [16, 25, 32, 50, 90]) {
     const l = make({ ...spec, length }, h), name = `${JSON.stringify(spec)} x${length} ${h}`; sound(l, name); apart(l, name); if (asLines(l, length, spec.diameter, name)) continue; if (says(l, /Too big/)) { assert.equal(l.side.length, 0); continue; }
-    const b = all(l), pts = l.side.at(-1)[0]; if (!says(l, /Too long/)) near(b[1] - b[0], length); // whole length, head included
+    const b = all(l), pts = l.side.at(-1)[0]; if (!says(l, /Too long/)) near(b[1] - b[0], length + (whole(spec.head) ? 0 : high)); // whole length, head included where it sinks in
     if (!says(l, /head is/)) near(b[3] - b[2], width); assert.equal(l.cut, says(l, /Too long|head is/));
     if (l.side.length > 1 || !says(l, /Too long/)) { const end = pts.filter(([x]) => Math.abs(x - b[1]) < 1e-6).map((p) => p[1]); near(Math.max(...end) - Math.min(...end), 0.5); } // the tip is there, 0.5 wide
-    if (!says(l, /head is/) && spec.head !== "countersunk") { const top = Math.max(...l.side[0][0].map((p) => p[1])), xs = l.side[0][0].filter((p) => p[1] > top - 1e-6 || (p[1] > top - 0.35 && spec.head === "bugle")).map((p) => p[0]); assert.ok(Math.max(...xs) - Math.min(...xs) >= 0.5, `${name}: edge of the head too thin to print`); }
+    if (!says(l, /head is/) && !["countersunk", "round"].includes(spec.head)) { const top = Math.max(...l.side[0][0].map((p) => p[1])), xs = l.side[0][0].filter((p) => p[1] > top - 1e-6 || (p[1] > top - 0.35 && spec.head === "bugle")).map((p) => p[0]); assert.ok(Math.max(...xs) - Math.min(...xs) >= 0.5, `${name}: edge of the head too thin to print`); }
     if (l.front.length && !l.alone) near(box(l.front[0][0])[3] - box(l.front[0][0])[2], width, 0.02);
   }
 });

@@ -1,7 +1,8 @@
 // NormTag, Copyright (C) 2026 SamHardi. AGPL-3.0-only, see LICENSE and NOTICE.md
 // The tables of all sizes at the bottom of the page, with their sources.
-import { SIZES, HEADS, USES, NAILS, DRIVES, THREADS, SOURCES } from "./fasteners.js";
-import { el } from "./draw.js";
+import { SIZES, HEADS, USES, NAILS, DRIVES, THREADS, SOURCES, USUAL, EYE, BITS } from "./fasteners.js";
+import { el, little } from "./draw.js";
+import { headFront } from "./label.js";
 
 const row = (name, cells) => el("tr", {}, el("th", { scope: "row" }, name), ...cells.map((c) => el("td", {}, c === undefined ? "–" : String(c))));
 /** groups = [[name, [row name, cells], ...], ...] */
@@ -11,10 +12,18 @@ function table(columns, groups) {
   const top = el("tr", {}, el("th", { scope: "col" }, "mm"), ...columns.map((c) => el("th", { scope: "col" }, String(c))));
   return el("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": "Table of sizes" }, el("table", {}, el("thead", {}, top), body));
 }
-const headGroups = (heads, list, what = "") => Object.values(heads).flatMap((h) => Object.entries(h.drives).map(([d, n]) => {
+const others = (n) => { const by = {}; for (const [t, norm] of Object.entries(n.other ?? {}).sort(([a], [b]) => a - b)) (by[norm] ??= []).push(`M${t}`); return by; }; // the sizes that come from another place than the norm of the table
+const headGroups = (heads, list, what = "") => [...Object.values(heads).flatMap((h) => Object.entries(h.drives).filter(([, n]) => ![USUAL, EYE].includes(n.norm)).map(([d, n]) => {
   const names = ["Head width", "Head height", ...(d === "none" ? [] : ["Tool hole"])];
-  return [`${what}${h.name} head${d === "none" ? "" : `, ${DRIVES[d]}`}, ${n.norm}`, ...names.map((name, i) => [name, list.map((t) => n.sizes[t]?.[i])])];
-}));
+  return [`${what}${h.name} head${d === "none" ? "" : `, ${DRIVES[d]}`}, ${n.norm}${Object.entries(others(n)).map(([norm, l]) => `. ${l.join(", ")}: ${norm === EYE ? "tool hole by eye" : norm}`).join("")}`, ...names.map((name, i) => [name, list.map((t) => n.sizes[t]?.[i])])];
+})), ...[[USUAL, "tool holes of the usual size, not from a standard for this head"], [EYE, "special tool holes, sizes by eye"]].map(([norm, title]) => [`${what}${title}`, ...Object.values(heads).flatMap((h) => Object.entries(h.drives).filter(([, n]) => n.norm === norm).map(([d, n]) => [`${h.name}, ${DRIVES[d]}`, list.map((t) => n.sizes[t]?.[2])]))]).filter((g) => g.length > 1)].map(([name, ...rows]) => [name[0].toUpperCase() + name.slice(1), ...rows]);
+
+/** Every kind of tool with its hole, all of one kind at the same scale, and the width in mm of each size. */
+const MEASURED = { torx: "Torx and security Torx, from point to point", hex: "Hex and security hex, across flats", square: "Square (Robertson), across flats", pentalobe: "Pentalobe, across the lobes", triangle: "Triangle, from a side to the corner", triwing: "Tri-wing, over the arms, by eye", spanner: "Snake eye, over both holes, by eye" };
+export function showTools(place) {
+  const snake = HEADS.pan.drives.spanner.sizes, all = { ...BITS, spanner: Object.fromEntries(Object.keys(snake).sort((a, b) => a - b).map((t) => [`M${t}`, snake[t][2]])) };
+  for (const [drive, title] of Object.entries(MEASURED)) { const most = 1.25 * Math.max(...Object.values(all[drive])); place.append(el("section", {}, el("h3", {}, title), el("ul", { class: "tools" }, ...Object.entries(all[drive]).map(([name, w]) => el("li", {}, little(headFront({ head: 20, shape: "pan", drive, socket: w }, most / 2, 0, false), most, most), el("b", {}, name), ...(name === `${w} mm` ? [] : [el("span", {}, `${w} mm`)])))))); }
+}
 
 export function showTables(place, sources) {
   const of = (k) => THREADS.map((t) => SIZES[t][k]), kinds = Object.values(NAILS), nails = [...new Set(kinds.flatMap((n) => Object.keys(n.heads)))].sort((a, b) => a - b);

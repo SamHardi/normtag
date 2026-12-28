@@ -5,7 +5,7 @@ import { drawLabel, labelMeshes, platePositions, textWidth, plateMax, HEIGHTS, L
 import { CAP, GLYPHS } from "../site/font.js";
 
 import { asLines, box, near, volume, closed, gap, parseItem, parseList } from "./help.mjs";
-const SIZES = Object.fromEntries(Object.entries(BASE).map(([k, s]) => [k, { ...s, head: HEADS.cap.drives.hex.sizes[k][0], height: HEADS.cap.drives.hex.sizes[k][1], socket: HEADS.cap.drives.hex.sizes[k][2] }]));
+const SIZES = Object.fromEntries(Object.entries(BASE).filter(([k, s]) => s.outer).map(([k, s]) => [k, { ...s, head: HEADS.cap.drives.hex.sizes[k][0], height: HEADS.cap.drives.hex.sizes[k][1], socket: HEADS.cap.drives.hex.sizes[k][2] }]));
 const draw = (t, h = 11) => drawLabel(parseItem(t), h);
 /** The picture as it is in the mesh: points of the inlay left of x, front face, turned back to reading direction. */
 const picture = (l) => l.art[0][0].map(([x, y]) => [x, y]);

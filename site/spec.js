@@ -1,7 +1,7 @@
 // NormTag, Copyright (C) 2026 SamHardi. AGPL-3.0-only, see LICENSE and NOTICE.md
 // What a label is asked to be. One description for the form, the JSON box and the tests:
 //   { type: "screw", thread: "M3", length: 20, head: "button" }, sizes in mm may be added to replace those of the norm.
-import { SIZES, HEADS, USES, SHAPES, NAILS, DRIVES, THREADS, nailHead } from "./fasteners.js";
+import { SIZES, HEADS, USES, SHAPES, NAILS, DRIVES, THREADS, BITS, EYE, bitName, from, nailHead, largestHole, smallestHole } from "./fasteners.js";
 import { HEIGHT, WIDTH, LABEL, CLIP, whole } from "./label.js";
 import { GLYPHS } from "./font.js";
 
@@ -12,12 +12,12 @@ const PICTURES = { side: { about: "seen from the side: auto = the whole part, or
 const TEXT = { show: { about: "what is on the label: both = the text and the drawing, text = the text alone, drawing = the drawing alone. Left out: both", list: ["both", "text", "drawing"] }, text: { about: "what the label says. Left out: written for you, such as M3x20" } };
 export const KEYS = {
   screw: { use: { about: "what the screw is for, metal if left out. wood and drywall screws have a pointed tip and go by diameter, not by thread", list: Object.keys(USES) }, thread: { about: "for metal: sets every size from the norm", list: THREADS.map((t) => `M${t}`) }, diameter: mm(1, 8, "for wood and drywall: sets every size"), length: mm(2, 200, "under the head to the tip, for a countersunk or bugle head the whole screw"), head: { about: "shape of the head. Left out: cap for metal, countersunk for wood, bugle for drywall. none = a rod or a screw without a head", list: [...Object.keys(SHAPES), "none"] },
-    shank: mm(1, 8, "diameter of the shank"), headWidth: mm(2, 18, "diameter of the head, for a hex head across flats"), headHeight: mm(0.5, 12, "height of the head"), drive: { about: "hole for the tool, none = a head without a hole. Left out: the usual one for this head. With own sizes it is needed as soon as there is a driveWidth", list: Object.keys(DRIVES) }, driveWidth: mm(0.5, 12, "width of that hole, for a slot its thickness"),
+    shank: mm(1, 8, "diameter of the shank"), headWidth: mm(1.5, 18, "diameter of the head, for a hex head across flats"), headHeight: mm(0.5, 12, "height of the head"), drive: { about: "hole for the tool, none = a head without a hole. Left out: the usual one for this head. With own sizes it is needed as soon as there is a driveWidth", list: Object.keys(DRIVES) }, driveWidth: mm(0.4, 12, "width of that hole, for a slot its thickness. For another tool than the usual one see the list of tools"),
     ...PICTURES, ...TEXT },
   nail: { diameter: mm(1, 8, "sets every size from the norm"), length: mm(2, 200, "the whole nail with its head"), head: { about: `kind of nail, flat if left out. ${Object.entries(NAILS).map(([k, n]) => `${k} = ${k === "drywall" ? "" : `${n.name.toLowerCase()} `}${n.note}`).join(". ")}`, list: Object.keys(NAILS) },
     shank: mm(1, 8, "diameter of the nail, when it has its own sizes"), headWidth: mm(1, 18, "diameter of the head"), headHeight: mm(0.5, 12, "height of the head"), ...PICTURES, ...TEXT },
   nut: { thread: { about: "sets every size from the norm", list: THREADS.map((t) => `M${t}`) }, flats: mm(2, 18, "width across flats"), hole: mm(1, 14, "diameter of the hole"), ...TEXT },
-  washer: { thread: { about: "sets every size from the norm", list: THREADS.map((t) => `M${t}`) }, outer: mm(2, 18, "outer diameter"), hole: mm(1, 14, "diameter of the hole"), ...TEXT },
+  washer: { thread: { about: "sets every size from the norm", list: THREADS.filter((t) => SIZES[t].outer).map((t) => `M${t}`) }, outer: mm(2, 18, "outer diameter"), hole: mm(1, 14, "diameter of the hole"), ...TEXT },
   text: { text: { about: "what the label says" } },
 };
 const HEAD_ONLY = ["headWidth", "headHeight", "drive", "driveWidth"];
@@ -26,7 +26,10 @@ const size = (thread) => String(thread || "").replace(/^M/i, "");
 
 /** Which key names the size: a metal screw goes by thread, a nail or a wood screw by diameter. */
 export const by = ({ type, use = "metal" }) => (type === "nail" || (type === "screw" && use !== "metal") ? "diameter" : "thread");
-export const usualHead = ({ type, use = "metal" }) => (type === "nail" ? "flat" : Object.keys(USES[use]?.heads || HEADS)[0]);
+export const usualHead = ({ type, use = "metal", thread, drive, driveWidth }) => {
+  if (type === "nail") return "flat"; const heads = USES[use]?.heads || HEADS, first = Object.keys(heads)[0], has = (h) => heads[h]?.drives[drive]?.sizes[size(thread)];
+  return use === "metal" && drive && drive !== "none" && driveWidth === undefined && !has(first) ? ["pan", "countersunk", "button", "cheese"].find(has) ?? first : first; // a tool hole that no socket cap head has
+};
 /** Sizes from the norm for this thread and head, or {} when the norm has none. */
 export function standard(spec) {
   const { type, diameter: d, drive } = spec, head = spec.head ?? usualHead(spec), t = by(spec) === "thread" ? size(spec.thread) : String(d), s = by(spec) === "thread" ? SIZES[t] : d && { d }; if (!s) return {};
@@ -34,12 +37,14 @@ export function standard(spec) {
   if (type === "nut") return { flats: s.flats, hole: s.d };
   if (type === "washer") return { outer: s.outer, hole: s.hole };
   if (type === "screw" && head === "none") return { shank: s.d };
-  const table = USES[spec.use ?? "metal"]?.heads[head]; if (type !== "screw" || !table) return {}; const { drives } = table, usual = Object.keys(drives)[0], known = drives[drive] ? drive : Object.keys(drives).find((d) => drives[d].sizes[t]) ?? usual, h = drives[known].sizes[t]; if (!h) return {};
+  const table = USES[spec.use ?? "metal"]?.heads[head]; if (type !== "screw" || !table) return {}; const { drives } = table, usual = Object.keys(drives)[0], known = drives[drive]?.sizes[t] ? drive : Object.keys(drives).find((d) => drives[d].sizes[t] && from(drives[d], t) !== EYE) ?? Object.keys(drives).find((d) => drives[d].sizes[t]) ?? usual, h = drives[known].sizes[t]; if (!h) return {};
   return { shank: s.d, headWidth: h[0], headHeight: h[1], drive: known, ...(h[2] && (!drive || known === drive) ? { driveWidth: h[2] } : {}) }; // a tool hole the norm does not know: the head is known, its hole is not
 }
 const pointed = (spec) => spec.type === "screw" || spec.type === "nail"; // seen from the side
 export const full = (spec) => ({ ...(pointed(spec) ? { head: usualHead(spec) } : {}), ...standard(spec), ...spec, ...(spec.show === "both" ? { show: undefined } : {}), ...(pointed(spec) ? { side: spec.side === false ? "none" : spec.side === true || spec.side === "auto" ? undefined : spec.side } : {}) });
-export const isCustom = (spec) => { const s = standard(spec); return Object.keys(KEYS[spec.type]).some((k) => !["use", "thread", "diameter", "length", "head", "text", "side", "front", "show"].includes(k) && spec[k] !== undefined && spec[k] !== s[k]); };
+export const isCustom = (spec) => { const s = standard(spec); return Object.keys(KEYS[spec.type]).some((k) => !["use", "thread", "diameter", "length", "head", "text", "side", "front", "show"].includes(k) && spec[k] !== undefined && spec[k] !== s[k] && !(k === "driveWidth" && otherBit(spec))); };
+/** The name of the tool, when it is not the usual one for this part. */
+export const otherBit = (spec) => { const f = full(spec), s = standard(spec); return f.driveWidth !== undefined && s.driveWidth !== undefined && f.driveWidth !== s.driveWidth ? bitName(f.drive, f.driveWidth) : undefined; };
 
 /** What is wrong with a description: [[key, message], ...]. Empty = fine. */
 export function check(spec) {
@@ -54,7 +59,7 @@ export function check(spec) {
     else if (![...v.normalize("NFC")].some((c) => c.trim() && GLYPHS[c])) bad.push([k, "has no sign that the font of the labels knows"]);
   }
   if (bad.length) return bad;
-  const f = full(spec), high = { button: 0.5, pan: 1 }[f.head]; // higher ones are not round on top any more
+  const f = full(spec), high = { button: 0.5, round: 0.5, pan: 1 }[f.head]; // higher ones are not round on top any more
   if (high && f.headHeight > f.headWidth * high) return [["headHeight", `must be ${Math.floor(f.headWidth * high * 10) / 10} mm at most for a ${f.head} head of ${f.headWidth} mm`]];
   const bare = f.head === "none", miss = NEEDS[spec.type].filter((k) => f[k] === undefined && !(bare && HEAD_ONLY.includes(k)));
   if (bare) for (const k of HEAD_ONLY) if (spec[k] !== undefined) bad.push([k, "is not used without a head"]);
@@ -63,7 +68,8 @@ export function check(spec) {
   const key = by(spec), other = key === "thread" ? "diameter" : "thread"; if (spec[other] !== undefined) return [[other, key === "thread" ? "is for wood and drywall screws. Give a thread, or say what the screw is for with use" : "is for metal screws. Give a diameter"]];
   if (pointed(spec) && f.length === undefined) return [["length", "is missing"]];
   const otherDrive = spec.type === "screw" && spec.drive && Object.entries(USES[spec.use ?? "metal"]?.heads[f.head]?.drives ?? {}).find(([d, n]) => d !== spec.drive && n.sizes[key === "thread" ? size(spec.thread) : String(spec.diameter)]);
-  if (miss.length && otherDrive && USES[spec.use ?? "metal"].heads[f.head].drives[spec.drive]) return [["drive", `${DRIVES[spec.drive]} has no standard size for ${spec.thread ?? `${spec.diameter} mm`}. Use ${otherDrive[0]}, or give ${some(miss)}`]];
+  const unsized = otherDrive && f.driveWidth === undefined && spec.drive !== "none" && USES[spec.use ?? "metal"].heads[f.head].drives[spec.drive]; if (unsized) miss.push("driveWidth");
+  if (unsized) return [["drive", `${DRIVES[spec.drive]} has no size here for ${spec.thread ?? `${spec.diameter} mm`}. Use ${otherDrive[0]}, or give ${some(miss)}`]];
   if (miss.length) { const norm = key === "thread" && HEADS[f.head] && Object.values(HEADS[f.head].drives)[0].norm;
     return [spec[key] === undefined ? [key, `is missing. Give a ${key}, or ${some(miss)}`] : ["head", `${norm ? `${norm} has no ${spec.thread}` : `has no standard sizes for ${spec.thread ?? `${spec.diameter} mm`}`}. Choose another ${spec.type === "nail" ? "kind" : "head"} or give ${some(miss)}`]]; }
   if (pointed(spec)) {
@@ -73,8 +79,8 @@ export function check(spec) {
     if (whole(f.head) && f.length < f.headHeight + 0.5) bad.push(["length", `is for the whole ${spec.type} and must be longer than the head`]);
     if (spec.driveWidth !== undefined && f.drive === undefined) bad.push(["drive", `is missing: say which hole driveWidth is for, ${some(Object.keys(DRIVES).filter((d) => d !== "none"))}`]);
     const drive = f.drive ?? "none"; if (drive !== "none" && f.front !== false && f.show !== "text") {
-      const wide = { hex: 2 / Math.sqrt(3), square: Math.SQRT2 }[drive] || 1, max = Math.floor((drive === "slot" ? Math.min(f.headWidth / 2, f.headWidth - 2) : (f.headWidth - (drive === "cross" ? 1.8 : 2)) / wide) * 10 + 1e-6) / 10; // the outline of 0.6 and 0.4 of white stay all round, 0.3 at the narrow ends of a cross
-      if (f.driveWidth === undefined) bad.push(["driveWidth", spec.thread ? `is missing: no standard for this head with ${DRIVES[drive]}` : "is missing"]); else if (f.driveWidth > max) bad.push(["driveWidth", `must be ${max} mm at most in a head of ${f.headWidth} mm`]);
+      const max = largestHole(drive, f.headWidth), min = smallestHole(drive);
+      if (f.driveWidth === undefined) bad.push(["driveWidth", spec.thread ? `is missing: no standard for this head with ${DRIVES[drive]}` : "is missing"]); else if (f.driveWidth > max) bad.push(["driveWidth", max < min ? `needs a head of at least ${Math.ceil((f.headWidth + (min - max) * 1.2) * 10) / 10} mm for ${DRIVES[drive]}` : `must be ${max} mm at most in a head of ${f.headWidth} mm`]); else if (f.driveWidth < min) bad.push(["driveWidth", `must be ${min} mm at least, or the pin in ${DRIVES[drive]} would not print`]);
     }
   } else if ((f.flats ?? f.outer) < f.hole + 1.2) bad.push(["hole", "leaves less than 0.6 mm of ring"]);
   return bad;
@@ -93,14 +99,24 @@ export function autoText(spec) {
 /** Why a text that looks like a part has no drawing. */
 function unread(text) {
   const m = text.match(/^M\s?(\d+(?:\.\d+)?)(?:\s?[x×*]\s?\d+(?:\.\d+)?(?:\s?mm)?\s*(.*)|\s?(?:nut|washer).*)$/i);
-  if (m && !SIZES[+m[1]]) return [`No standard sizes for M${m[1]} here, only M2 to M6. Text only, or use custom sizes.`];
+  if (m && !SIZES[+m[1]]) return [`No standard sizes for M${m[1]} here, only for ${THREADS.map((t) => `M${t}`).join(", ")}. Text only, or use custom sizes.`];
   const strange = m?.[2] && plainWords(m[2]).find((w) => !HEAD_WORDS.includes(w) && !DRIVE_WORDS[w] && !["bolt", "hexsocket"].includes(w));
-  if (strange) return [`"${strange}" is not a head or tool hole known here. Text only. Known: ${HEAD_WORDS.join(", ")}, ${Object.keys(DRIVE_WORDS).join(", ")}.`];
+  if (strange) return [`"${strange}" is not a head or tool hole known here. Text only. Known: ${HEAD_WORDS.join(", ")}, ${Object.keys(DRIVE_WORDS).map(spoken).join(", ")}.`];
+  const long = text.match(/^M?\s?\d+(?:\.\d+)?\s?[x×*]\s?(\d+(?:\.\d+)?)/i)?.[1]; if (long && (+long < 2 || +long > 200)) return ["Lengths go from 2 to 200 mm here. Text only."];
+  if (m && m[2] === "") return [`Socket cap heads start at M1.4. Write the head too, as in ${text.trim()} countersunk.`];
+  const din = text.match(/\b(DIN|ISO)[ -]*(\d{2,5})/i); if (m && din) return [`${din[1].toUpperCase()} ${din[2]} is not known here. Write the head, as in ${text.match(/^\S+/)[0]} pan.`];
+  const asked = m && headFrom(m[2]), hole = asked?.drive, fit = asked?.head && Object.keys(HEADS).filter((h) => (hole ? HEADS[h].drives[hole]?.sizes[+m[1]] : Object.values(HEADS[h].drives).some((n) => n.sizes[+m[1]]))); if (fit && !fit.includes(asked.head)) return [fit.length ? `No size here for this head. M${m[1]}${hole ? ` with ${DRIVES[hole]}` : ""}: ${fit.join(", ")}. Text only, or use custom sizes.` : `No size here for M${m[1]} with ${DRIVES[hole]}. Text only, or use custom sizes.`];
+  if (m && /\b(?:tx? ?\d+|ta ?\d\d|p\d|(?:square|robertson) #?\d+)\b/i.test(m[2])) return ["This tool does not fit this head, or is not known here. Text only. Leave its size out for the usual tool."];
   if (m) return ["No standard sizes for this part. Text only, or use custom sizes."];
   if (/^M\s?\d+(\.\d+)?(\s+(bolt|screw)s?\b.*)?$/i.test(text)) return ["No length, so only the text. For a drawing write the length too, as in M3x12."];
+  const use = text.match(/^\d+(?:\.\d+)?\s?[x×*]\s?\d.*\b(wood|drywall)\b/i)?.[1].toLowerCase();
+  if (use) { const odd = plainWords(text.replace(/^\S+(?:\s?[x×*]\s?\S+)?(?:\s?mm\b)?/i, "")).find((w) => w !== use && !USES[use].heads[w] && !DRIVE_WORDS[w]);
+    return [odd ? `"${odd}" is not a head or tool hole known here for ${use} screws. Text only.` : "No standard sizes for this part. Text only, or use custom sizes."]; }
   if (/^\d+(\.\d+)?\s?[x×*]\s?\d/.test(text)) return ['Text only. For a drawing say what it is: wood, drywall or nail, as in "4x40 wood".'];
   if (new RegExp(`^\\d+(\\.\\d+)?\\s*(mm)?\\s+(${[...HEAD_WORDS, "wood", "drywall", "nail"].join("|")})\\b`, "i").test(text)) return ["The size before it on this line is missing. Text only."];
-  return /\d\s?[x×*]\s?\d|\b(DIN|ISO)\b|#\d/i.test(text) ? ["Not read as a part, so only the text. Write it like M3x12 button, 4x40 wood or M4 nut."] : [];
+  if (plainWords(text).length && plainWords(text).every((w) => HEAD_WORDS.includes(w) || DRIVE_WORDS[w])) return ["A head or a tool hole alone, so only the text. Write it with the size, as in M3x12 button."];
+  if (/\d.*[ -](nut|insert|washer|bolt|screw|standoff)s?$/i.test(text)) return ["Only the text: there is no drawing for this part."];
+  return /\d\s?[x×*]\s?\d|\b(DIN|ISO)\b|#\d|^M ?\d+(\.\d+)? .*(\d|\b(cap|button|pan|countersunk|cheese|hex)\b)/i.test(text) ? ["Not read as a part, so only the text. Write it like M3x12 button, 4x40 wood or M4 nut."] : [];
 }
 /** For drawLabel. */
 export function toItem(spec) {
@@ -112,7 +128,7 @@ export function toItem(spec) {
   return { ...base, ...(spec.text === undefined && spec.thread ? { short: spec.thread } : {}), s: spec.type === "nut" ? { flats: f.flats, hole: f.hole } : { outer: f.outer, hole: f.hole } };
 }
 export function describe(spec) {
-  const f = full(spec), hole = (f.drive ?? "none") === "none" || f.front === false ? [] : [DRIVES[f.drive].replace("Hex socket", "hex").replace(/^S/, "s")], own = spec.type !== "text" && (isCustom(spec) || !spec[by(spec)]) ? ["custom sizes"] : [];
+  const f = full(spec), hole = (f.drive ?? "none") === "none" || f.front === false ? [] : [`${DRIVES[f.drive].replace("Hex socket", "hex").replace(/^(S|Tria)/, (w) => w.toLowerCase())}${otherBit(spec) ? ` ${otherBit(spec)}` : ""}`], own = spec.type !== "text" && (isCustom(spec) || !spec[by(spec)]) ? ["custom sizes"] : [];
   if (f.show) own.push(`${f.show} only`);
   if (!pointed(spec)) return [{ nut: "Nut", washer: "Washer", text: "Text" }[spec.type], ...own].join(", ");
   if (!f.show && f.side === "none" && (f.front === false || f.head === "none")) return ["Text only", ...own].join(", ");
@@ -122,16 +138,21 @@ export function describe(spec) {
 const tipped = (spec) => by(spec) === "diameter";
 
 // ---------- short texts: M3x20, M3x20 button, M4 nut, anything else is plain text
-const HEAD_WORDS = ["cap", "button", "pan", "countersunk", "cheese", "hex"], DRIVE_WORDS = { torx: "torx", phillips: "cross", slot: "slot" };
-const SAME = [ // other names people use, for M screws only: a flat head nail is something else
+const HEAD_WORDS = ["cap", "button", "pan", "countersunk", "cheese", "hex"], DRIVE_WORDS = { torx: "torx", phillips: "cross", pozidriv: "pozi", slot: "slot", square: "square", combo: "combo", securitytorx: "torxpin", securityhex: "hexpin", triangle: "triangle", triwing: "triwing", pentalobe: "pentalobe", snakeeye: "spanner" };
+const spoken = (word) => word.replace("security", "security ").replace("snakeeye", "snake eye").replace("triwing", "tri-wing"); // as it is written in a list
+const SAME = [ // other names people use, not for nails: a flat head nail is something else
+  ...[["torx", String.raw`(?:torx(?: tx?\d+)?|tx\d*|t\d+)`], ["hex", String.raw`(?:hex(?:agon)?|allen)(?: socket)?`]].map(([to, from]) => [new RegExp(String.raw`\b(?:security|tamper(?:[- ]?(?:proof|resistant))?|pin(?:[- ]in)?)[ -]${from}\b|\b${from}[ -](?:pin|security|tamper(?:[- ]?(?:proof|resistant))?)\b(?: tx?\d+\b)?`, "g"), `security${to}`]), [/\b(hex|torx)pin\b/g, "security$1"],
+  [/\b(?:security )?(?:tri[- ]?(?:wing|point)|y[- ]type|y(?:0{1,3}|[1-4]))\b/g, "triwing"], [/\b(?:security )?(?:snake[- ]?eyes?|spanner|pig[- ]?nose|two[- ]?holes?)\b/g, "snakeeye"], [/\b(?:(?:security )?triang(?:le|ular)(?: ta ?\d\d)?|ta ?\d\d)\b/g, "triangle"], [/\b(?:pentalobe?(?: p[256])?|p[256])\b/g, "pentalobe"],
+  [/\b(?:ph\d?|phillips|philips|cross) ?[-+\/&]? ?slot(?:ted)?\b|\bslot(?:ted)? ?[-+\/&]? ?(?:ph\d?|phillips|philips|cross)\b|\bcombi(?:nation|ned)?\b/g, "combo"], [/\b(?:pozidrive?|pozi|pz(?: ?\d)?)\b/g, "pozidriv"], [/\b(?:robertson|square)(?: #?[0-3])?(?= |$)/g, "square"],
   [/\b(button|flat|hex|pan) head (?:socket )?cap(?: screws?)?\b/g, "$1 head"], [/\b(hex(?:agon)? (?:socket|drive|key)|socket hex)\b/g, "hexsocket"],
   [/\b(shcs|socket head cap|socket head|socket cap|socket (?:bolt|screw)s?|cap head|allen)\b/g, "cap"], [/\bbhcs\b/g, "button"], [/\b(fhcs|csk|counter ?sunk|flat head|flat)\b/g, "countersunk"],
-  [/\bhex(?:agon)? (?:bolts?|head)\b/g, "hex"], [/\bbolts\b/g, "bolt"], [/\b(philips|cross|ph[123]?)\b/g, "phillips"], [/\b(tx\d*|t\d+)\b/g, "torx"], [/\bslotted\b/g, "slot"], [/\b(heads?|screws?|socket|drive)\b/g, " "],
+  [/\bhex(?:agon)? (?:bolts?|head)\b/g, "hex"], [/\bbolts\b/g, "bolt"], [/\b(philips|cross|ph(?: ?\d{1,3})?)\b/g, "phillips"], [/\b(tx\d*|t\d+)\b/g, "torx"], [/\bslotted\b/g, "slot"], [/\b(heads?|screws?|socket|drive)\b/g, " "],
 ];
-/** Standards by number. DIN only where the sizes from M2 to M6 are those of the ISO standard, or close to them. */
+/** Standards by number. DIN only where the sizes are those of the ISO standard, or close to them. */
 const NORMS = {
   ISO4762: "cap hex socket", DIN912: "cap hex socket", ISO14579: "cap torx", ISO7380: "button hex socket", ISO10642: "countersunk hex socket", DIN7991: "countersunk hex socket", ISO14581: "countersunk torx",
-  ISO7046: "countersunk phillips", ISO2009: "countersunk slot", ISO7045: "pan phillips", ISO14583: "pan torx", ISO1580: "pan slot", ISO1207: "cheese slot", DIN84: "cheese slot",
+  ISO7046: "countersunk phillips", ISO2009: "countersunk slot", ISO7045: "pan phillips", ISO14583: "pan torx", ISO1580: "pan slot", ISO1207: "cheese slot", DIN84: "cheese slot", ISO14580: "cheese torx", DIN7984: "cheese hex socket",
+  DIN97: "wood slot", DIN96: "wood round slot", DIN7996: "wood round phillips", DIN7997: "wood phillips", DIN571: "wood hex",
   ISO4017: "hex head", ISO4014: "hex head", DIN933: "hex head", DIN931: "hex head", ISO4032: "nut", DIN934: "nut", ISO7089: "washer", DIN125: "washer",
 };
 const plainWords = (words) => SAME.reduce((w, [from, to]) => w.replace(from, to), words.toLowerCase()).split(/[\s,]+/).filter(Boolean);
@@ -144,21 +165,34 @@ function headFrom(words) {
     else if (HEAD_WORDS.includes(w)) { if (head && head !== w) return null; head = w; }
     else if (!(w === "hexsocket" ? hole("hex") : DRIVE_WORDS[w] && hole(DRIVE_WORDS[w]))) return null;
   }
-  return { head: head ?? (bolt && !drive ? "hex" : "cap"), ...(drive ? { drive } : {}) };
+  return { ...(head || (bolt && !drive) ? { head: head ?? "hex" } : {}), ...(drive ? { drive } : {}) };
 }
-const PIECES = String.raw`(?:pcs|pc|pieces|stk|stück)\.?`;
+/** The same for wood and drywall screws, where hex is the head. */
+function pointedFrom(use, words) {
+  const out = {}; for (const w of plainWords(words)) { const k = Object.hasOwn(USES[use].heads, w) ? "head" : "drive", v = k === "head" ? w : DRIVE_WORDS[w]; if (w === use) continue; if (!v || (out[k] && out[k] !== v)) return null; out[k] = v; }
+  return out;
+}
+/** The tool that is named by its size, "T8" or "square #1": its width goes to the part where it is not the usual one. Nothing when it is not known or does not fit. */
+function withBit(spec, words) {
+  const drive = full(spec).drive, m = { torx: /\bt[x]? ?(\d+)\b/i, square: /\b(?:square|robertson) #?(00?|[1-3])(?= |$)/i, pentalobe: /\bp([256])\b/i, triangle: /\bta ?(\d\d)\b/i }[drive?.replace("pin", "")]?.exec(words), width = m && BITS[drive][{ torx: "T", square: "#", pentalobe: "P", triangle: "TA" }[drive.replace("pin", "")] + m[1]];
+  if (!m) return spec; const wide = { ...spec, driveWidth: width }; return !width || check(wide).length ? null : otherBit(wide) ? wide : spec;
+}
+const PIECES = String.raw`(?:pcs|pc|pieces|stk|stück)\.?`, BEFORE = new RegExp(String.raw`^\d+ ?(?:x|×|${PIECES}) (?=M ?\d|\d+(?:\.\d+)?\s?[x×*])`, "i");
+const AFTER = new RegExp(String.raw`^(.*(?:\d ?[x×*] ?\d|M ?\d.*(?:nut|washer)s?\b).*?)(?: ?[-–(] ?| )(?:(?:qty|quantity)\.?:? ?\d+|\d+ ?${PIECES}|[x×] ?\d+|\(\d+) ?\)?$`, "i");
+/** Whether a line says how many there are. That number is left out. */
+export const hasPieces = (text) => text.split(/\r?\n/).some((l) => { const t = l.trim().replace(/\s+/g, " "); return BEFORE.test(t) || AFTER.test(t); });
 /** Without the marks of a list, numbers of pieces and the pitch of the thread: they are not part of the name. */
 function clean(line) {
   return line.normalize("NFC").trim().replace(/\s+/g, " ").replace(/^(?:[-*•]|\d+[.)]) (?=M?\d)/i, "")
-    .replace(new RegExp(String.raw`^\d+ ?(?:x|×|${PIECES}) (?=M ?\d|\d+(?:\.\d+)?\s?[x×*])`, "i"), "")
+    .replace(BEFORE, "").replace(/(\d) ?mm ?([x×*]) ?(?=\d)/i, "$1$2")
     .replace(/^M ?(\d+(?:\.\d+)?) ?[-x×*] ?(?:0\.\d+|1(?:\.\d+)?) ?[x×*] ?(?=\d)/i, "M$1x")
-    .replace(new RegExp(String.raw`^(.*\d ?[x×*] ?\d.*?)(?: ?[-–(] ?| )(?:(?:qty|quantity)\.?:? ?\d+|\d+ ?${PIECES}|[x×] ?\d+) ?\)?$`, "i"), "$1");
+    .replace(AFTER, "$1");
 }
 /** The size first, then the words: "nut M4", "wood screw 4x40", "DIN 912 M4x20", "M3 20mm". */
 function sizeFirst(text) {
   let words = "", t = text.replace(/^\d+ (?=M ?\d)/i, "").replace(/\b((?:DIN|EN|ISO)(?:[ -]*(?:DIN|EN|ISO))*)[ -]*(\d{2,5})(?:-\d)?\b/gi, (all, kind, n) => {
     const known = NORMS[(/ISO/i.test(kind) ? "ISO" : "DIN") + n]; if (!known) return all;
-    words = known; return " ";
+    words = /\b(?:pozi|pz)/i.test(text) ? known.replace("phillips", "pozi") : known; return " "; // these standards give both
   }).replace(/\s+/g, " ").trim().replace(/^M ?(\d+(?:\.\d+)?) (\d+(?:\.\d+)?) ?mm\b/i, "M$1x$2");
   const m = t.match(/^(.*?)[ :,-]*(?<![\w.])(M? ?\d+(?:\.\d+)? ?[x×*] ?\d+(?:\.\d+)?(?: ?mm)?|M ?\d+(?:\.\d+)?)(?= |$) ?(.*)$/i); if (!m) return text;
   let rest = `${m[1]} ${m[3]}`; if (/\b(wood|drywall)\b/i.test(rest)) rest = rest.replace(/\bscrews?\b/gi, "");
@@ -168,19 +202,20 @@ function sizeFirst(text) {
 const tidy = (line) => { const text = clean(line); if (parse(text).type !== "text") return text; const turned = sizeFirst(text); return parse(turned).type === "text" ? text : turned; };
 export const fromText = (line) => parse(tidy(line));
 function parse(text) {
-  let m = text.match(/^M\s?(\d+(?:\.\d+)?)\s?[x×*]\s?(\d+(?:\.\d+)?)(?: ?mm)?(?: (.+))?$/i);
+  let m = text.match(/^M\s?(\d+(?:\.\d+)?)\s?[x×*]\s?(\d+(?:\.\d+)?)(?: ?mm)?(?: (.+))?$/i); const plain = text.replace(/\b(?:coach screw|lag (?:screw|bolt))s?\b/i, "wood hex");
   if (m) {
-    const words = headFrom(m[3] ?? ""), spec = words && { type: "screw", thread: `M${+m[1]}`, length: +m[2], ...words };
-    return spec && !check(spec).length ? spec : { type: "text", text: `M${+m[1]}x${+m[2]}${m[3] ? ` ${m[3]}` : ""}` };
+    const words = headFrom(m[3] ?? ""), spec = words && { type: "screw", thread: `M${+m[1]}`, length: +m[2], head: usualHead({ type: "screw", thread: `M${+m[1]}`, ...words }), ...words }, exact = spec && !check(spec).length && withBit(spec, m[3] ?? "");
+    return exact || { type: "text", text: `M${+m[1]}x${+m[2]}${m[3] ? ` ${m[3]}` : ""}` };
   }
-  m = text.match(/^(\d+(?:\.\d+)?)\s?[x×*]\s?(\d+(?:\.\d+)?)(?: ?mm)? (?:(wood|drywall)(?: screws?)?(?:,? (torx|phillips))?|(?:(flat head|lost head|finishing|large head|clout|drywall) )?(nail)s?)$/i);
+  m = plain.match(/^(\d+(?:\.\d+)?)\s?[x×*]\s?(\d+(?:\.\d+)?)(?: ?mm)? (?:((?:[^\s,]+,? )*?)(wood|drywall)(?! nail)(?: screws?)?((?:,? [^\s,]+)*)|(?:(flat head|lost head|finishing|large head|clout|drywall) )?(nail)s?)$/i);
   if (m) {
-    const [, d, l, use, drive, kind] = m.map((x) => x?.toLowerCase()), k = { "flat head": "flat", "lost head": "lost", finishing: "lost", "large head": "clout" }[kind] || kind || "flat";
-    const spec = use ? { type: "screw", use, diameter: +d, length: +l, ...(drive ? { drive: drive.replace("phillips", "cross") } : {}) } : { type: "nail", diameter: +d, length: +l, head: k };
-    return check(spec).length ? { type: "text", text } : spec;
+    const [, d, l, first, use, more, kind] = m.map((x) => x?.toLowerCase()), k = { "flat head": "flat", "lost head": "lost", finishing: "lost", "large head": "clout" }[kind] || kind || "flat";
+    const words = use && pointedFrom(use, `${first} ${more}`); if (use && !words) return { type: "text", text };
+    const spec = use ? { type: "screw", use, diameter: +d, length: +l, ...words } : { type: "nail", diameter: +d, length: +l, head: k };
+    return (!check(spec).length && (use ? withBit(spec, `${first} ${more}`) : spec)) || { type: "text", text };
   }
   m = text.match(/^M\s?(\d+(?:\.\d+)?) ?(?:(?:hex|flat|plain) )?(nut|washer)(s?)$/i);
-  if (m) { const kind = m[2].toLowerCase(), t = `M${+m[1]}`; return !SIZES[+m[1]] ? { type: "text", text: `${t} ${kind}${m[3].toLowerCase()}` } : { type: kind, thread: t, ...(m[3] ? { text: `${t} ${kind}s` } : {}) }; }
+  if (m) { const kind = m[2].toLowerCase(), t = `M${+m[1]}`; return !SIZES[+m[1]]?.[kind === "nut" ? "flats" : "outer"] ? { type: "text", text: `${t} ${kind}${m[3].toLowerCase()}` } : { type: kind, thread: t, ...(m[3] ? { text: `${t} ${kind}s` } : {}) }; }
   return { type: "text", text };
 }
 /** Cells of a pasted spreadsheet: M3 | 12 | button. A number alone in the first or last cell is a number of pieces. */
@@ -232,16 +267,17 @@ const VALUE = String.raw`"(?:[^"\\]|\\.)*"|[^\s",\[\]]+`, PAIR = String.raw`[a-z
 const NAMES = new Set(Object.values(KEYS).flatMap(Object.keys)), WORDS = { true: true, false: false };
 function extras(line) {
   const m = line.match(EXTRA); if (!m) return null;
-  const more = Object.fromEntries([...m[2].matchAll(new RegExp(String.raw`([a-z]+)\s+(${VALUE})`, "gi"))].map(([, k, v]) => [k, v[0] === '"' ? JSON.parse(v) : WORDS[v] ?? (/^\d*\.?\d+$/.test(v) ? +v : v)]));
+  let more; try { more = Object.fromEntries([...m[2].matchAll(new RegExp(String.raw`([a-z]+)\s+(${VALUE})`, "gi"))].map(([, k, v]) => [k, v[0] === '"' ? JSON.parse(v) : WORDS[v] ?? (/^\d*\.?\d+$/.test(v) ? +v : v)])); } catch { return null; } // a lone \ between quotes
   if (!Object.keys(more).some((k) => NAMES.has(k))) return null; // brackets in an ordinary text
   const kind = m[1].trim().toLowerCase(); return Object.hasOwn(KEYS, kind) ? [{ type: kind, ...more }] : listSpecs(m[1]).map((s) => ({ ...s, ...more }));
 }
 const bracket = (list) => (list.length ? ` [${list.map(([k, v]) => `${k} ${typeof v === "string" && (!/^[a-z]\w*$/i.test(v) || v in WORDS) ? JSON.stringify(v) : v}`).join(", ")}]` : "");
 /** One label as a line that listSpecs reads as the same label. */
 export function toLine(spec) {
-  const f = full(spec), word = Object.keys(DRIVE_WORDS).find((w) => DRIVE_WORDS[w] === f.drive) ?? (f.drive === "hex" ? "hex socket" : "");
+  const f = full(spec), word = spoken(Object.keys(DRIVE_WORDS).find((w) => DRIVE_WORDS[w] === f.drive) ?? "") || (f.drive === "hex" ? "hex socket" : "");
+  const bit = otherBit(spec), exact = bit && !bit.endsWith("mm") ? [`${word} ${bit}`] : [];
   const start = spec.type === "nut" || spec.type === "washer" ? `${spec.thread} ${spec.type}` : `${spec.thread ?? spec.diameter}x${spec.length}`, nail = { flat: "nail", lost: "lost head nail", clout: "clout nail", drywall: "drywall nail" }[f.head];
-  const heads = f.head === "cap" ? "" : ` ${f.head}`, names = { screw: tipped(spec) ? [` ${spec.use}`, ` ${spec.use} ${word}`] : [heads, `${heads} ${word}`], nail: [` ${nail}`], nut: [""], washer: [""] }[spec.type] ?? [];
+  const heads = f.head === "cap" ? "" : ` ${f.head}`, names = { screw: tipped(spec) ? ["", ` ${f.head}`].flatMap((h) => [` ${spec.use}${h}`, ` ${spec.use}${h} ${word}`, ...exact.map((w) => ` ${spec.use}${h} ${w}`)]) : [heads, `${heads} ${word}`, ...exact.map((w) => `${heads} ${w}`)], nail: [` ${nail}`], nut: [""], washer: [""] }[spec.type] ?? [];
   const keys = Object.keys(KEYS[spec.type]); let best = null;
   for (const text of [...(spec.text?.trim() ? [spec.text] : []), ...names.map((n) => (start + n).trim())]) {
     const read = listSpecs(text); if (read.length !== 1 || read[0].type !== spec.type) continue;
@@ -251,8 +287,8 @@ export function toLine(spec) {
   return best ?? spec.type + bracket(keys.filter((k) => spec[k] !== undefined).map((k) => [k, spec[k]]));
 }
 /** The whole list, one label per line. JSON where a line would not be read as the same label. */
-export function writeList(labels) {
-  const text = labels.map(toLine).join("\n"), read = readJson(text); return !read.errors.length && read.labels.length === labels.length && read.labels.every((l, i) => same(l, labels[i])) ? text : writeJson(labels);
+export function writeList(labels, size) {
+  const text = labels.map(toLine).join("\n"), read = readJson(text); return !read.errors.length && read.labels.length === labels.length && read.labels.every((l, i) => same(l, labels[i])) ? text : writeJson(labels, size);
 }
 
 // ---------- JSON
@@ -268,9 +304,10 @@ export function checkSize({ height, width, clip }) {
 }
 /** Reads the JSON box: a list of labels, { labelHeight, labelWidth, clip, labels }, or a plain list of texts. */
 export function readJson(source) {
-  const errors = []; let text = source.trim(), data; text = (text.match(/```\w*\s*([\s\S]*?)```/)?.[1] ?? text).trim(); // an answer of an AI agent often has marks or words around the JSON
+  const errors = []; let text = source.trim(), data; if (!/^[[{]/.test(text)) text = (text.match(/^[ \t]*```\w*\s*([\s\S]*?)```/m)?.[1] ?? text).trim(); // an answer of an AI agent often has marks or words around the JSON
   if (!text) return { labels: [], errors };
-  if (!/^[[{]/.test(text) && /[[{]\s*["[{]/.test(text)) text = text.slice(text.search(/[[{]\s*["[{]/), Math.max(text.lastIndexOf("}"), text.lastIndexOf("]")) + 1);
+  const start = text.search(/^[ \t]*[[{]\s*["[{]|[[{]\s*\{?\s*"(?:labels|type|label(?:Height|Width)|clip)"/m); // brackets inside an ordinary line are text
+  if (!/^[[{]/.test(text) && start >= 0) text = text.slice(start, Math.max(text.lastIndexOf("}"), text.lastIndexOf("]")) + 1).trim();
   if (!/^[[{]/.test(text)) { const labels = listSpecs(text.replace(/^\s*"(.*)",?\s*$/gm, "$1")); labels.forEach((l) => check(l).forEach(([k, m]) => errors.push(`${l.text === undefined || k !== "text" ? `${l.type[0].toUpperCase()}${l.type.slice(1)}${l.length ? ` of ${l.length} mm` : ""}: ${k}` : `"${String(l.text).slice(0, 24)}…"`} ${m}`))); return { labels, errors }; }
   try { data = JSON.parse(text); } catch (e) { return { labels: [], errors: [`Not valid JSON: ${e.message}`] }; }
   if (data.type && !data.labels) data = [data]; // one label alone
@@ -291,15 +328,94 @@ const entry = (l) => `{ ${Object.entries(l).map(([k, v]) => `"${k}": ${JSON.stri
 export const writeJson = (labels, { height, width, clip } = usualSize()) => `{\n  "labelHeight": ${height},${width === LABEL.width ? "" : `\n  "labelWidth": ${width},`}${usualClip(clip) ? "" : `\n  "clip": ${entry(clip)},`}\n  "labels": [${labels.map((l) => `\n    ${entry(l)}`).join(",")}\n  ]\n}`;
 
 /** The same rules as check(), as text for an agent. */
-export function agentGuide() {
-  const lines = ["Write JSON for a page that makes labels for screws, nails, nuts and washers, drawn at real size.", "Answer with JSON only:", writeJson([...EXAMPLE, { type: "screw", use: "wood", diameter: 4, length: 30, drive: "torx" }, { type: "nail", diameter: 2.5, length: 25, head: "flat", side: "length" }, { type: "nut", thread: "M4" }, { type: "screw", length: 16, head: "pan", shank: 3.5, headWidth: 7, headHeight: 2.6, drive: "torx", driveWidth: 3.35, text: "Hinge" }, { type: "text", text: "Spare parts" }]), "",
-    `labelHeight: 11 for bins made for Cullenect labels, ${HEIGHT.min} to ${HEIGHT.max} for others. labelWidth: 36 for a Gridfinity bin of 1 unit, 42 x units - 6 for wider ones (78, 120, 162), ${WIDTH.min} to ${WIDTH.max}. Both are for the whole list. Leave both out to keep the size chosen on the page. If only one is given, the other is 11 or 36. clip: the edge that holds in the bin, leave it out unless the bins are not made for Cullenect labels. Its keys: ${Object.entries(CLIP_KEYS).map(([k, r]) => `${k} (${r.about}, ${r.min} to ${r.max}, usual ${CLIP[k]})`).join(", ")}. One entry in labels per label. All sizes are numbers in mm.`, "A text such as \"M3x20\", \"M3x20 button\", \"M3x20 pan torx\", \"4x40 wood\", \"3.5x35 drywall\", \"2.5x50 nail\", \"2x40 lost head nail\", \"M4 nut\" or \"M5 washer\" may stand for an object. cross is Phillips.",
+export function agentGuide() { return ["Write JSON for a page that makes labels for screws, nails, nuts and washers, drawn at real size.", "Answer with JSON only:", ...format()].join("\n"); }
+const PAGE = "https://samhardi.github.io/normtag/";
+/** The guide as a page of its own, site/llms.txt, for an agent that opens the site itself. Written by tools/build_guide.mjs. */
+export function agentPage() {
+  const link = (list) => `${PAGE}#list=${encodeURIComponent(list)}`;
+  return `# NormTag
+
+> Makes printable labels for Gridfinity bins: screws, nails, nuts, washers or plain text, with the part drawn at its real size. The result is a 3MF file in two colours, or STL files. Everything happens in the browser: there is no server, no account and no API to call.
+
+## Give a person their labels: a link
+
+Put the list behind #list= and give the person the link. The page opens with the labels made, the person looks at them and presses "Download 3MF". This needs no browser on your side.
+
+${link("M3x12 button; M4x16, 20 countersunk; M4 nut; 4x40 wood; Spare parts")}
+
+- The list is encoded as in encodeURIComponent. Between labels: a semicolon or a new line (%0A).
+- For bins that are 2 units wide use JSON with labelWidth 78 (3 units 120, 4 units 162). The entries may be the same short texts:
+
+${link('{"labelWidth":78,"labels":["M3x12 button","4x40 wood pozidriv","M4 nut","Zip ties"]}')}
+
+- The list of the link takes the place of the list that the person had on the page. Undo brings it back.
+- What stands behind # is not sent to any server.
+
+## In a browser
+
+1. Open ${PAGE} and press the tab "Edit as a list".
+2. Fill the box "Your labels, one per line", with lines or with JSON. It takes the place of what was there. The labels are made at once.
+3. Read the text under the box: the number of labels, what was not understood and what had no room. A front view that shows only the tool hole, or is left out, is not named there: the pictures show it, and the command below prints it. With a mistake in JSON the list does not change.
+4. Press "Download 3MF" at the top. The message at the bottom names the file. For another slicer press "STL".
+
+## In a program
+
+Node 20 or later, nothing to install:
+
+    git clone https://github.com/SamHardi/normtag && cd normtag
+    node tests/make.mjs labels "M3x12 button; M4 nut"
+
+This writes labels.3mf, and labels.zip with the STL files. It prints how each entry was read, and what had no room: a way to check a list before you hand it over. The second argument may be JSON.
+
+## The list as text
+
+    M3x12                       socket cap head, hex socket
+    M3x6, 8, 10 button          three labels
+    M4x16 countersunk torx
+    M3x10 button security torx
+    M4x12 pan pozidriv
+    M3x8 security hex           also slot, square, combo (Phillips + slot)
+    4x40 wood                   countersunk, Torx
+    4x40 wood round slot        also phillips, pozidriv, square
+    6x60 coach screw            also lag screw, lag bolt
+    3.5x35 drywall
+    2.5x50 nail
+    M4 nut
+    M5 washer
+    Spare parts                 anything else is written as it is
+
+- Heads: cap (socket head, used when no head is named), button, pan, countersunk, cheese, hex. Threads M1 to M6.
+- Tool holes by name: torx, phillips, pozidriv, slot, square, combo, security hex, security torx, tri-wing, triangle, pentalobe, snake eye. By eye are the sizes of the last four, of Phillips below M1.6 and of Torx up to M1.6.
+- If no head is named, a machine screw gets a socket cap head, or a pan head for a tool hole that no socket cap head has. If the person did not say which head, ask, or tell them what you chose. In "M3x8, M3x12 button" the first one is a socket cap: write the head with every full size.
+- Another tool than the usual one: M3x8 pan torx T8, M4x10 pan square #1, M2x4 pan pentalobe P2, M3x8 pan triangle TA20. For hex: M3x8 pan hex socket [driveWidth 1.5]. A tool that does not fit the head gives only text. The number of a PH or PZ tool changes nothing: it fits holes of several widths.
+- A part that is not known here, such as a carriage bolt, an M8 or #8 screw, a threaded insert or a lock nut, becomes a label with only its text. Tell the person. If they can measure it, give its sizes in JSON.
+- What words cannot say stands in brackets, with the keys of the JSON: M3x20 button [side lines], screw [length 14, shank 3.5, headWidth 7, headHeight 2.5, head pan, text "Hinge"]. The page writes such lines itself.
+- A number of pieces is not needed: one entry is one label.
+- For bins wider than one unit use JSON: lines cannot say the width.
+
+## The list as JSON
+
+${format().join("\n")}
+
+## Print
+
+Bambu Studio or OrcaSlicer: filament 1 is the label, filament 2 the writing. Front face down, no supports. The bins need a slot for Cullenect labels.
+`;
+}
+function format() {
+  const lines = [writeJson([...EXAMPLE, { type: "screw", use: "wood", diameter: 4, length: 30, drive: "torx" }, { type: "nail", diameter: 2.5, length: 25, head: "flat", side: "length" }, { type: "nut", thread: "M4" }, { type: "screw", length: 16, head: "pan", shank: 3.5, headWidth: 7, headHeight: 2.6, drive: "torx", driveWidth: 3.35, text: "Hinge" }, { type: "text", text: "Spare parts" }]), "",
+    `labelHeight: 11 for bins made for Cullenect labels, ${HEIGHT.min} to ${HEIGHT.max} for others. labelWidth: 36 for a Gridfinity bin of 1 unit, 42 x units - 6 for wider ones (78, 120, 162), ${WIDTH.min} to ${WIDTH.max}. Both are for the whole list. Leave both out to keep the size chosen on the page. If only one is given, the other is 11 or 36. clip: the edge that holds in the bin, leave it out unless the bins are not made for Cullenect labels. Its keys: ${Object.entries(CLIP_KEYS).map(([k, r]) => `${k} (${r.about}, ${r.min} to ${r.max}, usual ${CLIP[k]})`).join(", ")}. One entry in labels per label. All sizes are numbers in mm.`, "A text such as \"M3x20\", \"M3x20 button\", \"M3x20 pan torx\", \"4x40 wood\", \"3.5x35 drywall\", \"2.5x50 nail\", \"2x40 lost head nail\", \"M4 nut\" or \"M5 washer\" may stand for an object. cross is Phillips, pozi Pozidriv, combo a cross and a slot in one, square Robertson. hexpin and torxpin have a pin in the middle, against theft.",
     "Leave side out unless a certain drawing is asked for: then a part that has no room is drawn as lines, and the page says so.",
     "Give a thread or a diameter for standard parts. Add sizes only for parts that are not standard. Never guess a size: ask for it.", ""];
-  for (const [type, keys] of Object.entries(KEYS)) { lines.push(`type "${type}"`); for (const [k, r] of Object.entries(keys)) lines.push(`  ${k}: ${r.about}${r.list ? `. One of ${r.list.join(", ")}` : r.max ? `. ${r.min} to ${r.max}` : ""}`); if (type !== "text") lines.push(`  needed: ${pointed({ type }) ? "length, and " : ""}${{ screw: "thread (metal) or diameter (wood, drywall)", nail: "diameter" }[type] || "thread"} or ${NEEDS[type].join(" + ")}`); }
-  const known = (n, m = "") => Object.keys(n).sort((a, b) => a - b).map((t) => m + t).join(", ");
-  for (const [use, u] of Object.entries(USES)) for (const [k, h] of Object.entries(u.heads)) for (const [d, n] of Object.entries(h.drives)) lines.push(`${use}, head "${k}" with drive "${d}": ${n.norm}, ${known(n.sizes, use === "metal" ? "M" : "")}`);
-  for (const [k, n] of Object.entries(NAILS)) { const l = Object.keys(n.heads).map(Number); lines.push(`nail, head "${k}": ${n.norm}, every diameter from ${Math.min(...l)} to ${Math.max(...l)}`); }
-  lines.push('screw, head "none": every thread or diameter, no other size is needed');
-  return lines.join("\n");
+  const key = (k, r) => `  ${k}: ${r.about}${r.list ? `. One of ${r.list.join(", ")}` : r.max ? `. ${r.min} to ${r.max}` : ""}`, shared = { ...PICTURES, ...TEXT };
+  for (const [type, keys] of Object.entries(KEYS)) { lines.push(`type "${type}"`, ...Object.entries(keys).filter(([k]) => type === "text" || !shared[k]).map(([k, r]) => key(k, r))); if (type !== "text") lines.push(`  needed: ${pointed({ type }) ? "length, and " : ""}${{ screw: "thread (metal) or diameter (wood, drywall)", nail: "diameter" }[type] || "thread"} or ${NEEDS[type].join(" + ")}`); }
+  lines.push("also for screw and nail", ...Object.entries(PICTURES).map(([k, r]) => key(k, r)), "also for every type but text", ...Object.entries(TEXT).map(([k, r]) => key(k, r)), "", "Heads, the tool holes (drive) that each can have, and the sizes. The first one is used when drive is left out:");
+  for (const [use, u] of Object.entries(USES)) for (const [k, h] of Object.entries(u.heads)) {
+    const by = {}; for (const [d, n] of Object.entries(h.drives)) { const l = Object.keys(n.sizes).sort((a, b) => a - b).map((t) => (use === "metal" ? `M${t}` : t)); (by[l.join(" ")] ??= []).push(d); }
+    lines.push(`  ${use} ${k}: ${Object.entries(by).map(([l, d]) => `${d.join(", ")} (${l})`).join("; ")}`);
+  }
+  for (const [k, n] of Object.entries(NAILS)) { const l = Object.keys(n.heads).map(Number); lines.push(`  nail ${k}: no tool hole, every diameter from ${Math.min(...l)} to ${Math.max(...l)}`); }
+  lines.push('  screw none: every thread or diameter, no other size is needed');
+  lines.push("Tools and the driveWidth of their holes, for another tool than the usual one:", ...Object.entries(BITS).filter(([d]) => !d.endsWith("pin")).map(([d, b]) => `  ${d}${BITS[`${d}pin`] ? `, ${d}pin` : ""}: ${Object.entries(b).map(([n, w]) => (n.endsWith("mm") ? w : `${n} ${w}`)).join(", ")}`));
+  return lines;
 }

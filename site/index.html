@@ -8,6 +8,7 @@
 <meta name="description" content="Choose screws, nails, nuts and washers, or give your own sizes. Get labels for Gridfinity bins with drawings at real size, ready to print in two colours.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 6h8v7h18v6H11v7H3z' fill='%23e8590c'/%3E%3C/svg%3E">
 <link rel="preload" href="vendor/barlow-condensed-600.woff" as="font" type="font/woff" crossorigin>
+<link rel="alternate" type="text/plain" href="llms.txt" title="Guide for AI agents and scripts">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,7 +21,9 @@
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20v-4L15.5 4.5a1.4 1.4 0 0 1 2 0l2 2a1.4 1.4 0 0 1 0 2L8 20z"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h9V9z"/></symbol>
   <symbol id="i-remove" viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></symbol>
-  <symbol id="i-board" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9 2.5h6a1 1 0 0 1 1 1V4h2a2 2 0 0 1 2 2v13.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2v-.5a1 1 0 0 1 1-1zM8 6H6v13.5h12V6h-2v1.5H8zm0 4.5h8v1.7H8zm0 3.8h8V16H8z"/></symbol>
+  <symbol id="i-double" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h9V9zm3.7 1.8h1.6v2.4h2.4v1.6h-2.4v2.4H8.7v-2.4H6.3v-1.6h2.4z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 5h7v5.5H4zm9 0h7v5.5h-7zm-9 8.5h7V19H4zm9 0h7V19h-7z"/></symbol>
+  <symbol id="i-rows" viewBox="0 0 24 24"><path d="M4 5.5h16v2.2H4zm0 5.4h16v2.2H4zm0 5.4h16v2.2H4z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9.5 4 4 9.2l5.5 5.2v-4H15a3.8 3.8 0 0 1 0 7.6H8v2h7a5.8 5.8 0 0 0 0-11.6H9.5z"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM11 7h2v2h-2zm0 4h2v6h-2z"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10.1 5.0L10.3 2.3L13.7 2.3L13.9 5.0L15.6 5.6L17.7 4.0L20.0 6.3L18.4 8.4L19.0 10.1L21.7 10.3L21.7 13.7L19.0 13.9L18.4 15.6L20.0 17.7L17.7 20.0L15.6 18.4L13.9 19.0L13.7 21.7L10.3 21.7L10.1 19.0L8.4 18.4L6.3 20.0L4.0 17.7L5.6 15.6L5.0 13.9L2.3 13.7L2.3 10.3L5.0 10.1L5.6 8.4L4.0 6.3L6.3 4.0L8.4 5.6zM12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/></symbol>
@@ -30,6 +33,7 @@
 <header class="top">
   <h1><svg aria-hidden="true"><use href="#i-screw"/></svg><span>NormTag <small>by SamHardi</small></span></h1>
   <a id="more" href="#info" class="quiet" aria-label="More info"><svg aria-hidden="true"><use href="#i-info"/></svg><span>More info</span></a>
+  <a href="llms.txt" class="hide" tabindex="-1">Guide for AI agents and scripts: how to use this page, and links that open a ready list</a>
   <a id="jump" href="#count" hidden></a>
   <button type="button" id="undo" class="quiet" aria-disabled="true"><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
   <button type="button" id="getstl" class="quiet">STL</button>
@@ -47,22 +51,21 @@
       <div class="view"><div id="live"></div><div id="ruler"></div></div>
       <div id="notes" class="notes" aria-live="polite"></div>
     </div>
-    <div id="split" class="split" role="separator" aria-orientation="horizontal" aria-label="Size of the preview" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0" title="Drag to make the preview or the list bigger. Double click: back to the usual size"></div>
+    <div id="split" class="split" role="separator" aria-orientation="horizontal" aria-label="Size of the preview" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0" title="Double click: usual size"></div>
   </section>
 
   <section class="make" aria-label="Make labels">
     <div class="head">
+    <h2 id="form-name" tabindex="-1">New label</h2>
     <div class="tabs" id="tabs" role="tablist" aria-label="How to describe the labels">
       <button type="button" role="tab" id="tab-build" aria-controls="build" aria-selected="true">Choose a part</button>
       <button type="button" role="tab" id="tab-paste" aria-controls="paste" aria-selected="false" tabindex="-1">Edit as a list</button>
     </div>
-    <p id="editing" class="editing" tabindex="-1" hidden><b id="editing-name"></b> <span>Cancel undoes changes.</span></p>
     <button type="button" id="gear" class="gear" aria-label="What is on the label" title="What is on the label" aria-expanded="false" aria-controls="shows"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
     <div id="shows" class="pop" role="group" aria-label="What is on the label" hidden>
       <p class="name">On the label</p>
       <label class="switch"><span>Text</span><input type="checkbox" id="show-text" role="switch" checked></label>
       <label class="switch"><span>Drawing</span><input type="checkbox" id="show-drawing" role="switch" checked></label>
-      <p class="help">For screws, nails, nuts and washers. One of the two always stays on.</p>
       <button type="button" id="shows-all" class="link" hidden>Do the same for all my labels</button>
     </div>
     </div>
@@ -90,6 +93,7 @@
           <div data-for="screw nail" class="pick"><span id="head-name" class="name">Head</span><button type="button" id="head" aria-labelledby="head-name head"></button></div>
           <div data-for="screw" class="pick"><span id="drive-name" class="name">Tool hole</span><button type="button" id="drive" aria-labelledby="drive-name drive"></button></div>
         </div>
+        <div class="field" data-for="screw" data-standard id="bit-field"><span id="bit-name" class="name">Tool size</span><select id="bit" aria-labelledby="bit-name"></select></div>
         <div class="pair">
           <div data-for="screw nail" class="pick"><span id="side-name" class="name">Side view</span><button type="button" id="side" aria-labelledby="side-name side"></button></div>
           <div data-for="screw nail" class="pick"><span id="front-name" class="name">Front view</span><button type="button" id="front" aria-labelledby="front-name front"></button></div>
@@ -97,9 +101,9 @@
         <button type="button" id="alike" class="link" hidden>Use these two views for all screws and nails</button>
         <div class="field" data-for="text"><label for="words" class="name">Text</label><input id="words" type="text" maxlength="60" value="Spare parts" aria-describedby="wrong"></div>
 
-        <label class="switch" data-for="screw nail nut washer"><span>Custom sizes<small>For a part that is not standard, or another text</small></span><input type="checkbox" id="custom" role="switch"></label>
+        <label class="switch" data-for="screw nail nut washer"><span>Custom sizes or text</span><input type="checkbox" id="custom" role="switch"></label>
         <div id="own" hidden>
-          <p class="help">Measure the part with a caliper, in mm. The letters show where.</p>
+          <div id="own-words"></div>
           <div id="drawing" class="paper"></div>
           <div class="grid" id="own-fields"></div>
         </div>
@@ -110,13 +114,13 @@
     <div id="paste" role="tabpanel" aria-labelledby="tab-paste" hidden>
       <div class="fields">
         <label for="source" class="name">Your labels, one per line</label>
-        <div class="copybox"><textarea id="source" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="read-count list-help" placeholder="M3x6, 8, 10, 12&#10;M4x16, 20 countersunk&#10;M3, M4 nut&#10;4x40 wood&#10;2.5x50 nail"></textarea><button type="button" id="copy-text" class="icon" aria-label="Copy the list" title="Copy the list"><svg aria-hidden="true"><use href="#i-board"/></svg></button></div>
+        <div class="copybox"><textarea id="source" aria-label="Your labels, one per line" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="read-count list-help" placeholder="M3x6, 8, 10, 12&#10;M4x16, 20 countersunk&#10;M3, M4 nut&#10;4x40 wood&#10;2.5x50 nail&#10;Spare parts"></textarea><button type="button" id="copy-text" class="icon" aria-label="Copy the list" title="Copy the list"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
         <p id="read-count" class="help" role="status"></p>
         <ul id="read" class="read"></ul>
-        <p id="list-help" class="help">Change a line, delete it, or write new ones at the end. M3x6, 8, 10 makes three labels.</p>
+        <p id="list-help" class="help">M3x6, 8, 10 makes three labels.</p>
         <details id="agents">
           <summary>JSON, for scripts and AI agents</summary>
-          <p class="help">Give the guide and your list of parts to an AI agent, then paste its answer in the box above, it becomes lines. JSON can say everything the page can do.</p>
+          <p class="help">Give the guide and your list of parts to an AI agent, then paste its answer above. An agent that can open pages finds it at <a href="llms.txt">llms.txt</a>.</p>
           <div class="pair"><button type="button" id="copy-guide" class="plain">Copy the guide</button><button type="button" id="copy-json" class="plain">Copy as JSON</button></div>
         </details>
       </div>
@@ -127,15 +131,14 @@
     <div class="bar">
       <h2 id="count" tabindex="-1">Labels</h2>
       <button type="button" id="size" class="quiet" aria-expanded="false" aria-controls="size-panel"><svg aria-hidden="true"><use href="#i-size"/></svg><span>Label size</span><b id="size-now"></b></button>
-      <button type="button" id="copy-list" class="quiet"><svg aria-hidden="true"><use href="#i-board"/></svg>Copy list</button>
+      <button type="button" id="copy-list" class="quiet"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy list</button>
       <button type="button" id="clear" class="quiet">Clear all</button>
     </div>
-    <p id="plates" class="help" hidden></p>
     <div id="size-panel" class="panel" hidden>
       <div class="grid">
         <div><label for="width" class="name">Width of all labels</label><select id="width"><option value="36">36 mm, bin of 1 unit</option><option value="78">78 mm, 2 units</option><option value="120">120 mm, 3 units</option><option value="162">162 mm, 4 units</option><option value="other">Other…</option></select>
           <span id="own-width-row" class="unit" hidden><input id="own-width" type="number" inputmode="decimal" step="any" aria-label="Label width in mm" aria-describedby="size-wrong"> mm</span></div>
-        <div><label for="height" class="name">Height of all labels</label><select id="height"><option value="11">11 mm, standard</option><option value="11.15">11.15 mm, firmer hold</option><option value="other">Other…</option></select>
+        <div><label for="height" class="name">Height of all labels</label><select id="height"><option value="11">11 mm, standard</option><option value="11.15">11.15 mm, for a firmer hold</option><option value="other">Other…</option></select>
           <span id="own-height-row" class="unit" hidden><input id="own-height" type="number" inputmode="decimal" step="any" aria-label="Label height in mm" aria-describedby="size-wrong"> mm</span></div>
       </div>
       <p id="size-wrong" class="wrong" role="alert"></p>
@@ -150,8 +153,9 @@
         <button type="button" id="clip-reset" class="quiet">Back to the standard clip</button>
       </details>
     </div>
+    <div id="over" class="over"><p id="plates" class="help"></p><div class="views" role="group" aria-label="Show the labels as"><button type="button" id="as-grid" aria-label="Grid" title="Grid"><svg aria-hidden="true"><use href="#i-grid"/></svg></button><button type="button" id="as-rows" aria-label="List" title="List"><svg aria-hidden="true"><use href="#i-rows"/></svg></button></div></div>
     <ul id="labels"></ul>
-    <p id="empty" hidden>No labels yet. Choose a part and press Add.</p>
+    <p id="empty" hidden>No labels yet.</p>
   </section>
 </main>
 
@@ -172,12 +176,23 @@
     <div id="samples" class="samples"></div>
     <p class="help">Length runs from under the head to the tip. A countersunk or drywall screw and a nail are measured over their whole length. The hole of a nut is drawn as wide as its thread.</p>
   </div>
+  <details class="wide" id="tools">
+    <summary>Tools and the sizes of their holes</summary>
+    <ul>
+      <li>The name on the tool gives the width of the hole that is drawn. Pick another one under Tool size.</li>
+      <li>Phillips and Pozidriv: PH1 or PZ2 fits holes of several widths, so the width comes from the standard of the screw.</li>
+      <li>Slot: the drawing shows how thick the blade is, not how wide.</li>
+      <li>Tri-wing (Y00, Y0, Y1) and snake eye: sources disagree or give no size. The width is that of the tool, chosen by eye. If it must be exact, measure it and use Custom sizes.</li>
+    </ul>
+    <div id="bits"></div>
+  </details>
   <details class="wide">
     <summary>How exact the sizes are, and where they come from</summary>
     <ul>
-      <li>Nominal and largest sizes are used. Real parts are often 0.1 to 0.5 mm smaller, and a knurled head can be 0.2 mm wider.</li>
+      <li>Nominal and largest sizes are used. Real parts are often 0.1 to 0.5 mm smaller, and a knurled head can be 0.2 mm wider. Screws of the older DIN 965 and DIN 963 have smaller heads: 7.5 instead of 8.4 mm for M4.</li>
       <li>The head of a countersunk screw with a hex socket may vary by more than 1 mm. The middle of what the standard allows is drawn.</li>
       <li>There is no standard for chipboard screws. Makers sell heads twice as wide as the screw, or up to 0.5 mm less.</li>
+      <li>Below M1.6 the standards used here only know a slot, and for M1.4 a hex socket. In heads up to M1.6, Torx, Pentalobe and the smaller Phillips are drawn by eye. The thin wide heads of laptop screws are not in a standard: use Custom sizes.</li>
       <li>The height of a nail head follows the drawings of a maker, that of a drywall screw head is drawn by eye: no source gives them. For large nail heads and drywall nails, the width is the smallest one allowed.</li>
     </ul>
     <div id="sizes"></div>

@@ -3,6 +3,7 @@
 // Drawing: mm, seen from the front, origin in the middle of the label, y up. A drawing is a list of [outer ring, hole, ...], rings are lists of [x, y].
 import earcut from "./vendor/earcut.js";
 import { CAP, GLYPHS } from "./font.js";
+import { SMALL } from "./fasteners.js";
 
 // Cullenect label v2 (Cullen J Webb, MIT licence): 36 x 11 x 1.2, a groove of 0.2 all round, 0.6 high, 0.2 from the back. A label for n units of Gridfinity is 42 n - 6 wide
 export const LABEL = { width: 36, radius: 0.5, inlay: 0.4 };
@@ -60,7 +61,7 @@ const GAP_BREAK = 0.6; // where a piece is left out
 /** Outline of a screw from the side. x = top of the head, y = axis, under = length below the head, drawn = how much of it. */
 export function screw(s, x, y, under, drawn = under) {
   const u = x + s.height, e = u + drawn, r = s.d / 2, h = s.head / 2, half = []; // half = lower half of the head, from the axis or the top edge to the shank
-  if (s.shape === "button") { // part of a ball, as high and as wide as the head
+  if (s.shape === "button" || s.shape === "round") { // part of a ball, as high and as wide as the head
     const R = (h * h + s.height * s.height) / (2 * s.height), c = x + R, a = Math.asin(Math.min(1, h / R)), far = s.height > R ? Math.PI - a : a;
     for (let i = 0; i <= 24; i++) half.push([i === 24 ? u : c - R * Math.cos((far * i) / 24), y - (i === 24 ? h : R * Math.sin((far * i) / 24))]);
   } else if (s.shape === "pan") { // flat top with round corners for a slot, else a crown of 0.85 x width that ends in a straight edge
@@ -117,25 +118,48 @@ const wideOf = (drawn, most = WIDE) => Math.min(most, drawn - 2 * LINE); // widt
 export const lengthLine = { d: LINE, head: TICK, height: 0, shape: "line" };
 const ngon = (x, y, r, n, from = 0) => Array.from({ length: n }, (_, i) => [x + r * Math.cos((i * 2 * Math.PI) / n + from), y + r * Math.sin((i * 2 * Math.PI) / n + from)]);
 export const frontWidth = (s) => (s.shape === "hex" ? (2 * s.head) / Math.sqrt(3) : s.head);
+const arms = (w) => Math.min(Math.max(0.35, w * 0.13), w * 0.3); // where the arms of a cross meet
+/** Phillips and slot in one: m = half the cross, c = half the width of its arms, q = half the slot. The slots of ISO 1580 are about 0.31 of the cross of ISO 7045 for the same thread. */
+const combo = (w) => ({ m: w / 2, c: 0.6 * arms(w), q: 0.155 * w });
 /** The tool hole alone. A slot alone would read as a dash: it keeps two pieces of the edge of the head, as high as the capitals at most. */
 function toolHole(s, x, y) {
-  if (s.drive !== "slot") return headFront(s, x, y).slice(HEAD_LINE ? 1 : 0);
+  if (s.drive === "combo") { const { m, c, q } = combo(s.socket), e = 1.3 * m; return [[[[e, -q], [e, q], [c, q], [c, m], [-c, m], [-c, q], [-e, q], [-e, -q], [-c, -q], [-c, -m], [c, -m], [c, -q]].map(([a, b]) => [x + a, y + b])]]; }
+  if (s.drive !== "slot") { const hole = headFront({ ...s, head: Math.max(s.head, SMALL) }, x, y).slice(HEAD_LINE ? 1 : 0); if (!["triangle", "triwing"].includes(s.drive)) return hole;
+    const b = bounds(hole), off = y - (b[1] + b[3]) / 2; return hole.map((p) => p.map((r) => r.map(([a, c]) => [a, c + off]))); } // their middle is not half their height
   const R = s.head / 2, r = R - LINE, h = Math.min(r * 0.75, TEXT / 2), a = Math.asin(h / R), i = Math.asin(h / r), b = Math.asin(s.socket / 2 / r), arc = (q, from, to) => Array.from({ length: 13 }, (_, n) => { const t = from + ((to - from) * n) / 12; return [x + q * Math.cos(t), y + q * Math.sin(t)]; });
   return [[[...arc(R, -a, a), ...arc(r, i, b), ...arc(r, Math.PI - b, Math.PI - i), ...arc(R, Math.PI - a, Math.PI + a), ...arc(r, Math.PI + i, Math.PI + b), ...arc(r, -b, -i)]]];
 }
+/** Two round holes: w = over both of them. */
+const spannerHole = (w) => 0.3 * w;
 /** Head seen from the front: outline of the head, and the hole for the tool in black. */
 export function headFront(s, x, y, whole = true) {
   if (!whole) return toolHole(s, x, y);
-  const hex = s.shape === "hex", ring = (inset) => (hex ? ngon(x, y, ((s.head / 2 - inset) * 2) / Math.sqrt(3), 6) : circle(x, y, s.head / 2 - inset)), w = s.socket;
-  if (s.drive === "slot") { // runs from edge to edge: two white fields are left
-    const ri = s.head / 2 - HEAD_LINE, a = Math.asin(w / 2 / ri), field = (k) => Array.from({ length: 33 }, (_, i) => { const t = a + ((Math.PI - 2 * a) * i) / 32; return [x + ri * Math.cos(t), y + k * ri * Math.sin(t)]; });
+  const hex = s.shape === "hex", full = HEAD_LINE && s.head < SMALL, ring = (inset) => (hex ? ngon(x, y, ((s.head / 2 - inset) * 2) / Math.sqrt(3), 6) : circle(x, y, s.head / 2 - inset)), w = s.socket;
+  if (s.drive === "slot") { // runs from edge to edge: two white fields are left, in a small head two black ones
+    const ri = s.head / 2 - (full ? 0 : HEAD_LINE), a = Math.asin(w / 2 / ri), field = (k) => Array.from({ length: 33 }, (_, i) => { const t = a + ((Math.PI - 2 * a) * i) / 32; return [x + ri * Math.cos(t), y + k * ri * Math.sin(t)]; });
+    return full ? [[field(1)], [field(-1)]] : [[ring(0), field(1), field(-1)]];
+  }
+  if (s.drive === "combo") { // the same with the other arm of the cross
+    const ri = s.head / 2 - HEAD_LINE, { m, c, q } = combo(w), a = Math.asin(q / ri), field = (k) => [...Array.from({ length: 33 }, (_, i) => { const t = a + ((Math.PI - 2 * a) * i) / 32; return [x + ri * Math.cos(t), y + k * ri * Math.sin(t)]; }), ...[[-c, q], [-c, m], [c, m], [c, q]].map(([p, r]) => [x + p, y + k * r])];
     return [[ring(0), field(1), field(-1)]];
   }
   if (s.tip && s.drive === "none" && s.head < 3.2) return [[ring(0)]]; // the small head of a nail: a ring would be a washer
   const key = { hex: () => ngon(x, y, w / Math.sqrt(3), 6, Math.PI / 6), square: () => ngon(x, y, w / Math.SQRT2, 4, Math.PI / 4),
     torx: () => Array.from({ length: 72 }, (_, i) => { const t = (i * Math.PI) / 36, r = w * (0.43 + 0.07 * Math.cos(6 * t)); return [x + r * Math.cos(t), y + r * Math.sin(t)]; }), // inner width 0.72 of the outer one
-    cross: () => { const a = w / 2, b = Math.min(Math.max(0.35, w * 0.13), w * 0.3); const c = 0.6 * b; return [[a, -c], [a, c], [b, b], [c, a], [-c, a], [-b, b], [-a, c], [-a, -c], [-b, -b], [-c, -a], [c, -a], [b, -b]].map(([p, q]) => [x + p, y + q]); } }[s.drive];
-  return [...(HEAD_LINE ? [[ring(0), ring(HEAD_LINE)]] : []), ...(key ? [[key()]] : [])];
+    cross: () => { const a = w / 2, b = arms(w), c = 0.6 * b; return [[a, -c], [a, c], [b, b], [c, a], [-c, a], [-b, b], [-a, c], [-a, -c], [-b, -b], [-c, -a], [c, -a], [b, -b]].map(([p, q]) => [x + p, y + q]); },
+    pozi: () => { // a cross with four short strokes between its arms
+      const a = w / 2, c = 0.6 * arms(w), h = 0.2, t = 0.36 * w, v = c + h * Math.SQRT2, p = (t + h) / Math.SQRT2, q = (t - h) / Math.SQRT2, part = [[a, -c], [a, c], ...(p > v + 0.05 ? [[v, c], [p, q], [q, p], [c, v]] : [[c, c]])];
+      return [0, 1, 2, 3].flatMap((n) => part.map(([g, k]) => [[g, k], [-k, g], [-g, -k], [k, -g]][n])).map(([g, k]) => [x + g, y + k]);
+    },
+    pentalobe: () => Array.from({ length: 80 }, (_, i) => { const t = (i * Math.PI) / 40, r = w * (0.42 + 0.08 * Math.cos(5 * t)); return [x - r * Math.sin(t), y + r * Math.cos(t)]; }), // a lobe on top
+    triwing: () => { // three arms from the middle, w = the circle round their ends
+      const c = Math.max(0.3, 0.085 * w), a = Math.sqrt((w * w) / 4 - c * c), k = c / Math.sin(Math.PI / 3); return [0, 1, 2].flatMap((n) => { const t = (n * 2 * Math.PI) / 3, q = Math.PI / 3; return [[c, a], [-c, a], [-k * Math.sin(q), k * Math.cos(q)]].map(([g, h]) => [x + g * Math.cos(t) - h * Math.sin(t), y + g * Math.sin(t) + h * Math.cos(t)]); });
+    },
+    triangle: () => ngon(x, y, (2 * w) / 3, 3, Math.PI / 2), // w = from a side to the corner opposite
+    }, pin = { hexpin: 0.2, torxpin: 0.16 }[s.drive]; // half the width of the pin, drawn by eye
+  if (s.drive === "spanner") { const d = spannerHole(w), c = (w - d) / 2; if (full) return [[ring(0), circle(x - c, y, d / 2), circle(x + c, y, d / 2)]]; return [...(HEAD_LINE ? [[ring(0), ring(HEAD_LINE)]] : []), [circle(x - c, y, d / 2)], [circle(x + c, y, d / 2)]]; }
+  const tool = key[pin ? s.drive.slice(0, -3) : s.drive]; if (tool && full) return [[ring(0), tool()], ...(pin ? [[circle(x, y, pin * w)]] : [])];
+  return [...(HEAD_LINE ? [[ring(0), ring(HEAD_LINE)]] : []), ...(tool ? [[tool(), ...(pin ? [circle(x, y, pin * w)] : [])]] : [])];
 }
 /** stands: on a corner, so that it is as wide as its flats and a ruler below it reads that size. */
 export const nut = (s, x, y, floor = -99, stands = true) => { const R = s.flats / Math.sqrt(3), c = x + (stands ? s.flats / 2 : R); return [cutBelow(ngon(c, y, R, 6, stands ? Math.PI / 6 : 0), floor), circle(c, y, s.hole / 2)]; };
@@ -159,7 +183,7 @@ export function drawLabel(item, height, width = LABEL.width) {
   if (lost && item.show !== "drawing") notes.push(`Not in the font, left out: ${lost}`);
   const shorten = (max) => { const full = text; while (text && textWidth(text, TEXT) > max + E) text = text.slice(0, -1).trimEnd(); if (text !== full) { cut = true; lose("text cut", `Too long: "${full.slice(text.length).trim()}" is left out.`); } };
   const keyed = kind === "screw" && s.drive !== "none" && s.shape !== "none" && item.front !== false, asked = kind === "screw" && item.front !== false && !(keyed && item.front === "hole"); // asked: the whole head from the front. keyed: there is a tool hole to show, with or without the head
-  const size = (whole) => { const b = bounds(headFront(s, 0, 0, whole)); return [b[2] - b[0], b[3] - b[1]]; }, holeGaps = keyed && s.drive === "cross" ? [3, 2] : [2]; // a cross close to a number reads as a plus
+  const size = (whole) => { const b = bounds(headFront(s, 0, 0, whole)); return [b[2] - b[0], b[3] - b[1]]; }, holeGaps = keyed && ["cross", "pozi", "combo", "triwing", "spanner"].includes(s.drive) ? [3, 2] : [2]; // a cross close to a number reads as a plus, two holes as a colon
   /** A place for the front view at the right: beside the words, else in the middle, else high. boxes = what is drawn already, the line of a size first and its end strokes after it. */
   const seat = (whole, boxes, words, right = W) => {
     const [w, h] = size(whole);
@@ -295,7 +319,8 @@ class Mesh {
   wall(ring, z0, z1) { ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], a = this.point(...p, z0), b = this.point(...q, z0), c = this.point(...q, z1), d = this.point(...p, z1); this.t.push([a, b, c], [a, c, d]); }); }
   /** Flat face with holes, seen from above or from below. */
   face(rings, z, up) {
-    const pts = rings.flat(), holes = []; let n = rings[0].length;
+    const pts = rings.flat().map((p) => p.map(snap)), holes = []; // the same points as in the walls: 0.9 and 0.8999999 are one line
+    let n = rings[0].length;
     for (const r of rings.slice(1)) { holes.push(n); n += r.length; }
     // earcut turns all triangles the same way: look at the whole face, a flat sliver alone has no clear direction
     const tris = closeGaps(pts, rings, triples(earcut(pts.flat(), holes))), ccw = tris.reduce((s, t) => s + area(t.map((i) => pts[i])), 0) > 0;

@@ -1,22 +1,23 @@
 // The tool hole that was chosen is on the label: with the head, or alone where the head has no room. And length and width as lines
 import test from "node:test"; import assert from "node:assert/strict";
-import { USES, NAILS, THREADS } from "../site/fasteners.js"; import { SIDES, check, full, readJson, toItem } from "../site/spec.js"; import { drawLabel } from "../site/label.js"; import { box, near, make, sound, gap } from "./help.mjs";
+import { USES, NAILS, THREADS, USUAL, EYE } from "../site/fasteners.js"; import { SIDES, check, full, readJson, toItem } from "../site/spec.js"; import { drawLabel } from "../site/label.js"; import { box, holeRings, holeWidth, near, make, sound, gap } from "./help.mjs";
 const SCREWS = Object.entries(USES).flatMap(([use, u]) => Object.entries(u.heads).flatMap(([head, h]) => Object.entries(h.drives).flatMap(([drive, n]) => Object.keys(n.sizes).map((t) => ({ type: "screw", ...(use === "metal" ? { thread: `M${t}` } : { use, diameter: +t }), head, drive })))));
+const isUsual = (s) => [USUAL, EYE].includes(USES[s.use ?? "metal"].heads[s.head].drives[s.drive].norm); // same heads as the standard ones: two lengths are enough
 const LENGTHS = [8, 12, 16, 20, 25, 30, 34, 50], says = (l, r) => l.notes.some((n) => r.test(n)), all = (list) => box(list.flatMap((s) => s[0]));
 for (const h of [9, 11, 16]) for (const front of [true, "hole"]) test(`every tool hole, label ${h}, front ${front}`, () => {
   let missing = 0, n = 0;
-  for (const s of SCREWS) for (const length of LENGTHS) for (const side of Object.keys(SIDES)) { const spec = { ...s, length, side, front }, name = `${JSON.stringify(spec)} ${h}`; if (check(spec).length) continue;
+  for (const s of SCREWS) for (const length of isUsual(s) ? [12, 25] : LENGTHS) for (const side of Object.keys(SIDES)) { const spec = { ...s, length, side, front }, name = `${JSON.stringify(spec)} ${h}`; if (check(spec).length) continue;
     const l = make(spec, h), f = full(spec), alone = front === "hole" || l.alone; for (const p of l.front) for (const q of l.side) assert.ok(gap(p[0], q[0]) >= 0.45, `${name} ${gap(p[0], q[0])}`);
     if (length === 20 || (h === 11 && length === 34)) sound(l, name); if (s.drive === "none") continue; n++; const cut = l.losses.map((x) => x.word);
     if (!l.front.length) { if (l.cut || !["shape", "outline"].includes(l.mode)) missing++; /* a whole part goes before its tool hole */ if (process.env.SHOW) console.log(name, l.notes.join(" | ")); assert.ok(cut.includes("no tool hole"), name); continue; } assert.ok(!cut.includes("no tool hole"), name);
-    const hole = box(alone ? l.front[0][0] : l.front.at(-1)[0]); if (!["slot", "hex"].includes(s.drive)) near(hole[1] - hole[0], f.driveWidth, 0.06); if (alone) assert.equal(l.front.length, 1, name); // at real size, without the head
+    if (!["slot", "combo", "hex", "hexpin"].includes(s.drive)) near(holeWidth(s.drive, holeRings({ ...l, alone })), f.driveWidth, 0.06); if (alone && s.drive !== "spanner") assert.equal(l.front.length, 1, name); // at real size, without the head
     if (l.mode === "lines") { const b = all(l.side); near(b[3] - b[2], f.shank); if (!cut.includes("shortened")) near(b[1] - b[0], length); assert.equal(cut.includes("shortened"), length > 34.4, name); }
   }
   assert.ok(missing / n < (h === 9 ? 0.12 : h === 11 ? 0.025 : 0.005), `${missing} of ${n} without the tool hole`);
 });
 test("length and width of nails and thin parts, words of every kind", () => {
   for (const [head, k] of Object.entries(NAILS)) for (const diameter of k.common) for (const length of [20, 30, 60]) for (const h of [9, 11, 16]) { const l = make({ type: "nail", head, diameter, length, side: "lines" }, h); sound(l, `${head} ${diameter}x${length} ${h}`); if (l.mode === "lines") { const b = all(l.side); near(b[3] - b[2], diameter); } }
-  for (const text of ["Big (jig), Q", "\u00c9crou, \u00c7", "Q", "A long text for a hook"]) for (const t of THREADS) for (const length of [6, 33]) for (const side of ["shape", "lines", "length", "none"]) for (const front of [true, "hole"]) for (const h of [9, 11.15]) { const l = make({ type: "screw", thread: `M${t}`, length, side, front, text }, h); sound(l, `${text} M${t}x${length} ${side} ${front} ${h}`); }
+  for (const text of ["Big (jig), Q", "\u00c9crou, \u00c7", "Q", "A long text for a hook"]) for (const t of THREADS) for (const length of [6, 33]) for (const side of ["shape", "lines", "length", "none"]) for (const front of [true, "hole"]) for (const h of [9, 11.15]) { const l = make({ type: "screw", thread: `M${t}`, ...(t < 1.4 ? { head: "cheese" } : {}), length, side, front, text }, h); sound(l, `${text} M${t}x${length} ${side} ${front} ${h}`); }
 });
 test("wrong and old values of front", () => {
   assert.match(readJson('[{"type":"screw","thread":"M3","length":20,"front":"ring"}]').errors.join(), /front: must be one of true, false, hole/);

@@ -7,7 +7,7 @@ for (const h of [9, 11, 11.15, 16, 30]) test(`pictures left out and no head, lab
     const rod = make({ type: "screw", thread, length, head: "none" }, h), b = box(rod.side[0][0]), d = +thread.slice(1); sound(rod, `rod ${thread}x${length} ${h}`); near(b[3] - b[2], d); if (!rod.cut) near(b[1] - b[0], length); assert.equal(rod.front.length, 0); assert.ok(!rod.notes.some((n) => /No room for the (whole|head|tool)/.test(n)));
     for (const { head, drive, sizes } of ALL) { if (!sizes[d]) continue; const spec = { type: "screw", thread, length, head, drive }, name = `${JSON.stringify(spec)} ${h}`;
       const bar = make({ ...spec, front: false }, h); sound(bar, name); assert.equal(bar.front.length, 0); assert.ok(!bar.notes.some((n) => /No room for the (whole|head|tool)/.test(n)), name);
-      const face = make({ ...spec, side: false }, h); sound(face, name); assert.equal(face.side.length, 0); if (face.front.length && !face.alone) { const o = box(face.front[0][0]); near(o[3] - o[2], sizes[d][0], 0.02); } else assert.match(face.notes.join(), /No room for the (whole head|head|tool)/);
+      const face = make({ ...spec, side: false }, h); sound(face, name); assert.equal(face.side.length, 0); if (face.front.length && !face.alone) { const o = box(face.front.flatMap((p) => p[0])); near(o[3] - o[2], sizes[d][0], 0.02); } else assert.match(face.notes.join(), /No room for the (whole head|head|tool)/);
       const text = make({ ...spec, side: false, front: false }, h); assert.deepEqual([text.side.length, text.front.length, text.notes.length], [0, 0, 0]); }
   }
 });

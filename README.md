@@ -7,17 +7,23 @@ Choose screws, nails, nuts and washers, or give your own sizes, and download pri
 ![The page](docs/preview.jpg)
 
 - Label shape: [Cullenect Labels](https://github.com/CullenJWebb/Cullenect-Labels) v2 by Cullen J Webb (MIT), 36 x 11 x 1.2 mm.
-- Round the big label a coloured line shows where each size is measured, the same line stands in the table of sizes. Widths stand on the ruler, to read them there. The lines are not printed.
+- Round the big label a coloured line shows where each size is measured, and the same line stands in the table of sizes. Widths are marked on the ruler. The lines are not printed.
 - Label size: 36, 78, 120 or 162 mm wide, for bins of 1 to 4 units (42 x units - 6), or any width from 15 to 170 mm. 11 mm high, or any height from 9 to 30 mm. 11.15 mm is offered for a firmer hold: the ribs of the slot stand 10.9 mm apart, so they grip a slightly higher label more.
 - For bins with another slot: thickness of the label, and depth, height and place of the groove that clicks behind the ribs.
-- Threads M2 to M6. Screw heads: socket cap (hex ISO 4762, Torx ISO 14579), button (ISO 7380-1, from M3), pan (Phillips ISO 7045, Torx ISO 14583, slot ISO 1580), countersunk (hex ISO 10642, Phillips ISO 7046-1, Torx ISO 14581, slot ISO 2009), cheese (slot ISO 1207), hex (ISO 4017). Nuts (ISO 4032), washers (ISO 7089), and plain text.
-- Screws for wood (3 to 6 mm: Torx chipboard screws, Phillips DIN 7997 from 2.5) and drywall (3.5 to 4.8 mm, DIN 18182-2), with a pointed tip.
+- Threads M1 to M6. Screw heads: socket cap (hex ISO 4762, Torx ISO 14579), button (ISO 7380-1, from M3), pan (Phillips and Pozidriv ISO 7045, Torx ISO 14583, slot ISO 1580), countersunk (hex ISO 10642, Phillips and Pozidriv ISO 7046-1, Torx ISO 14581, slot ISO 2009), cheese (slot ISO 1207, Torx ISO 14580, hex DIN 7984), hex (ISO 4017). Nuts (ISO 4032), washers (ISO 7089, from M1.6), and plain text.
+- Small screws of electronics: slot from M1 (DIN 84, DIN 963), hex socket from M1.4 (DIN 912), Phillips and Pozidriv from M1.6. By eye: Phillips below M1.6, Torx and Pentalobe up to M1.6. Heads below 3.7 mm are drawn full, with the hole left open: they have no room for an outline.
+- Screws for wood, 2.5 to 6 mm: countersunk (Torx chipboard screws from 3 mm, Phillips and Pozidriv DIN 7997, slot DIN 97), round (Phillips and Pozidriv DIN 7996, slot DIN 96), hex coach screws from 4 mm (DIN 571). Drywall screws, 3.5 to 4.8 mm (DIN 18182-2). All with a pointed tip.
+- Tool holes that are sold on a head, but for which no size of a standard was found, marked "Usual size" in the menu: Phillips + slot, square (Robertson), security hex and security Torx with their pin, and others. They have the size of the usual tool for this diameter. Their pin is drawn by eye.
+- Special tool holes: triangle, Tri-wing, Pentalobe and snake eye. No source gives their size for a thread: they have the width of a tool that is sold and suits the head, marked "Size by eye".
+- Tool size: another tool than the usual one, such as T8 in an M3 head. For Torx, hex, square, Pentalobe and triangle the name of the tool gives the width of the hole. "More info" shows them all.
+- The menu of tool holes has a search field: "robertson", "T20", "allen" and "ISO 7045" find what they should.
 - Nails: flat head and lost head (EN 10230-1), large head for roofing felt, and drywall nails (DIN 18182-2).
 - One part in several lengths at once: tick the lengths, one label is made for each. Those already in the list are not added twice.
 - Side view: automatic (the full shape, or lines where it has no room), always the full shape, the head as an outline with a line for the shank (the stroke at its end is as high as the shank is thick), thin lines for length and width (the width is the letter I at the head, the length goes from its left end to the last stroke), or nothing. Front view: automatic (the head and its tool hole, or the hole only where the head has no room), the tool hole only, or nothing. The menus say what automatic drew. A screw can also have no head.
 - The gear above the form: text and drawing, the text alone (written for you, as in M3 washer), or the drawing alone. For every kind of part, one label or all of them.
-- Custom sizes for parts that are not standard, with a drawing that shows what to measure. Tool holes: hex, Torx, Phillips, square, slot or none.
+- Custom sizes for parts that are not standard, with a drawing that shows what to measure. Every tool hole of the page can be chosen there, and the label can have its own text.
 - The list as text, one label per line, to change, add or delete lines by hand: `M3x6, 8, 10`, `4x40 wood`. The labels follow at once. What words cannot say stands in brackets with the names of the JSON, as in `M3x20 button [side lines, headWidth 7]`. Shop names (SHCS, button head cap screw), standard numbers (DIN 912, ISO 7380), cells from a spreadsheet and numbers of pieces are understood too. JSON pasted there becomes lines, for scripts and AI agents, see below. "Copy list" copies these lines, to keep them or to share them: pasted back into the box, they make the same labels. The label size is not in them, it is in the JSON.
+- The labels stand side by side or in a list.
 - Undo for every change, also for "Clear all". The list is kept in the browser.
 - Files: 3MF for Bambu Studio and OrcaSlicer (filament 1 = label, filament 2 = writing), and STL files for other slicers. More labels than one plate holds give a zip with one file for each plate.
 - The front view is always to the right of the text. Where the whole head has no room, the tool hole is drawn alone, still at its real size. If even that does not fit, the page says so: use lines for the side view, or a higher label.
@@ -50,7 +56,13 @@ Then open http://localhost:8137.
 }
 ```
 
-A thread, or a diameter for nails, wood and drywall screws, sets every size from the standard. A size that is given replaces it. Wrong entries are named one by one, such as `labels[2].head: must be one of cap, button, pan, countersunk, cheese, hex, bugle, none`. The button "Copy the guide" copies all keys and limits as text. They live in `KEYS` in `site/spec.js`. `labelWidth` and `clip` are optional: `"labelWidth": 78, "clip": { "thickness": 1.2, "grooveDepth": 0.2, "grooveHeight": 0.6, "grooveFromBack": 0.2 }`. `side` is `shape`, `outline`, `lines`, `length`, `width` or `none`; `front` is `true`, `"hole"` or `false`.
+A thread, or a diameter for nails, wood and drywall screws, sets every size from the standard. A size that is given replaces it. Wrong entries are named one by one, such as `labels[2].head: must be one of cap, button, pan, countersunk, cheese, hex, round, bugle, none`. The button "Copy the guide" copies all keys and limits as text. They live in `KEYS` in `site/spec.js`. `labelWidth` and `clip` are optional: `"labelWidth": 78, "clip": { "thickness": 1.2, "grooveDepth": 0.2, "grooveHeight": 0.6, "grooveFromBack": 0.2 }`. `side` is `shape`, `outline`, `lines`, `length`, `width` or `none`; `front` is `true`, `"hole"` or `false`.
+
+## For AI agents and scripts
+
+[`llms.txt`](https://samhardi.github.io/normtag/llms.txt) says how to use the page, with every key, limit and size. It is written from the code by `node tools/build_guide.mjs`, a test checks that it is up to date.
+
+A link can carry a list: `https://samhardi.github.io/normtag/#list=` followed by the list, as text or JSON, encoded as in `encodeURIComponent`. The page opens with these labels, ready to download. What stands behind `#` is not sent to the server. The list takes the place of the one that was there, Undo brings that back.
 
 ## Files
 

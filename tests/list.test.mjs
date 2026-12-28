@@ -1,6 +1,6 @@
 // What people paste: lists with words at the end, commas in numbers, other names. And parts that stand whole beside the text.
 import test from "node:test"; import assert from "node:assert/strict";
-import { check, describe, fromText, listSpecs, looksCounted, readJson, standard, toItem } from "../site/spec.js"; import { drawLabel, plateMax, ways } from "../site/label.js"; import { byPlate, make3mf, makeStl } from "../site/files.js";
+import { check, describe, fromText, listSpecs, hasPieces, looksCounted, readJson, standard, toItem, writeJson } from "../site/spec.js"; import { drawLabel, plateMax, ways } from "../site/label.js"; import { byPlate, make3mf, makeStl } from "../site/files.js";
 import { USES } from "../site/fasteners.js"; import { box, near } from "./help.mjs";
 const says = (text) => listSpecs(text).map((s) => (s.type === "text" ? `"${s.text}"` : [toItem(s).text, ...(s.type === "screw" || s.type === "nail" ? [s.use ?? s.head] : []), ...(s.drive ? [s.drive] : [])].join(" "))).join(", ");
 const loose = (text) => toItem(fromText(text)).notes.length > 0;
@@ -25,7 +25,7 @@ test("other names for heads and tool holes, marks of a list", () => {
   assert.equal(says("2x40 flat head nail"), "2x40 flat");
 });
 test("a text that looks like a part says why it has no drawing", () => {
-  for (const t of ["M3", "4x40", "M3x6 foo", "M8x30", "M3x20 button slot", "20 countersunk"]) assert.ok(loose(t), t); for (const t of ["Spare parts", "M3 heat insert", "12", "Nuts"]) assert.ok(!loose(t), t);
+  for (const t of ["M3", "4x40", "M3x6 foo", "M8x30", "M3x20 button slot", "20 countersunk", "M3 heat insert", "M4 nyloc nut", "M3x8 pan torx T30", "M4x10 DIN 965"]) assert.ok(loose(t), t); for (const t of ["Spare parts", "M3 tools", "12", "Nuts"]) assert.ok(!loose(t), t);
   assert.match(toItem(fromText("M3x6 foo")).notes[0], /"foo"/);
 });
 test("every M4 on a wide label and the short ones on the usual label are whole", () => {
@@ -89,4 +89,21 @@ test("a head without room from the front: the hole alone, and the width that sho
   const spec = { type: "screw", use: "wood", diameter: 4, length: 30, head: "countersunk", drive: "cross" }, at = (side, w) => drawLabel(toItem({ ...spec, side }), 11, w);
   for (const side of ["auto", "shape", "lines"]) { assert.ok(at(side, 36).alone); assert.equal(ways(toItem({ ...spec, side }), 11).width, 78); const wide = at(side, 78); assert.ok(!wide.alone && wide.front.length > 1); }
   assert.deepEqual(ways(toItem({ ...spec, length: 12 }), 11), {}); assert.equal(ways(toItem({ ...spec, side: "lines", front: "hole" }), 11).width, undefined);
+});
+
+test("brackets and marks of JSON in an ordinary line do not take the place of the list", () => {
+  for (const line of ['Box ["A"]', "Box {{", 'Bin [text "C:\\Parts"]', "a ```b``` c"]) {
+    const { labels, errors } = readJson(`M3x12\nM4 nut\n${line}`); assert.deepEqual(errors, []); assert.deepEqual(labels.map((l) => l.text ?? l.type), ["screw", "nut", line]);
+    assert.deepEqual(readJson(writeJson(labels)).labels, labels);
+  }
+  assert.equal(readJson('Here it is: {"labels": ["M3x12"]} Enjoy').labels.length, 1); assert.equal(readJson('Sure:\n["M3x12", "M4 nut"]\nbye').labels.length, 2);
+});
+
+test("numbers of pieces are left out, and the page can say so", () => {
+  for (const [line, part] of [["M3 nut x10", "nut"], ["M3 nut (10)", "nut"], ["M4 washer x 20", "washer"], ["M4x16 (10 pcs)", "screw"], ["3 x M4x12", "screw"]]) { const { labels } = readJson(line); assert.deepEqual(labels.map((l) => l.type), [part], line); assert.ok(hasPieces(line), line); }
+  for (const line of ["M3x12", "M3x6, 8, 10", "M3 nut", "Drawer (3)", "M3x8 pan TA20", "4x40 wood"]) assert.ok(!hasPieces(line), line);
+});
+
+test("a length that is too long or too short is named as such", () => {
+  for (const t of ["M3x250", "M3x1"]) assert.match(toItem(readJson(t).labels[0]).notes[0], /^Lengths go from 2/);
 });

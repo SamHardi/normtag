@@ -14,6 +14,6 @@ test("lengths shorter than the head are left out", () => {
   const nail = { type: "nail", diameter: 5, head: "lost" }; assert.deepEqual(inLengths(nail, [2, 100], []).fit, [100]);
 });
 test("every kind of part gives labels without a mistake", () => {
-  const metal = Object.entries(HEADS).flatMap(([head, h]) => Object.keys(h.drives).map((drive) => ({ type: "screw", thread: "M4", head, drive }))), wood = Object.keys(USES.wood.heads.countersunk.drives).map((drive) => ({ type: "screw", use: "wood", diameter: 4, head: "countersunk", drive })), nails = Object.entries(NAILS).map(([head, n]) => ({ type: "nail", diameter: n.common[0], head }));
+  const metal = Object.entries(HEADS).flatMap(([head, h]) => Object.keys(h.drives).filter((drive) => h.drives[drive].sizes[4]).map((drive) => ({ type: "screw", thread: "M4", head, drive }))), wood = Object.keys(USES.wood.heads.countersunk.drives).map((drive) => ({ type: "screw", use: "wood", diameter: 4, head: "countersunk", drive })), nails = Object.entries(NAILS).map(([head, n]) => ({ type: "nail", diameter: n.common[0], head }));
   for (const part of [...metal, ...wood, ...nails]) { const { add } = inLengths(part, [20, 30, 40], []); assert.equal(add.length, 3); for (const s of add) assert.deepEqual(check(s), [], describe(s)); }
 });
