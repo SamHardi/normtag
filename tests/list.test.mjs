@@ -114,5 +114,7 @@ test("the list can be sorted by type, diameter or length, and equal labels keep 
   assert.deepEqual(says("diameter").slice(0, 9), ["M1.6x5 pan", "2.4x30 nail", "M3x8", "M3x20", "M3x8 torx", "3x40 wood", "M4x8 button", "M4 nut", "M4 washer"]);
   assert.deepEqual(says("length").slice(0, 7), ["M1.6x5 pan", "M3x8", "M3x8 torx", "M4x8 button", "M3x20", "2.4x30 nail", "3x40 wood"]);
   assert.deepEqual(list, before); for (const o of Object.keys(ORDERS)) { const once = sorted(list, o); assert.equal(once.length, list.length); assert.deepEqual(sorted(once, o), once); }
+  assert.deepEqual(says("-length").slice(0, 3), ["3x40 wood", "2.4x30 nail", "M3x20"]); assert.deepEqual(says("-length").slice(-5).sort(), says("length").slice(-5).sort()); // what has no length stays last
+  assert.equal(says("-diameter")[0].slice(0, 2), "M4"); assert.equal(says("-type").at(-1), "M3x8");
   const twins = [{ type: "nut", thread: "M4", text: "B" }, { type: "nut", thread: "M4", text: "A" }]; assert.deepEqual(sorted(twins, "type"), twins);
 });

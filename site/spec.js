@@ -97,15 +97,16 @@ export function autoText(spec) {
   return pointed(spec) ? `${name}x${f.length}` : spec.type === "text" ? "" : `${name} ${spec.type}`;
 }
 const TYPES = ["screw", "nail", "nut", "washer", "text"], KINDS = Object.keys(USES), SHOWN = [...Object.keys(HEADS), ...KINDS.flatMap((k) => Object.keys(USES[k].heads ?? {})), ...Object.keys(NAILS)];
-/** The orders the list can be put in. */
+/** What the list can be sorted by. */
 export const ORDERS = { type: "type", diameter: "diameter", length: "length" };
-/** The same labels in order. What is equal stays as it was, what has no size comes last. */
+/** The same labels in order: "length" from small to large, "-length" from large to small. What is equal stays as it was, what has no size comes last. */
 export function sorted(labels, order) {
+  const down = order[0] === "-" ? -1 : 1, by = order.slice(down < 0 ? 1 : 0);
   const keys = (l) => {
     const f = full(l), words = l.type === "text", wide = words ? Infinity : pointed(l) ? f.shank : SIZES[size(l.thread)]?.d ?? f.hole, long = f.length ?? Infinity, kind = [TYPES.indexOf(l.type), l.type === "screw" ? KINDS.indexOf(l.use ?? "metal") : 0, SHOWN.indexOf(f.head)], tool = Object.keys(DRIVES).indexOf(f.drive);
-    return { type: [...kind, wide, tool, long], diameter: [wide, ...kind, tool, long], length: [long, wide, ...kind, tool] }[order];
+    return { type: [...kind, wide, tool, long], diameter: [wide, ...kind, tool, long], length: [long, wide, ...kind, tool] }[by];
   };
-  return labels.map((l) => [l, keys(l)]).sort(([a, x], [b, y]) => { const i = x.findIndex((v, n) => v !== y[n]); return i >= 0 ? (x[i] < y[i] ? -1 : 1) : a.type === "text" ? a.text.localeCompare(b.text, "en", { numeric: true }) : 0; }).map(([l]) => l);
+  return labels.map((l) => [l, keys(l)]).sort(([a, x], [b, y]) => { const i = x.findIndex((v, n) => v !== y[n]); return i >= 0 ? (x[i] < y[i] ? -1 : 1) * (x[i] === Infinity || y[i] === Infinity ? 1 : down) : a.type === "text" ? a.text.localeCompare(b.text, "en", { numeric: true }) * down : 0; }).map(([l]) => l);
 }
 /** Why a text that looks like a part has no drawing. */
 function unread(text) {
