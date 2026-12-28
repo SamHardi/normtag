@@ -26,8 +26,10 @@ function badness(m) {
   for (let y = 1; y < n; y++) for (let x = 1; x < n; x++) if (m[y][x] === m[y][x - 1] && m[y][x] === m[y - 1][x] && m[y][x] === m[y - 1][x - 1]) bad += 3;
   return bad + 10 * Math.floor(Math.abs((20 * m.flat().filter(Boolean).length) / (n * n) - 10));
 }
+const known = new Map(), kept = (key, make) => { if (!known.has(key)) { if (known.size > 400) known.clear(); known.set(key, make()); } return known.get(key); }; // a label is drawn many times while its size is looked for
 /** The squares of a QR code: rows of true (black) and false. The smallest one that holds the text, with as much correction as it has room for. */
-export function qr(text) {
+export const qr = (text) => kept(text, () => encoded(text));
+function encoded(text) {
   const bytes = utf8.encode(text), v = TOTAL.findIndex((_, i) => room(i + 1, "L") - lead(i + 1) >= bytes.length) + 1; if (!v) throw new Error("too long for a QR code");
   const level = LEVELS.findLast((l) => room(v, l) - lead(v) >= bytes.length), n = 17 + 4 * v, most = room(v, level);
   const bits = []; const put = (value, long) => { for (let i = long - 1; i >= 0; i--) bits.push((value >> i) & 1); };
@@ -54,8 +56,9 @@ export function qr(text) {
   return best;
 }
 /** The black squares as shapes: what touches along a side is one shape. Where two of them meet only at a corner the corner is cut by a hair, or a solid would have an edge with four faces. x, y = the upper left corner. */
-export function squares(m, unit, x, y) {
-  const n = m.length, black = (i, j) => Boolean(m[j]?.[i]), from = new Map(), loops = [], cut = 0.05; // from: corner -> where its edges go, with the black at their left when y points down
+export const squares = (m, unit, x, y) => kept(m, () => outlines(m)).map((rings) => rings.map((r) => r.map(([a, b]) => [x + a * unit, y - b * unit])));
+function outlines(m) {
+  const n = m.length, black = (i, j) => Boolean(m[j]?.[i]), from = new Map(), loops = [], hair = (a, b) => 0.04 + 0.02 * (((a * 7 + b * 13) % 11) / 11); /* not the same at every corner: many corners on one slanted line spoil the triangles of a solid */ // from: corner -> where its edges go, with the black at their left when y points down
   const add = (a, b, c, d) => { const k = `${a} ${b}`; from.set(k, [...(from.get(k) ?? []), [c, d]]); };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (black(i, j)) { if (!black(i, j - 1)) add(i + 1, j, i, j); if (!black(i - 1, j)) add(i, j, i, j + 1); if (!black(i, j + 1)) add(i, j + 1, i + 1, j + 1); if (!black(i + 1, j)) add(i + 1, j + 1, i + 1, j); }
   while (from.size) {
@@ -66,11 +69,11 @@ export function squares(m, unit, x, y) {
       loop.push({ at, was: way, now, twice }); if (!all.length) from.delete(k); way = now; at = next;
     } while (at[0] !== start[0] || at[1] !== start[1] || (from.get(start.join(" ")) && loop[0].twice && way[0] * loop[0].now[1] - way[1] * loop[0].now[0] >= 0));
     loop[0].was = way; const turns = loop.filter((p) => p.was[0] !== p.now[0] || p.was[1] !== p.now[1]);
-    loops.push(turns.flatMap(({ at: [a, b], was, now, twice }) => (twice ? [[a - was[0] * cut, b - was[1] * cut], [a + now[0] * cut, b + now[1] * cut]] : [[a, b]])).map(([a, b]) => [x + a * unit, y - b * unit]));
+    loops.push(turns.flatMap(({ at: [a, b], was, now, twice }) => { const cut = hair(a, b); return twice ? [[a - was[0] * cut, b - was[1] * cut], [a + now[0] * cut, b + now[1] * cut]] : [[a, b]]; }));
   }
   const area = (r) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2, holds = ([a, b], r) => r.reduce((c, [ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return ay > b !== by > b && a < ax + ((b - ay) * (bx - ax)) / (by - ay) ? !c : c; }, false);
-  const all = loops.map((r) => ({ r, a: area(r) })), out = all.filter((l) => l.a > 0).map((l) => ({ ...l, holes: [] })).sort((p, q) => p.a - q.a);
-  for (const { r, a } of all) if (a < 0) out.find((o) => o.a > -a && holds(r[0], o.r)).holes.push(r);
+  const all = loops.map((r) => ({ r, a: area(r) })), out = all.filter((l) => l.a < 0).map((l) => ({ ...l, holes: [] })).sort((p, q) => q.a - p.a);
+  for (const { r, a } of all) if (a > 0) out.find((o) => -o.a > a && holds(r[0], o.r)).holes.push(r);
   return out.map((o) => [o.r, ...o.holes]);
 }
 

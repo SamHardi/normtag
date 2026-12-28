@@ -558,7 +558,7 @@ function preview() {
 
   const spec = read(), norm = own ? standard(base()) : {}, gap = own && owned().find(([k]) => $(`own-${k}`).value === "" && (norm[k] === undefined || !spec[by(spec)]));
   const none = lots && !ticked().fit.length, bad = gap ? [[gap[0], ""]] : check(spec); faulty = bad.length > 0; tally();
-  const wrong = none ? "Choose at least one length." : gap ? `Enter the ${gap[1].toLowerCase()}.` : !bad.length ? "" : t === "text" && !spec.text ? "Type the text for the label." : `${nameOf(bad[0][0]) ?? upper(bad[0][0])} ${bad[0][1]}.`;
+  const wrong = none ? "Choose at least one length." : gap ? `Enter the ${gap[1].toLowerCase()}.` : !bad.length ? "" : t === "text" && !spec.text && bad[0][0] === "text" ? "Type the text for the label." : `${nameOf(bad[0][0]) ?? upper(bad[0][0])} ${bad[0][1]}.`;
   if ($("wrong").textContent !== wrong) $("wrong").textContent = wrong;
   for (const i of document.querySelectorAll("#own input")) i.setAttribute("aria-invalid", bad.some(([k]) => i.id === `own-${k}`));
   $("other").setAttribute("aria-invalid", !own && !lots && bad.some(([k]) => k === "length")); const codeBad = bad.some(([k]) => k === "codeText" || k === "code"); $("code-text").setAttribute("aria-invalid", codeBad); $("words").setAttribute("aria-invalid", t === "text" && faulty && !codeBad); showCode(faulty ? null : spec); if (t !== "text") $("own-text").placeholder = faulty ? "" : autoText({ ...spec, text: undefined });
@@ -584,8 +584,8 @@ function showCode(spec) {
 const tenths = (v) => Math.round(v * 100) / 100;
 /** How high the letters are: as automatic makes them, or the same on several labels. */
 function lettersMenu(spec) {
-  const free = spec && draw({ ...spec, letters: undefined }), most = spec && draw({ ...spec, letters: LETTERS.max }), room = !spec ? LETTERS.max : most.smaller ?? most.letters ?? LETTERS.max, tenth = (n) => Math.floor(n * 10 + 1e-6) / 10;
-  setLetters([{ value: "auto", name: "Automatic", note: free?.letters ? `Now ${tenth(free.letters)} mm` : "" }, ...[...new Set([...HIGH, ...(style.letters ? [style.letters] : [])])].sort((a, b) => a - b).map((h) => ({ value: String(h), name: `${h} mm`, off: h > room + 0.05, note: h > room + 0.05 ? "No room" : h < 5 ? "Paper and tape" : "" }))], String(style.letters ?? "auto"));
+  const free = spec && draw({ ...spec, letters: undefined }), most = spec && draw({ ...spec, letters: LETTERS.max }), room = !spec ? LETTERS.max : most.smaller ?? most.letters ?? LETTERS.max, tenth = (n) => Math.floor(n * 10 + 1e-6) / 10, tooHigh = (h) => (spec?.code ? draw({ ...spec, letters: h }).losses.some((x) => !free.losses.some((y) => y.word === x.word)) : h > room + 0.05); // beside a code the room depends on both
+  setLetters([{ value: "auto", name: "Automatic", note: free?.letters ? `Now ${tenth(free.letters)} mm` : "" }, ...[...new Set([...HIGH, ...(style.letters ? [style.letters] : [])])].sort((a, b) => a - b).map((h) => ({ value: String(h), name: `${h} mm`, off: tooHigh(h), note: tooHigh(h) ? "No room" : h < 5 ? "Paper and tape" : "" }))], String(style.letters ?? "auto"));
   for (const i of document.querySelectorAll("[name=align]")) i.checked = i.value === (style.align ?? "center");
   $("letters-all").hidden = sample || !unlettered().length;
 }
@@ -604,7 +604,7 @@ function pop(on) { $("shows").hidden = !on; $("gear").setAttribute("aria-expande
 $("gear").addEventListener("click", (e) => { pop($("shows").hidden); if (!$("shows").hidden) $("shows").querySelector(":checked").focus({ focusVisible: e.detail === 0 }); });
 for (const i of document.querySelectorAll("[name=shows]")) i.addEventListener("change", () => { shows = i.value; typing = ""; if (answer) idle(); preview(); });
 $("shows-all").addEventListener("click", () => {
-  const n = unlike().length, bare = ({ show, ...l }) => l, put = (l) => { const o = { ...bare(l), ...content() }; if (check(o).length) { delete o.side; delete o.front; } return o; };
+  const n = unlike().length, bare = ({ show, ...l }) => l, { code, codeText, ...same } = content(), put = (l) => { const o = { ...bare(l), ...same }; /* each keeps its own code */ if (check(o).length) { delete o.side; delete o.front; } return o; };
   const next = labels.map((l) => (l.type === "text" || (l.show ?? "both") === shows ? l : put(l))); change(next, "the same content for all", `${count(n, "other label")} changed.${lose(losing(next))}`, offer); session++; preview(); $("shows").querySelector(":checked").focus();
 });
 document.addEventListener("pointerdown", (e) => { if (!$("shows").hidden && !e.target.closest("#shows, #gear")) pop(false); });

@@ -53,7 +53,15 @@ test("for a label maker every square is a whole number of dots", () => {
   }
 });
 test("solids with a code are closed", () => {
-  for (const [t, h, w] of [["M3x16 [code qr]", 30, 78], [`Router [code qr, ${LINK}]`, 30, 78], ["A-1 [code barcode]", 11, 78], [`text [code qr, codeText "${"x1".repeat(60)}"]`, 30, 60]]) for (const [name, m] of Object.entries(labelMeshes(label(t, h, w)))) {
+  for (const [t, h, w] of [["M3x16 [code qr]", 30, 78], [`Router [code qr, ${LINK}]`, 30, 78], ["A-1 [code barcode]", 11, 78], [`text [code qr, codeText "${"x1".repeat(60)}"]`, 30, 60], ['A [qr, codeText "https://example.com/1t5zy6f9"]', 30, 78], [`B8 @é % [qr, codeText "${"x".repeat(36)}"]`, 15, 78]]) for (const [name, m] of Object.entries(labelMeshes(label(t, h, w)))) {
     const edges = new Map(); for (const [a, b, c] of m.t) for (const [p, q] of [[a, b], [b, c], [c, a]]) edges.set(`${p} ${q}`, (edges.get(`${p} ${q}`) ?? 0) + 1); for (const [k, n] of edges) { assert.equal(n, 1, `${t} ${name}`); assert.ok(edges.has(k.split(" ").reverse().join(" ")), `${t} ${name}: open`); }
   }
+});
+test("a margin leaves bars of 4 mm at least, or no barcode", () => {
+  for (const h of [11, 15, 18, 30]) for (const margin of [0, 2, 4, 5.5, 6, 8, 10]) { const l = drawLabel(toItem(one("M3x16 [barcode]")), h, 78, margin); if (!l.code) { assert.match(l.losses[0].note, /No room for the barcode/); continue; } const y = l.art.at(-1).flat().map((p) => p[1]); assert.ok(l.art.at(-1)[0][2][1] - l.art.at(-1)[0][0][1] >= 4 && Math.min(...y) >= -h / 2 + margin - 1e-6 && Math.max(...y) <= h / 2 - margin + 1e-6, `${h} ${margin}`); }
+  assert.match(drawLabel(toItem(one("M3x16 [barcode]")), 11, 78, 5).losses[0].note, /smaller margin/);
+});
+test("small things a review found", () => {
+  assert.deepEqual(one('Pipe 5" [qr, codeText "x"]'), { type: "text", text: 'Pipe 5"', code: "qr", codeText: "x" }); assert.deepEqual(check({ type: "text", text: "a", code: "qr", codeText: "a\nb" }), [["codeText", "must be one line"]]); assert.equal(listSpecs("M3 nut, 100 pcs").length, 1);
+  for (const h of [24, 28]) for (const margin of [0, 4]) { const l = drawLabel(toItem(one("M3x16 [qr]")), h, 78, margin); assert.equal(l.code.unit >= UNIT.solid - 1e-6, h >= l.code.solid, `${h} ${margin}`); }
 });

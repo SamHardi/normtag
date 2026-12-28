@@ -11,7 +11,7 @@ const mm = (min, max, about) => ({ min, max, about });
 export const SIDES = { auto: "Automatic", shape: "Full shape", outline: "Head + lines", lines: "Lines", length: "Length only", width: "Width only", none: "None" };
 const PICTURES = { side: { about: "seen from the side: auto = the whole part, or lines where it has no room, or only the text where that would be cut, shape = always the whole part, cut where it has no room, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, cut where it has no room, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: auto", list: Object.keys(SIDES), also: [true, false] }, front: { about: "the head from the front: true = the head with its tool hole, and an automatic side view gives way to it, \"hole\" = only the tool hole, which needs less room, false = left out. Left out: automatic, the head, or only the tool hole where the head has no room", list: [true, false, "hole"] } };
 const LETTER = mm(LETTERS.min, LETTERS.max, "height of the capitals, where the label has only text. Left out: as large as there is room, 5 at least. Below 5 is for paper and tape: a 0.4 nozzle does not print it cleanly"), ALIGN = { about: "where the lines of a label with only text start. Left out: center", list: ["center", "left"] }, COPIES = { about: "how many of this label are made in the file for the 3D printer and on paper. Left out: 1", min: 1, max: 99, whole: true };
-const CODE = { code: { about: "a code at the right of the label, or a barcode below the rest from 15 mm high on: qr = a QR code, barcode = a Code 128. For paper and tape: a 0.4 nozzle needs squares of 0.8 mm, so a label of 23 mm or more. Left out: none", list: ["qr", "barcode"] }, codeText: { about: "what the code says, such as a link. Up to 200 signs for a QR code, up to 40 plain letters, digits and signs for a barcode. The shorter it is, the easier it reads. Left out: the text of the label", long: 200 } };
+const CODE = { code: { about: "a code at the right of the label, or a barcode below the rest from 15 mm high on: qr = a QR code, barcode = a Code 128. For paper and tape: a 0.4 nozzle needs squares of 0.8 mm, so a label of 24 mm or more. Left out: none", list: ["qr", "barcode"] }, codeText: { about: "what the code says, such as a link. Up to 200 signs for a QR code, up to 40 plain letters, digits and signs for a barcode. The shorter it is, the easier it reads. Left out: the text of the label", long: 200 } };
 const TEXT = { show: { about: "what is on the label: both = the text and the drawing, text = the text alone, drawing = the drawing alone. Left out: both", list: ["both", "text", "drawing"] }, text: { about: "what the label says. Left out: written for you, such as M3x20" }, letters: LETTER, align: ALIGN, copies: COPIES, ...CODE };
 /** A label of its own size, for a bin that is wider than the others. */
 const SIZED = { labelWidth: mm(WIDTH.min, WIDTH.max, "width of this label alone. Left out: the width of the whole list"), labelHeight: mm(HEIGHT.min, HEIGHT.max, "height of this label alone. Left out: the height of the whole list") };
@@ -68,6 +68,7 @@ export function check(spec) {
   }
   if (bad.length) return bad;
   if (spec.codeText !== undefined && !spec.code) return [["codeText", "is not used without a code"]];
+  if (/[\r\n]/.test(spec.codeText ?? "")) return [["codeText", "must be one line"]];
   if (spec.code) { const says = codeSays(spec), key = spec.codeText === undefined ? "code" : "codeText"; if (says && spec.code === "barcode" && !barcodeKnows(says)) return [[key, "can only have plain letters, digits and signs in a barcode, no accents. A QR code takes all"]]; if (says && spec.code === "barcode" && says.length > 40) return [[key, "must have 40 signs at most in a barcode"]]; if (says && new TextEncoder().encode(says).length > QR_MOST) return [[key, "is too long for a QR code"]]; }
   const f = full(spec), high = { button: 0.5, round: 0.5, pan: 1 }[f.head]; // higher ones are not round on top any more
   if (high && f.headHeight > f.headWidth * high) return [["headHeight", `must be ${Math.floor(f.headWidth * high * 10) / 10} mm at most for a ${f.head} head of ${f.headWidth} mm`]];
@@ -289,6 +290,7 @@ export function listSpecs(text) {
     const bits = cells(line).split(plainText(line) ? /;+/ : /[,;]+/).filter((s) => s.trim()).map(tidy);
     for (const [n, t] of bits.entries()) {
       if (run && new RegExp(`^\\d+ ?${PIECES}$`, "i").test(t)) continue;
+      if (ring && new RegExp(`^\\d+ ?${PIECES}$`, "i").test(t)) continue;
       if (/^\d+$/.test(t) && (ring || (run?.column && n === bits.length - 1))) { leftOut++; continue; }
       if (run?.spec && headOnly(t) && (!run.word || headOnly(run.word))) { const word = `${run.word} ${t}`.trim(), now = run.items.map(([, length]) => fromText(`${run.name}x${length} ${word}`)); if (now.every((s) => s.type !== "text")) { run.items.forEach(([i], k) => { out[i] = now[k]; }); run = { ...run, spec: now.at(-1), word, column: true }; continue; } } // "M3x8, button, torx": the words belong to the part
       const bare = t.match(BARE), last = t.match(LAST), part = t.match(SIZE); let spec = null, word = "";
@@ -321,7 +323,7 @@ function entries(line) {
   return out.map((bit) => bit.replace(/\u0000(\d+)\u0000/g, (_, i) => held[i]));
 }
 function extras(line) {
-  line = line.replace(/"(?:\\.|[^"\\])*"|([[,])\s*(?:code\s+)?(qr|barcode)\s*(?=[,\]])/gi, (all, before, kind) => (kind ? `${before}code ${kind.toLowerCase()}` : all)); // [qr] is enough
+  const at = line.search(/\[(?:"(?:\\.|[^"\\])*"|[^"\]])*\]\s*$/); if (at >= 0) line = line.slice(0, at) + line.slice(at).replace(/"(?:\\.|[^"\\])*"|([[,])\s*(?:code\s+)?(qr|barcode)\s*(?=[,\]])/gi, (all, before, kind) => (kind ? `${before}code ${kind.toLowerCase()}` : all)); // [qr] is enough
   const m = line.match(EXTRA); if (!m) return null;
   let more; try { more = Object.fromEntries([...m[2].matchAll(new RegExp(String.raw`([a-z]+)\s+(${VALUE})`, "gi"))].map(([, k, v]) => [k, v[0] === '"' ? JSON.parse(v) : WORDS[v] ?? (/^\d*\.?\d+$/.test(v) ? +v : v)])); } catch { return null; } // a lone \ between quotes
   if (!Object.keys(more).some((k) => NAMES.has(k))) return null; // brackets in an ordinary text

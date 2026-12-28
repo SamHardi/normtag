@@ -371,7 +371,7 @@ export function drawLabel(item, height, width = LABEL.width, margin = 0) {
 
 // ---------- a QR code or a barcode beside the rest, or barcode bars below it on a high label
 export const UNIT = { min: 0.283, solid: 0.8 }; // the thinnest square or bar: 2 dots of a label maker with 180 dpi, 3 with 300. solid = for a nozzle of 0.4 mm
-const QUIET = 4, QUIET_LEAST = 2, QUIET_BARS = 10, BARS_BELOW = 15; // white round a code, in squares: 4 by the standard, 2 at the edge of a label that has no room for more. From BARS_BELOW mm on the bars may stand below the text
+const QUIET = 4, QUIET_LEAST = 2, QUIET_BARS = 10, BARS_BELOW = 15, BARS_LEAST = 4; // white round a code, in squares: 4 by the standard, 2 at the edge of a label that has no room for more. From BARS_BELOW mm on the bars may stand below the text. Bars lower than BARS_LEAST are hard to hit with a scanner
 const CODE_NAMES = { qr: "QR code", barcode: "barcode" };
 const moved = (shapes, dx, dy) => shapes.map((rings) => rings.map((r) => r.map(([x, y]) => [x + dx, y + dy])));
 /** item.code = { kind, text }, item.dot = mm of one dot of a label maker: then every square is a whole number of dots and lies on them. The code takes the size that leaves the rest whole, and as large as that allows. */
@@ -384,12 +384,13 @@ function withCode({ code, dot, ...item }, height, width, margin) {
     let most = Math.min((height - 2 * margin) / n, height / (n + 2 * QUIET)), narrow = false; if (!fine(most)) { most = Math.min((height - 2 * margin) / n, height / (n + 2 * QUIET_LEAST)); narrow = true; } if (alone) most = Math.min(most, (width - 2 * margin) / n, width / (n + 2 * (narrow ? QUIET_LEAST : QUIET)));
     for (const part of [1, 0.85, 0.7, 0.55]) { const u = whole(most * part); if (!fine(most * part)) continue; const side = n * u, out = Math.max(margin, Math.min((height - side) / 2, QUIET * u)); ways.push({ u, x: alone ? -side / 2 : width / 2 - out - side, low: -side / 2, high: side / 2, rest: [width - out - side - QUIET * u, height, 0], narrow }); if (alone) break; }
   } else {
-    const put = (u, low, high, rest, right) => { const side = n * u, out = Math.max(edge, QUIET_BARS * u); if (fine(u) && side + 2 * out <= width + 1e-6) ways.push({ u: whole(u), x: right ? width / 2 - out - side : -side / 2, low, high, rest: rest ?? [width - out - side - QUIET_BARS * u, height, 0] }); };
+    const put = (u, low, high, rest, right) => { const side = n * u, out = Math.max(edge, QUIET_BARS * u); if (high - low >= BARS_LEAST && fine(u) && side + 2 * out <= width + 1e-6) ways.push({ u: whole(u), x: right ? width / 2 - out - side : -side / 2, low, high, rest: rest ?? [width - out - side - QUIET_BARS * u, height, 0] }); };
     const most = Math.min(UNIT.solid, width / (n + 2 * QUIET_BARS), (width - 2 * edge) / n), y = height / 2 - Math.max(edge, 1);
     if (alone) put(most, -y, y, [0, 0, 0]);
     else { if (height >= BARS_BELOW) { const tall = Math.max(6, Math.min(12, height * 0.38)); put(most, -y, -height / 2 + tall, [width, height - tall, tall / 2]); } for (const u of [UNIT.solid, 0.6, 0.5, 0.4, 0.33, UNIT.min]) put(u, -y, y, null, true); }
   }
   const high = isQr && !ways.length && (height < least || alone); if (high) return without(height < least ? `No room for the QR code: ${n} x ${n} squares are too many for ${mm(height)} mm. Use a shorter text, or a label ${mm(least)} mm high.` : `No room for the QR code on ${mm(width)} mm.`);
+  if (!isQr && height - 2 * Math.max(edge, 1) < BARS_LEAST) return without(`No room for the barcode: its bars would be lower than ${BARS_LEAST} mm. Use a smaller margin or a higher label.`);
   if (!ways.length) return without(`No room for the ${name}: it needs ${wide} mm of the width. A shorter text makes it shorter.`);
   const set = alone ? [{ way: ways[0], o: { kind: "text", mode: "none", label: code.text, notes: [], losses: [], side: [], front: [], words: [], art: [], cut: false } }] : ways.filter(({ rest: [w] }) => w >= 9).map((way) => ({ way, o: drawLabel(item, way.rest[1], way.rest[0], margin) }));
   if (!set.length) return without(`No room for the ${name} beside the rest.`);
@@ -399,7 +400,7 @@ function withCode({ code, dot, ...item }, height, width, margin) {
   if (dot) { const px = (v, all, way) => (Math.round(Math.round(all / dot) / 2 + (way * v) / dot) - Math.round(all / dot) / 2) * dot * way; x = px(x, width, 1); up = px(up, height, -1); } // on the dots of the picture
   const art = isQr ? squares(m, u, x, up) : m.bars.map(([at, w]) => [[[x + at * u, way.low], [x + (at + w) * u, way.low], [x + (at + w) * u, up], [x + at * u, up]]]);
   const [dx, dy] = alone ? [0, 0] : [(way.rest[0] - width) / 2, way.rest[2]], [side, front, words] = [o.side, o.front, o.words].map((s) => moved(s, dx, dy));
-  return { ...item, ...o, height, width, side, front, words, art: [...side, ...front, ...words, ...art], code: { kind: code.kind, unit: u, solid: Math.ceil((isQr ? (n + 2 * QUIET) * UNIT.solid : n * UNIT.solid + 2 * QUIET_BARS * UNIT.solid) * 10) / 10 }, notes: [...o.notes, ...(way.narrow ? ["The white border of the QR code is narrow here. Try one label first."] : [])] };
+  return { ...item, ...o, height, width, side, front, words, art: [...side, ...front, ...words, ...art], code: { kind: code.kind, unit: u, solid: Math.ceil((isQr ? Math.max((n + 2 * QUIET) * UNIT.solid, n * UNIT.solid + 2 * margin) : n * UNIT.solid + 2 * Math.max(edge, QUIET_BARS * UNIT.solid)) * 10) / 10 }, notes: [...o.notes, ...(way.narrow ? ["The white border of the QR code is narrow here. Try one label first."] : [])] };
 }
 
 /** What shows this part whole when its drawing is not: { lines: true } = as length and width on this label, { width } = on a wider label, one of widths, with the head from the front as well if a label has room for it. */
@@ -437,9 +438,15 @@ class Mesh {
     let n = rings[0].length;
     for (const r of rings.slice(1)) { holes.push(n); n += r.length; }
     // earcut turns all triangles the same way: look at the whole face, a flat sliver alone has no clear direction
-    const tris = closeGaps(pts, rings, triples(earcut(pts.flat(), holes))), ccw = tris.reduce((s, t) => s + area(t.map((i) => pts[i])), 0) > 0;
+    let tris; for (const angle of [0, 0.3, 0.7, 1.1, 1.9, 2.6]) { const c = Math.cos(angle), s = Math.sin(angle); tris = closeGaps(pts, rings, triples(earcut(angle ? pts.flatMap(([x, y]) => [x * c - y * s, x * s + y * c]) : pts.flat(), holes))); if (filled(rings, tris)) break; } // with hundreds of holes earcut may leave a triangle out: then it is asked again from another side
+    const ccw = tris.reduce((s, t) => s + area(t.map((i) => pts[i])), 0) > 0;
     for (const [a, b, c] of tris) this.t.push((ccw === up ? [a, b, c] : [a, c, b]).map((i) => this.point(...pts[i], z)));
   }
+}
+/** Whether the triangles fill the face: every edge has a neighbour, those of the rings have none. */
+function filled(rings, tris) {
+  const edges = new Map(); for (const [a, b, c] of tris) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = `${p} ${q}`; if (p === q || edges.has(k)) return false; edges.set(k, 1); }
+  let open = 0, all = 0; for (const k of edges.keys()) if (!edges.has(k.split(" ").reverse().join(" "))) open++; for (const r of rings) all += r.length; return open === all;
 }
 const triples = (l) => { const out = []; for (let i = 0; i < l.length; i += 3) out.push([l[i], l[i + 1], l[i + 2]]); return out; };
 /** earcut leaves out points that lie on a straight line. The walls do use them, so split the triangles there: no gaps. */
@@ -459,7 +466,7 @@ function closeGaps(pts, rings, tris) {
         const t = ((m[0] - p[0]) * (q[0] - p[0]) + (m[1] - p[1]) * (q[1] - p[1])) / l2, off = Math.abs((m[0] - p[0]) * (q[1] - p[1]) - (m[1] - p[1]) * (q[0] - p[0])) / Math.sqrt(l2);
         if (t > 1e-9 && t < 1 - 1e-9 && off < 1e-6 && t < bt) { best = j; bt = t; }
       });
-      if (best >= 0) { tris.splice(n, 1, [a, best, c], [best, b, c]); again = true; }
+      if (best >= 0) { tris.splice(n, 1, ...(best === c ? [] : [[a, best, c], [best, b, c]])); again = true; } // all three on one line: nothing to fill
     }
   }
   return tris;
