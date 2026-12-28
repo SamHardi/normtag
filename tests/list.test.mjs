@@ -1,6 +1,6 @@
 // What people paste: lists with words at the end, commas in numbers, other names. And parts that stand whole beside the text.
 import test from "node:test"; import assert from "node:assert/strict";
-import { check, describe, fromText, listSpecs, hasPieces, looksCounted, readJson, sorted, standard, toItem, toLine, writeJson, ORDERS } from "../site/spec.js"; import { drawLabel, plateMax, ways } from "../site/label.js"; import { byPlate, make3mf, makeStl } from "../site/files.js";
+import { check, describe, fromText, listSpecs, hasPieces, lookalikes, looksCounted, readJson, sorted, standard, toItem, toLine, writeJson, ORDERS } from "../site/spec.js"; import { drawLabel, plateMax, ways } from "../site/label.js"; import { byPlate, make3mf, makeStl } from "../site/files.js";
 import { USES } from "../site/fasteners.js"; import { box, near } from "./help.mjs";
 const says = (text) => listSpecs(text).map((s) => (s.type === "text" ? `"${s.text}"` : [toItem(s).text, ...(s.type === "screw" || s.type === "nail" ? [s.use ?? s.head] : []), ...(s.drive ? [s.drive] : [])].join(" "))).join(", ");
 const loose = (text) => toItem(fromText(text)).notes.length > 0;
@@ -117,4 +117,18 @@ test("the list can be sorted by type, diameter or length, and equal labels keep 
   assert.deepEqual(says("-length").slice(0, 3), ["3x40 wood", "2.4x30 nail", "M3x20"]); assert.deepEqual(says("-length").slice(-5).sort(), says("length").slice(-5).sort()); // what has no length stays last
   assert.equal(says("-diameter")[0].slice(0, 2), "M4"); assert.equal(says("-type").at(-1), "M3x8");
   const twins = [{ type: "nut", thread: "M4", text: "B" }, { type: "nut", thread: "M4", text: "A" }]; assert.deepEqual(sorted(twins, "type"), twins);
+});
+test("what stands behind a comma: a quantity is no label, a head belongs to its part", () => {
+  const lines = (t) => listSpecs(t).map(toLine);
+  assert.deepEqual(lines("M3x8, 50\nM3x10, 20\nM3 nut, 100"), ["M3x8", "M3x50", "M3x10", "M3x20", "M3 nut"]); assert.ok(looksCounted("M3x8, 50\nM3x10, 20\nM3 nut, 100")); assert.ok(looksCounted("M3x8, 250")); assert.ok(!looksCounted("M3x8, 12"));
+  assert.ok(hasPieces("M3 nut, 100")); assert.deepEqual(lines("M3x8, button"), ["M3x8 button"]); assert.deepEqual(lines("M4x8, 10, countersunk torx"), ["M4x8 countersunk torx", "M4x10 countersunk torx"]); assert.deepEqual(lines("M3 nut, M4 washer"), ["M3 nut", "M4 washer"]);
+});
+test("labels of different parts that look the same are named, copies are not", () => {
+  const find = (t, w) => { const all = listSpecs(t); return [...lookalikes(all, all.map((s) => drawLabel(toItem(s), 11, w))).keys()].map((s) => all.indexOf(s)).sort(); };
+  assert.deepEqual(find("M3x8 button; M4 nut; M3x8 pan torx", 15), [0, 2]); assert.deepEqual(find("M3x8 button; M3x8 pan torx", 78), []); assert.deepEqual(find("M3x8; M3x8; M4 nut", 36), []);
+});
+test("columns between commas: head and hole belong to the part, the last number says how many there are", () => {
+  const names = (t) => listSpecs(t).map((s) => [s.thread, s.length, s.head, s.drive].filter(Boolean).join(" "));
+  assert.deepEqual(names("M3x8, button, 50\nM3x12; pan; 30"), ["M3 8 button hex", "M3 12 pan cross"].map((n, i) => names(["M3x8 button", "M3x12 pan"][i])[0])); assert.deepEqual(names("M3x8, button, torx"), names("M3x8 button torx")); assert.equal(listSpecs("M3x8, button, 12, 16").length, 2); assert.equal(listSpecs("M3.5 nut, 100").length, 1);
+  for (const [t, counted, left] of [["M3x8, button, 50", false, true], ["M3x8;50;\nM3x10;20;", true, false], ["M3x8, 50\nM4 nut, 100", true, true], ["M3 nut, 4, 5", false, true], ["Nut M3, 100", false, true], ["M2x6, 8, 10\nM3x8, 12\nM4x20, 25", false, false], ["M3x8, 12\nM4 nut", false, false]]) assert.deepEqual([looksCounted(t), hasPieces(t)], [counted, left], t);
 });

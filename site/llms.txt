@@ -54,6 +54,9 @@ This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from
     Kitchen salt | fine         a | starts a new line, 3 lines at most
     Router [letters 4]          capitals of 4 mm, for paper and tape
     M3x12 [copies 4]            four times in the file
+    M3x12 [qr]                  with a QR code that says M3x12
+    M3x12 [barcode, codeText "WS-10416"]
+    Router [qr, codeText "https://example.com/r"]
 
 - Heads: cap (socket head, used when no head is named), button, pan, countersunk, cheese, hex. Threads M1 to M10.
 - Tool holes by name: torx, phillips, pozidriv, slot, square, combo, security hex, security torx, tri-wing, triangle, pentalobe, snake eye. By eye are the sizes of the last four, of Phillips below M1.6 and of Torx up to M1.6.
@@ -118,6 +121,8 @@ type "text"
   letters: height of the capitals, where the label has only text. Left out: as large as there is room, 5 at least. Below 5 is for paper and tape: a 0.4 nozzle does not print it cleanly. 2.5 to 20
   align: where the lines of a label with only text start. Left out: center. One of center, left
   copies: how many of this label are made in the file for the 3D printer and on paper. Left out: 1. 1 to 99
+  code: a code at the right of the label, or a barcode below the rest from 15 mm high on: qr = a QR code, barcode = a Code 128. For paper and tape: a 0.4 nozzle needs squares of 0.8 mm, so a label of 23 mm or more. Left out: none. One of qr, barcode
+  codeText: what the code says, such as a link. Up to 200 signs for a QR code, up to 40 plain letters, digits and signs for a barcode. The shorter it is, the easier it reads. Left out: the text of the label
 also for screw and nail
   side: seen from the side: auto = the whole part, or lines where it has no room, or only the text where that would be cut, shape = always the whole part, cut where it has no room, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, cut where it has no room, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: auto. One of auto, shape, outline, lines, length, width, none
   front: the head from the front: true = the head with its tool hole, and an automatic side view gives way to it, "hole" = only the tool hole, which needs less room, false = left out. Left out: automatic, the head, or only the tool hole where the head has no room. One of true, false, hole
@@ -127,6 +132,8 @@ also for every type but text
   letters: height of the capitals, where the label has only text. Left out: as large as there is room, 5 at least. Below 5 is for paper and tape: a 0.4 nozzle does not print it cleanly. 2.5 to 20
   align: where the lines of a label with only text start. Left out: center. One of center, left
   copies: how many of this label are made in the file for the 3D printer and on paper. Left out: 1. 1 to 99
+  code: a code at the right of the label, or a barcode below the rest from 15 mm high on: qr = a QR code, barcode = a Code 128. For paper and tape: a 0.4 nozzle needs squares of 0.8 mm, so a label of 23 mm or more. Left out: none. One of qr, barcode
+  codeText: what the code says, such as a link. Up to 200 signs for a QR code, up to 40 plain letters, digits and signs for a barcode. The shorter it is, the easier it reads. Left out: the text of the label
 also for every type
   labelWidth: width of this label alone. Left out: the width of the whole list. 15 to 170
   labelHeight: height of this label alone. Left out: the height of the whole list. 9 to 30

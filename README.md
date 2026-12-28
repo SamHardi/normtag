@@ -30,13 +30,15 @@ Choose screws, nails, nuts and washers, or give your own sizes, and print the la
 - Custom sizes for parts that are not standard, with a drawing that shows what to measure. Every tool hole of the page can be chosen there.
 - Own text on any label, in place of the one that is written for you.
 - The list as text, one label per line, to change, add or delete lines by hand: `M3x6, 8, 10`, `4x40 wood`. The labels follow at once. What words cannot say stands in brackets with the names of the JSON, as in `M3x20 button [side lines, headWidth 7]`. Shop names (SHCS, button head cap screw), standard numbers (DIN 912, ISO 7380), cells from a spreadsheet and numbers of pieces are understood too. JSON pasted there becomes lines, for scripts and AI agents, see below. "Copy list" copies these lines, to keep them or to share them: pasted back into the box, they make the same labels. The size of the whole list is not in them, it is in the JSON. A label with a size of its own has it in brackets: `M5x60 [labelWidth 78]`.
-- On a wide screen the list, the preview and the form stand side by side, and the lines between them can be moved. "New label" gives an empty form at any time: what was changed in the label that was open stays.
+- On a wide screen the list, the preview and the form stand side by side, and the lines between them can be moved. "New label" leads back to the form at any time: what was filled in there stays, and so does what was changed in the label that was open.
 - The labels stand side by side or in a table, where a click on the head of a column sorts. Sorted by type, diameter or length, the list stays in that order when labels are added or changed. A long list has a search field.
 - "Select" ticks several labels, Shift + click takes all between two: set their width, copy, export or remove them together.
 - "Share" copies a link that opens the page with this list, in the same size, order and view, or the list as text.
 - Undo and Redo for every change, also for "Clear all". What was just done is said, with an Undo beside it. The list is kept in the browser.
 - Labels for anything else: a text of up to three lines, the height of its letters (automatic, or the same for all), at the left or in the middle. `https://samhardi.github.io/normtag/#text` opens the page there. Letters below 5 mm are for paper and tape: a 0.4 mm nozzle does not print them cleanly, the export says so.
 - Margin round every label, 0.8 to 10 mm. "Shortest that fits" makes a label as short as what is on it, for one or for all: it saves tape.
+- A QR code or a barcode (Code 128) on any label, with the text of the label or with words of its own, such as a link. It stands at the right, a barcode on a high label below the rest. For paper and tape: a nozzle of 0.4 mm needs squares of 0.8 mm, so a label of 23 mm or more, and the page says so. For a label maker every square is a whole number of dots.
+- Two different parts that would get the same label, as on a very short one, are named. "Apply to all" says beforehand how many labels lose something.
 - Copies: how often each label is printed, in the export window. A label maker asks for that in its own program.
 - The front view is always to the right of the text. Where the whole head has no room, the tool hole is drawn alone, still at its real size. If even that does not fit, the page says so: use lines for the side view, or a higher label. The whole head can be asked for by name ("front": true): then an automatic side view gives way to it.
 - A part that would be cut under the text is drawn beside it when it fits there whole. With the automatic side view, a screw that would still be cut is drawn as lines, length and width at real size, when these fit whole. What does not fit either way is cut at a zigzag edge and reported on the page, with a way out: draw it as lines, or use wider labels. Pointed parts are broken in the middle, so the tip stays.
@@ -113,4 +115,4 @@ NormTag, Copyright (C) 2026 SamHardi. Licence: [AGPL-3.0-only](LICENSE), with tw
 - The labels and files you make with it are yours, also to sell, without credit.
 - There is no warranty.
 
-earcut (ISC), Barlow Condensed (SIL OFL 1.1) and Cullenect Labels (MIT) keep their own licences, see NOTICE.md.
+earcut (ISC), Barlow Condensed (SIL OFL 1.1) and Cullenect Labels (MIT) keep their own licences, see NOTICE.md. QR Code is a registered trademark of DENSO WAVE INCORPORATED.

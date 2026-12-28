@@ -3,7 +3,7 @@ import test from "node:test"; import assert from "node:assert/strict";
 import { check, describe, fromText, listSpecs, readJson, toItem, writeJson } from "../site/spec.js"; import { drawLabel } from "../site/label.js";
 const texts = (s) => listSpecs(s).map((l) => toItem(l).text);
 test("a number alone is another length of the part before it", () => {
-  assert.deepEqual(texts("M3x6, 8, 10 mm, M4 nut, 12"), ["M3x6", "M3x8", "M3x10", "M4 nut", "12"]); assert.deepEqual(texts("4x30 wood, 50\n8"), ["4x30", "4x50", "8"]); assert.equal(listSpecs("M3x8 pan torx, 12")[1].drive, "torx");
+  assert.deepEqual(texts("M3x6, 8, 10 mm, M4 nut, 12"), ["M3x6", "M3x8", "M3x10", "M4 nut"]); /* a nut has no length: 12 says how many */ assert.deepEqual(texts("4x30 wood, 50\n8"), ["4x30", "4x50", "8"]); assert.equal(listSpecs("M3x8 pan torx, 12")[1].drive, "torx");
   assert.deepEqual(texts("3,5x35 drywall, M3x20"), ["3.5x35", "M3x20"]); assert.deepEqual(texts("M3x8, 4x40 wood"), ["M3x8", "4x40"]);
 });
 test("JSON with marks or words around it", () => {

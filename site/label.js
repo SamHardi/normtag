@@ -4,6 +4,7 @@
 import earcut from "./vendor/earcut.js";
 import { CAP, GLYPHS } from "./font.js";
 import { SMALL } from "./fasteners.js";
+import { qr, squares, barcode } from "./codes.js";
 
 // Cullenect label v2 (Cullen J Webb, MIT licence): 36 x 11 x 1.2, a groove of 0.2 all round, 0.6 high, 0.2 from the back. A label for n units of Gridfinity is 42 n - 6 wide
 export const LABEL = { width: 36, radius: 0.5, inlay: 0.4 };
@@ -221,6 +222,7 @@ function fitted(text, max, cap = TEXT) {
 const NO_DRAWING = "No room for a drawing beside the whole text.";
 /** item comes from spec.js: kind, text, length and s, the sizes. side = auto (shape, or lines where the shape would be cut), shape, outline, lines, length, width or none. front = left out: the whole head, or its tool hole where that has no room, true: the whole head first, so an automatic side view gives way to it, "hole": the tool hole without the edge of the head, false: none. show = "drawing": without words. Text alone comes here as kind text. The picture always comes after the words, never to the left of them. art = side (side view, nut or washer) + front (head from the front) + words. notes: what is not as asked. alone: the tool hole stands without its head. losses: those of the notes that say something is missing, words: short. cut: the picture is not complete. */
 export function drawLabel(item, height, width = LABEL.width, margin = 0) {
+  if (item.code) return withCode(item, height, width, margin);
   if (margin > MARGIN_X) { // more white all round: the drawing of a smaller label, in the middle of this one
     const tenth = (v) => Math.floor(v * 10 + 1e-6) / 10, x = Math.max(MARGIN_X, Math.min(margin, tenth((width - 12) / 2))), y = Math.max(MARGIN_Y, Math.min(margin, tenth((height - 6.6) / 2))); // 6.6: capitals of 5 with tails
     const o = drawLabel(item, height - 2 * (y - MARGIN_Y), width - 2 * (x - MARGIN_X)), less = y < margin - 1e-6 ? `above and below: it is ${mm(y)} mm there` : x < margin - 1e-6 ? `at the sides: it is ${mm(x)} mm there` : "";
@@ -367,6 +369,39 @@ export function drawLabel(item, height, width = LABEL.width, margin = 0) {
   return { ...item, notes, losses, alone, mode, kind, label: text, side, front: seen, words, art: [...side, ...seen, ...words], cut, smaller, letters: high, height, width };
 }
 
+// ---------- a QR code or a barcode beside the rest, or barcode bars below it on a high label
+export const UNIT = { min: 0.283, solid: 0.8 }; // the thinnest square or bar: 2 dots of a label maker with 180 dpi, 3 with 300. solid = for a nozzle of 0.4 mm
+const QUIET = 4, QUIET_LEAST = 2, QUIET_BARS = 10, BARS_BELOW = 15; // white round a code, in squares: 4 by the standard, 2 at the edge of a label that has no room for more. From BARS_BELOW mm on the bars may stand below the text
+const CODE_NAMES = { qr: "QR code", barcode: "barcode" };
+const moved = (shapes, dx, dy) => shapes.map((rings) => rings.map((r) => r.map(([x, y]) => [x + dx, y + dy])));
+/** item.code = { kind, text }, item.dot = mm of one dot of a label maker: then every square is a whole number of dots and lies on them. The code takes the size that leaves the rest whole, and as large as that allows. */
+function withCode({ code, dot, ...item }, height, width, margin) {
+  const isQr = code.kind === "qr", name = CODE_NAMES[code.kind], m = isQr ? qr(code.text) : barcode(code.text), n = isQr ? m.length : m.size, alone = !String(item.text ?? "").trim(), edge = Math.max(margin, MARGIN_X), white = isQr ? QUIET : QUIET_BARS;
+  const whole = (u) => (dot ? Math.max(1, Math.floor(u / dot + 1e-6)) * dot : Math.floor(u * 1000 + 1e-6) / 1000), fine = (u) => u >= UNIT.min - 1e-6;
+  const least = Math.ceil(10 * (isQr ? Math.max((n + 2 * QUIET_LEAST) * UNIT.min, n * UNIT.min + 2 * Math.max(margin, 0)) : 0)) / 10, wide = Math.ceil(n * UNIT.min + 2 * Math.max(edge, white * UNIT.min)), without = (note) => { const o = alone ? drawLabel({ kind: "text", text: "" }, height, width) : drawLabel(item, height, width, margin); return { ...o, label: o.label || code.text, notes: [note, ...o.notes], losses: [{ word: isQr ? "no QR code" : "no barcode", note }, ...o.losses] }; };
+  const ways = []; // where the code can stand: { u = its unit, x = its left edge, low and high = its lower and upper edge, rest = what is left for the rest }
+  if (isQr) {
+    let most = Math.min((height - 2 * margin) / n, height / (n + 2 * QUIET)), narrow = false; if (!fine(most)) { most = Math.min((height - 2 * margin) / n, height / (n + 2 * QUIET_LEAST)); narrow = true; } if (alone) most = Math.min(most, (width - 2 * margin) / n, width / (n + 2 * (narrow ? QUIET_LEAST : QUIET)));
+    for (const part of [1, 0.85, 0.7, 0.55]) { const u = whole(most * part); if (!fine(most * part)) continue; const side = n * u, out = Math.max(margin, Math.min((height - side) / 2, QUIET * u)); ways.push({ u, x: alone ? -side / 2 : width / 2 - out - side, low: -side / 2, high: side / 2, rest: [width - out - side - QUIET * u, height, 0], narrow }); if (alone) break; }
+  } else {
+    const put = (u, low, high, rest, right) => { const side = n * u, out = Math.max(edge, QUIET_BARS * u); if (fine(u) && side + 2 * out <= width + 1e-6) ways.push({ u: whole(u), x: right ? width / 2 - out - side : -side / 2, low, high, rest: rest ?? [width - out - side - QUIET_BARS * u, height, 0] }); };
+    const most = Math.min(UNIT.solid, width / (n + 2 * QUIET_BARS), (width - 2 * edge) / n), y = height / 2 - Math.max(edge, 1);
+    if (alone) put(most, -y, y, [0, 0, 0]);
+    else { if (height >= BARS_BELOW) { const tall = Math.max(6, Math.min(12, height * 0.38)); put(most, -y, -height / 2 + tall, [width, height - tall, tall / 2]); } for (const u of [UNIT.solid, 0.6, 0.5, 0.4, 0.33, UNIT.min]) put(u, -y, y, null, true); }
+  }
+  const high = isQr && !ways.length && (height < least || alone); if (high) return without(height < least ? `No room for the QR code: ${n} x ${n} squares are too many for ${mm(height)} mm. Use a shorter text, or a label ${mm(least)} mm high.` : `No room for the QR code on ${mm(width)} mm.`);
+  if (!ways.length) return without(`No room for the ${name}: it needs ${wide} mm of the width. A shorter text makes it shorter.`);
+  const set = alone ? [{ way: ways[0], o: { kind: "text", mode: "none", label: code.text, notes: [], losses: [], side: [], front: [], words: [], art: [], cut: false } }] : ways.filter(({ rest: [w] }) => w >= 9).map((way) => ({ way, o: drawLabel(item, way.rest[1], way.rest[0], margin) }));
+  if (!set.length) return without(`No room for the ${name} beside the rest.`);
+  const less = ({ o }) => 9 * o.losses.length + (o.mode === "lines" && (item.side ?? "auto") === "auto" ? 2 : 0) + (o.alone ? 1 : 0), worth = set.map(less), best = set[worth.indexOf(Math.min(...worth))], cut = (o) => o.losses.some((l) => l.word === "text cut"); // the largest code that leaves the drawing whole
+  if (cut(best.o) && !cut(drawLabel(item, height, width, margin))) return without(`No room for the ${name} beside the text.`);
+  const { way, o } = best, { u } = way; let { x, high: up } = way;
+  if (dot) { const px = (v, all, way) => (Math.round(Math.round(all / dot) / 2 + (way * v) / dot) - Math.round(all / dot) / 2) * dot * way; x = px(x, width, 1); up = px(up, height, -1); } // on the dots of the picture
+  const art = isQr ? squares(m, u, x, up) : m.bars.map(([at, w]) => [[[x + at * u, way.low], [x + (at + w) * u, way.low], [x + (at + w) * u, up], [x + at * u, up]]]);
+  const [dx, dy] = alone ? [0, 0] : [(way.rest[0] - width) / 2, way.rest[2]], [side, front, words] = [o.side, o.front, o.words].map((s) => moved(s, dx, dy));
+  return { ...item, ...o, height, width, side, front, words, art: [...side, ...front, ...words, ...art], code: { kind: code.kind, unit: u, solid: Math.ceil((isQr ? (n + 2 * QUIET) * UNIT.solid : n * UNIT.solid + 2 * QUIET_BARS * UNIT.solid) * 10) / 10 }, notes: [...o.notes, ...(way.narrow ? ["The white border of the QR code is narrow here. Try one label first."] : [])] };
+}
+
 /** What shows this part whole when its drawing is not: { lines: true } = as length and width on this label, { width } = on a wider label, one of widths, with the head from the front as well if a label has room for it. */
 export function ways(item, height, width = LABEL.width, widths = WIDTHS, margin = 0) {
   const asked = (it) => ((it.side ?? "auto") === "auto" ? "shape" : it.side), whole = (it, w) => { const o = drawLabel(it, height, w, margin); return !o.losses.length && o.mode === asked(it); }; const now = drawLabel(item, height, width, margin), faced = (o) => item.front === false || item.front === "hole" || item.s.shape === "none" || (o.front.length > 0 && !o.alone); if (item.kind !== "screw" || (!now.losses.length && now.mode === asked(item) && faced(now))) return {};
@@ -375,8 +410,8 @@ export function ways(item, height, width = LABEL.width, widths = WIDTHS, margin 
 
 /** The shortest label that shows all of it as well as a long one does, in whole mm. Nothing if there is none. */
 export function shortest(item, height, margin = 0) {
-  const long = drawLabel(item, height, WIDTH.max, margin), side = Math.max(margin, MARGIN_X), same = (o) => !o.losses.length && o.mode === long.mode && o.kind === long.kind && o.alone === long.alone && o.front.length === long.front.length && o.label === long.label;
-  if (long.kind === "text") { const one = drawLabel({ ...item, align: undefined }, height, WIDTH.max, margin), b = bounds(one.art); return one.losses.some((l) => l.word === "text cut") ? undefined : Math.min(WIDTH.max, Math.max(WIDTH.min, Math.ceil(b[2] - b[0] + 2 * side - 0.01))); }
+  const long = drawLabel(item, height, WIDTH.max, margin), side = Math.max(margin, MARGIN_X), same = (o) => !o.losses.length && o.mode === long.mode && o.kind === long.kind && o.alone === long.alone && o.front.length === long.front.length && o.label === long.label && (item.code?.kind !== "qr" || o.code?.unit === long.code?.unit); // a QR code keeps its size, bars may get thinner
+  if (long.kind === "text" && !item.code) { const one = drawLabel({ ...item, align: undefined }, height, WIDTH.max, margin), b = bounds(one.art); return one.losses.some((l) => l.word === "text cut") ? undefined : Math.min(WIDTH.max, Math.max(WIDTH.min, Math.ceil(b[2] - b[0] + 2 * side - 0.01))); }
   for (let w = WIDTH.min; w < WIDTH.max; w++) if (same(drawLabel(item, height, w, margin))) return w;
 }
 
@@ -436,7 +471,8 @@ export function labelMeshes({ art, height, width = LABEL.width, clip = CLIP }) {
   const shapes = art.map((rings) => rings.map(down));
   const outer = turn(roundRect(width, height, L.radius), true), inner = turn(roundRect(width - 2 * g, height - 2 * g, L.radius), true);
   const body = new Mesh(), inlay = new Mesh();
-  const within = (hole) => shapes.filter((s) => s[0] !== hole && inside(s[0][0], hole)).map((s) => s[0]); // a shape inside the hole of another one: the socket in the head
+  const holesOf = new Map(shapes.map((s) => [s, shapes.flatMap((o) => (o === s ? [] : o.slice(1).filter((h) => inside(s[0][0], h)))).sort((a, b) => Math.abs(area(a)) - Math.abs(area(b)))[0]])); // the smallest hole that a shape lies in
+  const within = (hole) => shapes.filter((s) => holesOf.get(s) === hole).map((s) => s[0]); // a shape inside the hole of another one: the socket in the head
   const nested = new Set(shapes.flatMap((s) => s.slice(1).flatMap(within)));
   body.face([outer, ...shapes.map((s) => s[0]).filter((r) => !nested.has(r))], 0, false); // front, open where the writing goes in
   if (g) { body.wall(outer, 0, from); body.face([outer, inner], from, true); body.wall(inner, from, to); body.face([outer, inner], to, false); body.wall(outer, to, thickness); } else body.wall(outer, 0, thickness); // no groove: a smooth edge
