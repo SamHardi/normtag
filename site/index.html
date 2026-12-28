@@ -52,17 +52,20 @@
 <main>
   <section class="stage" aria-label="Preview">
     <div id="own-size" class="sizes">
-      <button type="button" id="size" class="quiet" aria-expanded="false" aria-controls="size-panel"><svg aria-hidden="true"><use href="#i-size"/></svg><span>Label size</span><b id="size-now"></b></button>
+      <button type="button" id="size" class="quiet" aria-expanded="false" aria-controls="size-panel"><svg aria-hidden="true"><use href="#i-size"/></svg><span id="made-name">Label size</span><b id="size-now"></b><small id="size-for"></small></button>
     <div id="size-panel" class="panel" hidden>
+      <fieldset class="made"><legend class="hide">What the label is for</legend>
+        <div class="chips"><label><input type="radio" name="made" value="grid" checked>Gridfinity</label><label><input type="radio" name="made" value="tape">Label maker</label><label><input type="radio" name="made" value="free">Other</label></div>
+      </fieldset>
       <div class="grid">
-        <div><label for="width" class="name">Label width</label><select id="width"><optgroup label="Gridfinity bins"><option value="36">36 mm, 1 unit</option><option value="78">78 mm, 2 units</option><option value="120">120 mm, 3 units</option><option value="162">162 mm, 4 units</option></optgroup><option value="other">Other…</option></select>
-          <span id="own-width-row" class="unit" hidden><input id="own-width" type="number" inputmode="decimal" step="any" aria-label="Label width in mm" aria-describedby="size-wrong"> mm</span></div>
-        <div><label for="height" class="name">Label height</label><select id="height"><option value="11">11 mm, Gridfinity bins</option><option value="9">9 mm, tape of 12 mm</option><option value="other">Other…</option></select>
-          <span id="own-height-row" class="unit" hidden><input id="own-height" type="number" inputmode="decimal" step="any" aria-label="Label height in mm" aria-describedby="size-wrong"> mm</span></div>
+        <div data-made="grid"><label for="width" class="name">Bin width</label><select id="width"><option value="36">1 unit, 36 x 11 mm</option><option value="57">1.5 units, 57 x 11 mm</option><option value="78">2 units, 78 x 11 mm</option><option value="99">2.5 units, 99 x 11 mm</option><option value="120">3 units, 120 x 11 mm</option><option value="141">3.5 units, 141 x 11 mm</option><option value="162">4 units, 162 x 11 mm</option></select></div>
+        <div data-made="tape"><label for="tape" class="name">Tape</label><select id="tape"><option value="9">12 mm, prints 9 mm high</option><option value="15">18 mm, prints 15 mm high</option><option value="18">24 mm, prints 18 mm high</option></select></div>
+        <div data-made="tape free"><label for="own-width" class="name" id="own-width-name">Width</label><span class="unit"><input id="own-width" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
+        <div data-made="free"><label for="own-height" class="name">Height</label><span class="unit"><input id="own-height" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
       </div>
-      <button type="button" id="size-all" class="quiet" hidden>Apply to all labels</button>
       <p id="size-wrong" class="wrong" role="alert"></p>
       <p id="size-note" class="help"></p>
+      <button type="button" id="size-all" class="quiet" hidden>Apply to all labels</button>
     </div>
     </div>
     <div id="intro" class="intro">
@@ -177,7 +180,7 @@
       <button type="button" id="clear" class="quiet" data-when="list">Clear all</button>
       <button type="button" id="pick-done" class="new" data-when="pick" hidden>Done</button>
       <button type="button" id="pick-all" class="quiet" data-when="pick" hidden>Select all</button>
-      <select id="pick-width" aria-label="Width of the selected labels" data-when="pick" hidden><option value="">Width…</option><option value="36">36 mm, 1 unit</option><option value="78">78 mm, 2 units</option><option value="120">120 mm, 3 units</option><option value="162">162 mm, 4 units</option></select>
+      <select id="pick-width" aria-label="Width of the selected labels" data-when="pick" hidden><option value="">Width…</option><option value="36">36 mm, 1 unit</option><option value="57">57 mm, 1.5 units</option><option value="78">78 mm, 2 units</option><option value="99">99 mm, 2.5 units</option><option value="120">120 mm, 3 units</option><option value="141">141 mm, 3.5 units</option><option value="162">162 mm, 4 units</option></select>
       <button type="button" id="pick-copy" class="quiet" data-when="pick" hidden>Copy</button>
       <button type="button" id="pick-get" class="quiet" data-when="pick" hidden>Export</button>
       <button type="button" id="pick-remove" class="quiet" data-when="pick" hidden>Remove</button>
@@ -263,7 +266,7 @@
     <h3>On paper</h3>
     <p>Print the PDF at 100 %, not "fit to page": only then are the parts at real size. Measure the line at the foot of the page, it must be 50 mm long. Then cut along the grey lines.</p>
     <h3>With a label maker</h3>
-    <p>Open the pictures in the program of your label maker and print them at their own size. Tape of 12 mm prints only about 9 mm of its height: choose the label height 9 mm, or use wider tape.</p>
+    <p>Open the pictures in the program of your label maker and print them at their own size. Tape of 12 mm prints only about 9 mm of its height: choose "Label maker" above the preview, then your tape.</p>
   </div>
   <div>
     <h2>Read a label</h2>

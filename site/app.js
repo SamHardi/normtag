@@ -7,7 +7,7 @@ import {
 import { picker } from "./picker.js";
 import {
   drawLabel, ways, sideView, sizeLines, headLines, lengthLine, widthLine, headFront, arrange,
-  LABEL, CLIP, HEIGHT, WIDTH, WIDTHS, BEDS,
+  LABEL, CLIP, HEIGHT, WIDTH, WIDTHS, BINS, TAPES, BEDS,
 } from "./label.js";
 import { make3mf, makeStl } from "./files.js";
 import { PAGES, RULE, sheets, makePdf, makePng, plainName } from "./paper.js";
@@ -500,17 +500,18 @@ function facts(spec, seen) {
   const mark = (size) => { const m = seen.find((x) => x.size === size); return el("i", { class: `dim ${m && ["left", "right"].includes(m.edge) ? "up" : ""} ${m ? "" : "off"}`, "data-size": size ?? "", "aria-hidden": "true" }); };
   return list.filter(([, , v, size]) => v !== undefined || !size).map(([name, kind, v, size]) => el("div", {}, el("dt", {}, ...(seen.length ? [mark(size)] : []), name), el("dd", { class: "kind" }, kind ?? ""), el("dd", {}, v === undefined ? "" : `${v} mm`)));
 }
+const LENGTHS = Array.from({ length: 31 }, (_, i) => 20 + 5 * i); // tape and paper can be cut anywhere
 /** Shows a label big, with a ruler. act: whether its notes offer a way out. */
 function show(spec, act = true) {
   const l = spec ? draw(spec) : { ...chosen(), clip: size.clip, art: [], label: "", notes: [], losses: [] };
   const seen = spec ? measures(l) : [];
   $("live").replaceChildren(sheet(l, seen)); $("ruler").replaceChildren(ruler(l.width));
   $("what").textContent = spec ? describe(spec) : ""; $("facts").replaceChildren(...(spec ? facts(spec, seen) : []));
-  const out = spec && act ? ways(toItem(spec), l.height, l.width) : {}, more = [];
+  const bin = madeFor() === "grid", widths = bin ? WIDTHS : LENGTHS, out = spec && act ? ways(toItem(spec), l.height, l.width, widths) : {}, more = [];
   const told = JSON.stringify([l.notes, out]); if ($("notes").dataset.of === told) return; $("notes").dataset.of = told; // said once, not at every change
   if (out.lines) { const b = el("button", { type: "button", class: "link" }, "Draw it as lines"); b.addEventListener("click", () => { VIEWS[type()].side = "lines"; lists(); preview(); $("side").focus({ preventScroll: true }); }); more.push(b); }
-  if (spec && act && !out.width && l.losses.some((x) => x.word === "text cut")) out.width = WIDTHS.find((w) => w > l.width && !draw({ ...spec, labelWidth: w }).losses.length); // for text alone
-  if (out.width) { const b = el("button", { type: "button", class: "link" }, `Use a label of ${out.width} mm`); b.addEventListener("click", () => { setOwn({ width: out.width }); $("add").focus({ preventScroll: true, focusVisible: false }); }); more.push(el("span", {}, b, ` It fits whole there. The bin must be ${(out.width + 6) / 42} units wide.`)); }
+  if (spec && act && !out.width && l.losses.some((x) => x.word === "text cut")) out.width = widths.find((w) => w > l.width && !draw({ ...spec, labelWidth: w }).losses.length); // for text alone
+  if (out.width) { const b = el("button", { type: "button", class: "link" }, `Use a label of ${out.width} mm`); b.addEventListener("click", () => { setOwn({ width: out.width }); $("add").focus({ preventScroll: true, focusVisible: false }); }); more.push(el("span", {}, b, ` It fits whole there.${bin ? ` The bin must be ${(out.width + 6) / 42} units wide.` : ""}`)); }
   const short = (n) => (out.lines ? n.replace(/ There is room when the side view is .*$/, "") : n); // the button says it already
   $("notes").replaceChildren(...l.notes.map((n) => el("p", l.losses.some((x) => x.note === n) ? { class: "cut" } : {}, short(n))), ...(more.length ? [el("p", { class: "ways" }, ...more)] : []));
 }
@@ -743,19 +744,21 @@ function fromLink() {
 addEventListener("hashchange", fromLink);
 
 // ---------- the size of the label that is shown, and of the whole list
+let made = null; // what the label was said to be for: { kind, at }, at = the label it was said of. Else its size tells it
+const spot = () => ($("paste").hidden ? editing : "list");
+/** What a label of this size is for: grid = a bin, tape = a label maker, free = anything else. */
+function madeFor() {
+  const { width, height } = chosen(), fits = { grid: BINS.includes(width) && [11, 11.15].includes(height), tape: Object.values(TAPES).includes(height), free: true };
+  return made?.at === spot() && fits[made.kind] ? made.kind : Object.keys(fits).find((k) => fits[k]);
+}
 function showSize() {
-  const now = chosen(), boxed = !$("paste").hidden;
-  for (const [k, list] of [["height", [11, 9]], ["width", WIDTHS]]) {
-    const own = $(`own-${k}`), typing = document.activeElement === own;
-    if (!list.includes(now[k])) $(k).value = "other"; else if (!typing) $(k).value = now[k];
-    $(`own-${k}-row`).hidden = $(k).value !== "other"; if (!typing) own.value = now[k];
-  }
+  const now = chosen(), kind = madeFor();
+  for (const b of document.querySelectorAll("[name=made]")) b.checked = b.value === kind; for (const d of document.querySelectorAll("[data-made]")) d.hidden = !d.dataset.made.split(" ").includes(kind);
+  if (kind === "grid") $("width").value = now.width; if (kind === "tape") $("tape").value = now.height; for (const k of ["width", "height"]) if (document.activeElement !== $(`own-${k}`)) $(`own-${k}`).value = now[k];
+  $("own-width-name").textContent = kind === "tape" ? "Length" : "Width"; $("made-name").textContent = $("paste").hidden ? "Label size" : "Usual label size"; // the text has one size for all its labels
   $("size-all").hidden = sample || !labels.some((l, i) => { const s = sizeOf(l, size); return i !== editing && (s.width !== now.width || s.height !== now.height); });
-  $("size-all").textContent = `Apply ${now.width} x ${now.height} mm to all`; for (const k of ["width", "height"]) document.querySelector(`label[for=${k}]`).textContent = boxed ? `Usual ${k}` : `Label ${k}`; // the text has one size for all its labels
-  const { height: h, width: w } = now, say = [];
-  if (!WIDTHS.includes(w)) say.push("The slots of Gridfinity bins hold widths of 36, 78, 120 and 162 mm.");
-  if (h === 9) say.push("For label makers: tape of 12 mm prints about 9 mm of its height."); else if (h !== 11 && h !== 11.15) say.push("The slots of Gridfinity bins hold labels of 11 mm.");
-  $("size-now").textContent = `${w} x ${h} mm`; $("size-note").textContent = say.join(" "); showClip();
+  $("size-all").textContent = `Apply ${now.width} x ${now.height} mm to all`;
+  $("size-now").textContent = `${now.width} x ${now.height} mm`; const units = (now.width + 6) / 42; $("size-for").textContent = { grid: `Gridfinity, ${units} ${units === 1 ? "unit" : "units"}`, tape: `${Object.keys(TAPES).find((t) => TAPES[t] === now.height)} mm tape`, free: "" }[kind]; $("size-note").textContent = { grid: "", tape: "Heights of Brother P-touch. Other label makers may print less: try one label first.", free: `${WIDTH.min} to ${WIDTH.max} mm wide, ${HEIGHT.min} to ${HEIGHT.max} mm high.` }[kind]; showClip();
 }
 function setSize(next, key) { remember("the label size", key); size = { ...size, ...next }; render(); if (!$("paste").hidden) told(readJson($("source").value)); if (!$("paste").hidden || editing < 0 || !faulty) preview(); }
 /** Another width or height: for the label that is shown, or for the list while that is in the box or empty. */
@@ -766,19 +769,23 @@ function setOwn(next, key = "") {
 const bare = ({ labelWidth, labelHeight, ...l }) => l;
 $("size-all").addEventListener("click", () => {
   const now = chosen();
-  remember("the same size for all"); size = { ...size, ...now }; labels = labels.map(bare); if (editing < 0) mine = null; usualMine = null; if (before) before.sized = true; session++; render(); preview(); offer(`All labels are ${now.width} x ${now.height} mm now.`); $("width").focus({ preventScroll: true });
+  remember("the same size for all"); size = { ...size, ...now }; labels = labels.map(bare); if (editing < 0) mine = null; usualMine = null; if (before) before.sized = true; session++; render(); preview(); offer(`All labels are ${now.width} x ${now.height} mm now.`); document.querySelector("[name=made]:checked").focus({ preventScroll: true });
 });
 function sizes(on) { $("size-panel").hidden = !on; $("size").setAttribute("aria-expanded", on); }
-$("size").addEventListener("click", () => { sizes($("size-panel").hidden); if (!$("size-panel").hidden) $("width").focus({ focusVisible: false }); });
-document.addEventListener("pointerdown", (e) => { if (!$("size-panel").hidden && !e.target.closest("#own-size")) sizes(false); });
-$("own-size").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.relatedTarget.closest("#own-size")) sizes(false); });
-$("own-size").addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("size-panel").hidden && !wide.matches) { e.stopPropagation(); sizes(false); $("size").focus(); } });
+$("size").addEventListener("click", () => { sizes($("size-panel").hidden); if (!$("size-panel").hidden) document.querySelector("[name=made]:checked").focus({ focusVisible: false }); });
+document.addEventListener("pointerdown", (e) => { if (!wide.matches && !$("size-panel").hidden && !e.target.closest("#own-size")) sizes(false); });
+$("own-size").addEventListener("focusout", (e) => { if (!wide.matches && e.relatedTarget && !e.relatedTarget.closest("#own-size")) sizes(false); });
+$("own-size").addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("size-panel").hidden) { e.stopPropagation(); sizes(false); $("size").focus(); } });
 function sizeWrong(k, text) { $(`own-${k}`).setAttribute("aria-invalid", text !== ""); $("size-wrong").textContent = text; tally(); }
 for (const [k, r] of [["height", HEIGHT], ["width", WIDTH]]) {
-  const own = $(`own-${k}`), wrong = (text) => sizeWrong(k, text); own.min = r.min; own.max = r.max;
-  $(k).addEventListener("change", () => { const v = $(k).value; wrong(""); if (v === "other") { $(`own-${k}-row`).hidden = false; own.focus(); own.select(); } else setOwn({ [k]: +v }); });
-  own.addEventListener("input", () => { const ok = !checkSize({ ...size, [k]: +own.value }).length; wrong(ok ? "" : `The ${k} must be from ${r.min} to ${r.max} mm.`); if (ok) setOwn({ [k]: +own.value }, k); });
+  const own = $(`own-${k}`); own.min = r.min; own.max = r.max;
+  own.addEventListener("input", () => { made = { kind: madeFor(), at: spot() }; const ok = !checkSize({ ...size, [k]: +own.value }).length; sizeWrong(k, ok ? "" : `The ${k === "width" ? $("own-width-name").textContent.toLowerCase() : k} must be from ${r.min} to ${r.max} mm.`); if (ok) setOwn({ [k]: +own.value }, k); });
 }
+$("width").addEventListener("change", () => setOwn({ width: +$("width").value })); $("tape").addEventListener("change", () => setOwn({ height: +$("tape").value }));
+for (const b of document.querySelectorAll("[name=made]")) b.addEventListener("change", () => { // only what does not go with the new use changes
+  const { width, height } = chosen(), kind = b.value, next = kind === "grid" ? { width: BINS.includes(width) ? width : LABEL.width, height: 11 } : kind === "tape" ? { width, height: Object.values(TAPES).includes(height) ? height : TAPES[12] } : { width, height };
+  leaveSize(); made = { kind, at: spot() }; if (next.width !== width || next.height !== height) setOwn(next); else { showSize(); preview(); }
+});
 function showClip() { const usual = usualClip(size.clip); $("clip-now").textContent = usual ? "standard" : "changed"; $("clip-reset").hidden = usual && $("clip-wrong").textContent === ""; }
 const CLIP_NAMES = { thickness: "Thickness", grooveDepth: "Groove depth", grooveHeight: "Groove height", grooveFromBack: "Groove to back" };
 /** Fields for the edge that clicks into the bin. A wrong set is named, and the last correct one stays in use. */
@@ -838,7 +845,7 @@ const ticks = () => [...$("export-rows").querySelectorAll("input")], taken = () 
 function counted() {
   const all = ticks().length, list = taken(), n = list.length, f = format(), parts = n ? f.parts(list) : ""; $("export-all").checked = n === all; $("export-all").indeterminate = n > 0 && n < all;
   $("export-count").textContent = !n ? "Choose at least one label." : `${n === all ? count(n) : `${n} of ${count(all)}`}${parts ? `, ${parts}` : ""}`; $("export-get").disabled = !n; $("export-get").textContent = `Download ${f.button}`;
-  const high = list.filter((l) => sizeOf(l, size).height > 9).length; $("tape-note").hidden = !high || !TAPE.includes(how.maker); $("tape-high").textContent = high === n ? "These labels are higher." : `${high} of these labels ${high === 1 ? "is" : "are"} higher.`; leaves();
+  const high = list.filter((l) => { const h = sizeOf(l, size).height; return h > 9 && !Object.values(TAPES).includes(h); }).length; /* those for wider tape are meant to be higher */ $("tape-note").hidden = !high || !TAPE.includes(how.maker); $("tape-high").textContent = high === n ? "These labels are higher." : `${high} of these labels ${high === 1 ? "is" : "are"} higher.`; leaves();
 }
 let leaf = 0; // the page or the plate in the preview
 function leaves() {

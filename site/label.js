@@ -10,6 +10,8 @@ export const LABEL = { width: 36, radius: 0.5, inlay: 0.4 };
 export const CLIP = { thickness: 1.2, grooveDepth: 0.2, grooveHeight: 0.6, grooveFromBack: 0.2 }; // the edge that clicks into the bin
 export const HEIGHTS = [11, 11.15]; // the standard, and one that holds firmer: the ribs of the slot stand 10.9 apart. Any height of HEIGHT works, but bins made for Cullenect hold 11
 export const WIDTHS = [36, 78, 120, 162]; // 1 to 4 units of Gridfinity
+export const BINS = [36, 57, 78, 99, 120, 141, 162]; // the same with half units, for bins on a grid with half steps
+export const TAPES = { 12: 9, 18: 15, 24: 18 }; // height that label makers print on each tape. Brother P-touch: 18.0 on 24 mm, 15.8 on 18 mm
 export const HEIGHT = { min: 9, max: 30 }, WIDTH = { min: 15, max: 170 };
 const MARGIN_X = 0.8, MARGIN_Y = 0.6, MARGIN_TALL = 0.5, GAP_Y = 0.55, GAP_X = 1.1;
 const GAP_FRONT = 0.8, GAP_TIGHT = 0.5, MARGIN_TIGHT = 0.37; // a long M3: its shank just fits under the front view of its head
@@ -311,10 +313,10 @@ export function drawLabel(item, height, width = LABEL.width) {
   return { ...item, notes, losses, alone, mode, kind, label: text, side, front: seen, words, art: [...side, ...seen, ...words], cut, height, width };
 }
 
-/** What shows this part whole when its drawing is not: { lines: true } = as length and width on this label, { width } = on a wider label, with the head from the front as well if a label has room for it. */
-export function ways(item, height, width = LABEL.width) {
+/** What shows this part whole when its drawing is not: { lines: true } = as length and width on this label, { width } = on a wider label, one of widths, with the head from the front as well if a label has room for it. */
+export function ways(item, height, width = LABEL.width, widths = WIDTHS) {
   const asked = (it) => ((it.side ?? "auto") === "auto" ? "shape" : it.side), whole = (it, w) => { const o = drawLabel(it, height, w); return !o.losses.length && o.mode === asked(it); }; const now = drawLabel(item, height, width), faced = (o) => item.front === false || item.front === "hole" || item.s.shape === "none" || (o.front.length > 0 && !o.alone); if (item.kind !== "screw" || (!now.losses.length && now.mode === asked(item) && faced(now))) return {};
-  return { ...(now.mode !== "lines" && ["shape", "outline"].includes(asked(item)) && whole({ ...item, side: "lines" }, width) ? { lines: true } : {}), ...(((w) => (w ? { width: w } : {}))(WIDTHS.find((w) => w > width && whole(item, w) && faced(drawLabel(item, height, w))) ?? (now.losses.length || now.mode !== asked(item) ? WIDTHS.find((w) => w > width && whole(item, w)) : 0))) };
+  return { ...(now.mode !== "lines" && ["shape", "outline"].includes(asked(item)) && whole({ ...item, side: "lines" }, width) ? { lines: true } : {}), ...(((w) => (w ? { width: w } : {}))(widths.find((w) => w > width && whole(item, w) && faced(drawLabel(item, height, w))) ?? (now.losses.length || now.mode !== asked(item) ? widths.find((w) => w > width && whole(item, w)) : 0))) };
 }
 
 // ---------- meshes
