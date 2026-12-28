@@ -143,5 +143,7 @@
   await press("[name=type][value=screw]"); await press("#several"); await set("#length-more", "300"); await press("#length-add"); await set("#length-more", ""); ok("the warning goes with the length", [$("#length-wrong").textContent, $("#length-more").getAttribute("aria-invalid")], ["", null]); await set("#length-more", "7.5"); const more = saved().labels.length, ticks7 = all("[name=many]:checked").length; await press("#add"); ok("a length that waits in the field comes along", saved().labels.length - more, ticks7 + 1);
   const own7 = all("[name=many]").find((i) => i.value === "7.5"); own7.checked = false; for (const k of ["input", "change"]) own7.dispatchEvent(new Event(k, { bubbles: true })); await wait(); ok("its box stays", all("[name=many]").some((i) => i.value === "7.5")); await press("#several");
 
+  // the tool hole in the head
+  await list("M3x16\nM4x16 button"); await openLabel("M3x16"); await pickIn("front", "In the head"); ok("one drawing less, and the same tool", [saved().labels[0].front, $("#facts").textContent.includes("Hex socket"), $("#notes").textContent], ["inside", true, ""]); await press("#alike"); ok("in the head for all", saved().labels.map((l) => l.front), ["inside", "inside"]); await back(); await press("#cancel"); ok("Cancel takes it back", "front" in saved().labels[0], false);
   await press("#clear"); ok("no errors", errors, []); localStorage.clear(); return failed.length ? failed : `${done} checks, all fine`;
 })();

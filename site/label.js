@@ -138,6 +138,20 @@ function toolHole(s, x, y) {
   const R = s.head / 2, r = R - LINE, h = Math.min(r * 0.75, TEXT / 2), a = Math.asin(h / R), i = Math.asin(h / r), b = Math.asin(s.socket / 2 / r), arc = (q, from, to) => Array.from({ length: 13 }, (_, n) => { const t = from + ((to - from) * n) / 12; return [x + q * Math.cos(t), y + q * Math.sin(t)]; });
   return [[[...arc(R, -a, a), ...arc(r, i, b), ...arc(r, Math.PI - b, Math.PI - i), ...arc(R, Math.PI - a, Math.PI + a), ...arc(r, Math.PI + i, Math.PI + b), ...arc(r, -b, -i)]]];
 }
+/** The tool hole as white in the black head of the side view, at its real size where the head and the start of the shank leave WALL round it, else as large as they allow. part = the outline from screw(). null: too small to tell which tool it is. size = 1 for the real size. */
+const WALL = 0.45, LEAST = 1.1; // a nozzle of 0.4 needs that much black round it, and the hole that much white
+export function inHead(s, part) {
+  const x0 = Math.min(...part.map((p) => p[0])), ys = part.map((p) => p[1]), y = (Math.min(...ys) + Math.max(...ys)) / 2, slot = s.drive === "slot", edges = part.map((p, i) => [p, part[(i + 1) % part.length]]);
+  const clear = ([a, b]) => { let inside = false; for (const [[ax, ay], [bx, by]] of edges) {
+    const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((a - ax) * dx + (b - ay) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(a - ax - t * dx, b - ay - t * dy) < WALL - 1e-6) return false;
+    if (ay > b !== by > b && a < ax + ((b - ay) / (by - ay)) * dx) inside = !inside; } return inside; };
+  for (let k = 1; k > 0.3; k -= 0.04) { // a slot keeps its width and gets shorter, the others keep their form
+    if ((slot ? 0.75 * s.head * k : s.socket * k) < LEAST) return null; const w = slot ? Math.min(s.socket, s.height - 2 * WALL) : 0, l = 0.375 * s.head * k; if (slot && w < 0.4) return null;
+    const hole = slot ? [[[[-w / 2, -l], [w / 2, -l], [w / 2, l], [-w / 2, l]]]] : toolHole({ ...s, socket: s.socket * k }, 0, 0), b = bounds(hole), first = x0 + WALL - b[0], last = x0 + s.height, want = x0 + s.height / 2 - (b[0] + b[2]) / 2;
+    for (const c of [want, first, first + 0.15, first + 0.3, first + 0.5, first + 0.8, first + 1.2]) if (c >= first - 1e-6 && c <= Math.max(last, first) && c - x0 <= s.height + s.d / 2 && hole.every((one) => one[0].every(([p, q]) => clear([p + c, q + y])))) return { size: slot ? w / s.socket : k, x: c, hole: hole.map((one) => one.map((ring) => ring.map(([p, q]) => [p + c, q + y]))) };
+  }
+  return null;
+}
 /** Two round holes: w = over both of them. */
 const spannerHole = (w) => 0.3 * w;
 /** Head seen from the front: outline of the head, and the hole for the tool in black. */
@@ -237,6 +251,15 @@ function laidOut(item, height, width, margin) {
     const o = drawLabel(item, height - 2 * (y - MARGIN_Y), width - 2 * (x - MARGIN_X)), less = y < margin - 1e-6 ? `above and below: it is ${mm(y)} mm there` : x < margin - 1e-6 ? `at the sides: it is ${mm(x)} mm there` : "";
     return { ...o, height, width, notes: [...(less ? [`No room for a margin of ${mm(margin)} mm ${less}.`] : []), ...o.notes] };
   }
+  if (item.front === "inside" && item.kind === "screw") { // the tool hole in the head of the side view: nothing beside the shank, so there is more room for it
+    if (item.s.drive === "none" || item.s.shape === "none") return drawLabel({ ...item, front: undefined }, height, width);
+    const o = drawLabel({ ...item, front: false }, height, width), at = o.kind === "screw" && o.mode === "shape" && o.side.length && !o.losses.some((l) => l.word === "head cut") && inHead(item.s, o.side[0][0]);
+    if (at) {
+      const [[body, ...rest], ...more] = o.side, side = [[body, ...rest, ...at.hole.map((h) => h[0])], ...more, ...at.hole.flatMap((h) => h.slice(1).map((pin) => [[...pin]]))]; if (at.size < 1 - 1e-6) o.notes.push(`The tool hole is drawn at ${Math.round(100 * at.size)} % of its size: the head has no room for more.`);
+      return { ...o, side, art: [...side, ...o.words], inHead: at };
+    }
+    if (o.kind === "text" || o.mode === "none") return o; const beside = drawLabel({ ...item, front: "hole", tried: true }, height, width), why = o.mode === "shape" ? "No room for the tool hole in the head" : "The tool hole in the head needs the full shape"; if (beside.front.length) beside.notes.push(`${why}: it stands beside it.`); return beside;
+  }
   if (item.front === true && item.kind === "screw") { // the head was asked for by name
     const { front, ...rest } = item, free = (item.side ?? "auto") === "auto" && item.s.shape !== "none", as = (way) => drawLabel({ ...rest, ...way }, height, width), usual = as({}), drawn = (o) => o.front.length > 0 && !o.alone && !o.losses.some((l) => l.word === "text cut");
     if (item.s.shape === "none" || drawn(usual)) return usual; const gave = "No room for the side view beside the head.";
@@ -263,7 +286,7 @@ function laidOut(item, height, width, margin) {
     return null;
   };
   const holeOnly = (art) => { if (art) { seen = art; alone = true; if (asked) notes.push("No room for the whole head: only the tool hole is drawn."); } return Boolean(art); };
-  const noFront = () => { const way = keyed && [["lines", "Lines"], ["none", "None"]].slice(mode === "none" ? 2 : mode === "lines" || mode === "length" ? 1 : 0).find(([side]) => drawLabel({ ...item, side }, height, width).front.length); if (keyed) lose("no tool hole", `No room for the tool hole.${way ? ` There is room when the side view is "${way[1]}".` : ""}`); else if (asked) notes.push("No room for the head from the front."); };
+  const noFront = () => { const inside = keyed && !item.tried && mode === "shape" && drawLabel({ ...item, side: "shape", front: "inside" }, height, width).inHead; const way = keyed && !inside && [["lines", "Lines"], ["none", "None"]].slice(mode === "none" ? 2 : mode === "lines" || mode === "length" ? 1 : 0).find(([side]) => drawLabel({ ...item, side }, height, width).front.length); if (keyed) lose("no tool hole", `No room for the tool hole.${inside ? " There is room for it in the head." : way ? ` There is room when the side view is "${way[1]}".` : ""}`); else if (asked) notes.push("No room for the head from the front."); };
   const across = kind === "screw" ? (mode === "lines" || mode === "width" ? 2 * s.d : shaped || mode === "length" ? v.head + v.d : 0) : kind === "text" ? 0 : (kind === "nut" ? s.flats : s.outer) + s.hole + 1.2;
   if (across > 2 * tallest + E || ((kind === "nut" || kind === "washer") && (kind === "nut" ? (2 * s.flats) / Math.sqrt(3) <= tallest + E ? s.flats : (2 * s.flats) / Math.sqrt(3) : s.outer) > width - 2 * MARGIN_TALL + E)) { lose("too big", `Too big for this label, even cut.${kind === "screw" ? " No side view." : " Text only."}`); if (kind === "screw") mode = "none"; else kind = "text"; }
 
@@ -411,18 +434,18 @@ function withCode({ code, dot, ...item }, height, width, margin) {
   if (dot) { const px = (v, all, way) => (Math.round(Math.round(all / dot) / 2 + (way * v) / dot) - Math.round(all / dot) / 2) * dot * way; x = px(x, width, 1); up = px(up, height, -1); } // on the dots of the picture
   const art = isQr ? squares(m, u, x, up) : m.bars.map(([at, w]) => [[[x + at * u, way.low], [x + (at + w) * u, way.low], [x + (at + w) * u, up], [x + at * u, up]]]);
   const [dx, dy] = alone ? [0, 0] : [(way.rest[0] - width) / 2, way.rest[2]], [side, front, words] = [o.side, o.front, o.words].map((s) => moved(s, dx, dy));
-  return { ...item, ...o, height, width, side, front, words, art: [...side, ...front, ...words, ...art], code: { kind: code.kind, unit: u, solid: Math.ceil((isQr ? Math.max((n + 2 * QUIET) * UNIT.solid, n * UNIT.solid + 2 * margin) : n * UNIT.solid + 2 * Math.max(edge, QUIET_BARS * UNIT.solid)) * 10) / 10 }, notes: [...o.notes, ...(way.narrow ? ["The white border of the QR code is narrow here. Try one label first."] : [])] };
+  return { ...item, ...o, ...(o.inHead ? { inHead: { ...o.inHead, x: o.inHead.x + dx } } : {}), height, width, side, front, words, art: [...side, ...front, ...words, ...art], code: { kind: code.kind, unit: u, solid: Math.ceil((isQr ? Math.max((n + 2 * QUIET) * UNIT.solid, n * UNIT.solid + 2 * margin) : n * UNIT.solid + 2 * Math.max(edge, QUIET_BARS * UNIT.solid)) * 10) / 10 }, notes: [...o.notes, ...(way.narrow ? ["The white border of the QR code is narrow here. Try one label first."] : [])] };
 }
 
 /** What shows this part whole when its drawing is not: { lines: true } = as length and width on this label, { width } = on a wider label, one of widths, with the head from the front as well if a label has room for it. */
 export function ways(item, height, width = LABEL.width, widths = WIDTHS, margin = 0) {
-  const asked = (it) => ((it.side ?? "auto") === "auto" ? "shape" : it.side), whole = (it, w) => { const o = drawLabel(it, height, w, margin); return !o.losses.length && o.mode === asked(it); }; const now = drawLabel(item, height, width, margin), faced = (o) => item.front === false || item.front === "hole" || item.s.shape === "none" || (o.front.length > 0 && !o.alone); if (item.kind !== "screw" || (!now.losses.length && now.mode === asked(item) && faced(now))) return {};
+  const asked = (it) => ((it.side ?? "auto") === "auto" ? "shape" : it.side), whole = (it, w) => { const o = drawLabel(it, height, w, margin); return !o.losses.length && o.mode === asked(it); }; const now = drawLabel(item, height, width, margin), faced = (o) => item.front === "inside" ? Boolean(o.inHead) || o.front.length > 0 : item.front === false || item.front === "hole" || item.s.shape === "none" || (o.front.length > 0 && !o.alone); if (item.kind !== "screw" || (!now.losses.length && now.mode === asked(item) && faced(now))) return {};
   return { ...(now.mode !== "lines" && ["shape", "outline"].includes(asked(item)) && whole({ ...item, side: "lines" }, width) ? { lines: true } : {}), ...(((w) => (w ? { width: w } : {}))(widths.find((w) => w > width && whole(item, w) && faced(drawLabel(item, height, w, margin))) ?? (now.losses.length || now.mode !== asked(item) ? widths.find((w) => w > width && whole(item, w)) : 0))) };
 }
 
 /** The shortest label that shows all of it as well as a long one does, in whole mm. Nothing if there is none. */
 export function shortest(item, height, margin = 0) {
-  const long = drawLabel(item, height, WIDTH.max, margin), side = Math.max(margin, MARGIN_X), same = (o) => !o.losses.length && o.mode === long.mode && o.kind === long.kind && o.alone === long.alone && o.front.length === long.front.length && o.label === long.label && (item.code?.kind !== "qr" || o.code?.unit === long.code?.unit); // a QR code keeps its size, bars may get thinner
+  const long = drawLabel(item, height, WIDTH.max, margin), side = Math.max(margin, MARGIN_X), same = (o) => !o.losses.length && o.mode === long.mode && o.kind === long.kind && o.alone === long.alone && o.inHead?.size === long.inHead?.size && o.front.length === long.front.length && o.label === long.label && (item.code?.kind !== "qr" || o.code?.unit === long.code?.unit); // a QR code keeps its size, bars may get thinner
   if (long.kind === "text" && !item.code) { const one = drawLabel({ ...item, align: undefined }, height, WIDTH.max, margin), b = bounds(one.art); return one.losses.some((l) => l.word === "text cut") ? undefined : Math.min(WIDTH.max, Math.max(WIDTH.min, Math.ceil(b[2] - b[0] + 2 * side - 0.01))); }
   for (let w = WIDTH.min; w < WIDTH.max; w++) if (same(drawLabel(item, height, w, margin))) return w;
 }

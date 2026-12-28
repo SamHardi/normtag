@@ -6,7 +6,7 @@ import {
 } from "./spec.js";
 import { picker } from "./picker.js";
 import {
-  drawLabel, ways, shortest, sideView, sizeLines, headLines, lengthLine, widthLine, headFront, arrange,
+  drawLabel, ways, shortest, sideView, sizeLines, headLines, lengthLine, widthLine, headFront, inHead, arrange,
   LABEL, CLIP, HEIGHT, WIDTH, LETTERS, MARGIN, WIDTHS, BINS, TAPES, BED, BEDS, bedSize, UNIT,
 } from "./label.js";
 import { make3mf, makeStl } from "./files.js";
@@ -371,7 +371,7 @@ const pickedLength = () => ($("length").value === "other" ? num("other") : +$("l
 /** Side and front view, only where they are not the usual ones. */
 function pictures() {
   const { side, front } = VIEWS[type()], hole = type() === "screw" && $("drive").value !== "none", bare = $("head").value === "none";
-  return { ...(side === "auto" ? {} : { side }), ...(bare || front === "auto" || (front === "hole" && !hole) ? {} : { front: { head: true, hole: "hole", none: false }[front] }) };
+  return { ...(side === "auto" ? {} : { side }), ...(bare || front === "auto" || (["hole", "inside"].includes(front) && !hole) ? {} : { front: { head: true, hole: "hole", inside: "inside", none: false }[front] }) };
 }
 const wordy = () => type() === "text" || shows === "text"; // a label with only text
 const letterKey = () => (wordy() ? "letters" : "beside"); // the height is kept apart for labels with only text and for those with a drawing: large letters leave no room for a drawing
@@ -390,7 +390,7 @@ function base() {
 
 // ---------- lists with drawings
 const face = (s, all) => little(headFront(s, 3.3, 0, all), 6.6, 6.2);
-const profile = (s) => little(sideView(s, 0, 0, 9 - s.height).map((p) => [p]), 9, 6.2);
+const profile = (s, tool) => { const [body, ...rest] = sideView(s, 0, 0, 9 - s.height), at = tool && inHead({ ...s, drive: tool.drive, socket: tool.socket }, body)?.hole; return little(at ? [[body, ...at.map((h) => h[0])], ...at.flatMap((h) => h.slice(1).map((pin) => [pin])), ...rest.map((p) => [p])] : [body, ...rest].map((p) => [p]), 9, 6.2); }; // tool = its hole in white in the head
 /** Three heads are plain blocks from the side. In the list of heads the edges of the hexagon and the slot of the cheese head tell them apart. The label has no such lines: they would not print. */
 const CUES = { hex: [[-1.9, 0], [1.4, 0]], cheese: [[-0.55, 1.1]] }; // [where the gap starts, how deep it is: 0 = the whole head]
 const headIcon = (s) => {
@@ -447,9 +447,9 @@ function lists() {
   }), view.side);
   sideMenu("shape");
   frontMenu = (drawn, off = []) => {
-    const ways = { head: [drive === "none" ? "Head" : "Head + hole", () => face(front)], hole: ["Hole only", () => face(front, false)], none: ["None", () => little([], 6.6, 6.2)] }, choices = [{ value: "auto", name: "Automatic", note: `Now ${ways[drawn][0].toLowerCase()}`, icon: ways[drawn][1] }];
-    for (const [value, [name, icon]] of Object.entries(ways)) if (value !== "hole" || drive !== "none") choices.push({ value, name, off: off.includes(value), note: off.includes(value) ? "No room" : "", icon });
-    setFront(choices, view.front === "hole" && drive === "none" ? "auto" : view.front);
+    const ways = { head: [drive === "none" ? "Head" : "Head + hole", () => face(front)], hole: ["Hole only", () => face(front, false)], inside: ["In the head", () => profile(part, front)], none: ["None", () => little([], 6.6, 6.2)] }, choices = [{ value: "auto", name: "Automatic", note: `Now ${ways[drawn][0].toLowerCase()}`, icon: ways[drawn][1] }];
+    for (const [value, [name, icon]] of Object.entries(ways)) if (!["hole", "inside"].includes(value) || drive !== "none") choices.push({ value, name, off: off.includes(value), note: off.includes(value) ? "No room" : value === "inside" ? "Saves room" : "", icon });
+    setFront(choices, ["hole", "inside"].includes(view.front) && drive === "none" ? "auto" : view.front);
   };
   frontMenu("head");
 }
@@ -609,7 +609,7 @@ function preview() {
   }
   $("alike").hidden = sample || !turned() || shows === "text" || !others().length; if (turned() && shows !== "text") { // what automatic chose, whatever is chosen for the other view
     const auto = (k) => { const { [k]: _, ...rest } = spec; return draw(rest); }, face = auto("front"), side = auto("side"), can = (k, v, ok) => (lots ? ticked().fit : [spec.length]).some((length) => ok(draw({ ...spec, length, [k]: v }))); // can: at least one of the lengths can be drawn this way
-    sideMenu(side.mode === "lines" || (lots && ticked().lined.length) ? "lines" : side.mode === "none" ? "none" : "shape", side.cut, ["shape", "outline", "lines"].filter((v) => !can("side", v, (l) => l.mode === v))); frontMenu(!face.front.length ? "none" : face.alone ? "hole" : "head", [...(can("front", true, (l) => l.front.length > 0 && !l.alone) ? [] : ["head"]), ...(can("front", "hole", (l) => l.front.length > 0) ? [] : ["hole"])]);
+    sideMenu(side.mode === "lines" || (lots && ticked().lined.length) ? "lines" : side.mode === "none" ? "none" : "shape", side.cut, ["shape", "outline", "lines"].filter((v) => !can("side", v, (l) => l.mode === v))); frontMenu(!face.front.length ? "none" : face.alone ? "hole" : "head", [...(can("front", true, (l) => l.front.length > 0 && !l.alone) ? [] : ["head"]), ...(can("front", "hole", (l) => l.front.length > 0) ? [] : ["hole"]), ...(can("front", "inside", (l) => l.inHead) ? [] : ["inside"])]);
   }
   if (written) lettersMenu(spec); show(spec); if (own) $("drawing").replaceChildren(drawing(spec));
 }
@@ -678,7 +678,7 @@ function fields(spec) {
   else {
     const f = full(spec), key = by(spec), norm = standard(spec); if (spec.type === "screw") $("use").value = spec.use ?? "metal";
     $("custom").checked = isCustom(spec) || !spec[key]; bit = otherBit(spec) ? spec.driveWidth : undefined;
-    if (turned()) { GROUPS[group()].head = f.head; if (spec.type === "screw") tool = f.drive ?? "none"; VIEWS[spec.type] = { side: f.side ?? "auto", front: { true: "head", undefined: "auto", hole: "hole", false: "none" }[spec.front] }; }
+    if (turned()) { GROUPS[group()].head = f.head; if (spec.type === "screw") tool = f.drive ?? "none"; VIEWS[spec.type] = { side: f.side ?? "auto", front: { true: "head", undefined: "auto", hole: "hole", inside: "inside", false: "none" }[spec.front] }; }
     fill(spec[key] ?? (key === "thread" ? `M${THREADS.find((t) => SIZES[t].d === (f.shank ?? f.hole)) || "3"}` : f.shank), f.length); if (turned()) lists();
     for (const [k] of OWN[spec.type]) if (f[k] !== undefined && f[k] !== norm[k]) touched.add(k); ownFields({ ...f, text: spec.text });
   }

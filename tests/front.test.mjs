@@ -40,3 +40,16 @@ test("the head by name: whole where it can be, and the automatic side view gives
   assert.ok(gained > 50, `${gained}`);
   assert.deepEqual(readJson(writeJson([{ type: "screw", thread: "M5", length: 20, front: true }])).labels[0].front, true); assert.ok(!same({ type: "screw", thread: "M5", length: 20 }, { type: "screw", thread: "M5", length: 20, front: true }));
 });
+test("the tool hole in the head of the side view: white with black all round, at its real size where that fits", () => {
+  const edge = (p, ring) => Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }));
+  let n = 0, inside = 0, real = 0;
+  for (const s of SCREWS) for (const [length, h, side] of [[10, 11, "auto"], [16, 11, "auto"], [16, 9, "auto"], [25, 16, "shape"], [16, 11, "lines"]]) {
+    const spec = { ...s, length, side, front: "inside" }; if (s.drive === "none" || check(spec).length) continue; const l = make(spec, h), name = `${s.head} ${s.drive} ${s.thread ?? s.diameter}x${length} ${side} ${h}`; n++;
+    if (l.inHead) { inside++; real += l.inHead.size === 1; assert.equal(l.front.length, 0, name); assert.equal(l.mode, "shape", name); const [body, ...holes] = l.side[0]; assert.ok(holes.length >= 1, name); for (const q of holes) for (const p of q) assert.ok(edge(p, body) >= 0.449, `${name} ${edge(p, body)}`); assert.equal(says(l, /% of its size/), l.inHead.size < 1, name); }
+    else if (side === "lines") assert.ok(!l.front.length || says(l, /needs the full shape/), name);
+    if (side === "auto") sound(l, name);
+  }
+  assert.ok(inside > n * 0.25 && real > inside * 0.25, `${inside} of ${n}, ${real} at their real size`);
+  const m3 = make({ type: "screw", thread: "M3", length: 16, head: "cap", drive: "hex", front: "inside" }, 11); assert.equal(m3.inHead.size, 1); near(Math.max(...m3.side[0][1].map((p) => p[0])) - Math.min(...m3.side[0][1].map((p) => p[0])), 2.5);
+  const none = make({ type: "screw", thread: "M3", length: 16, head: "hex", drive: "none", front: "inside" }, 11); assert.ok(none.front.length); // no hole to show: the head from the front, as usual
+});

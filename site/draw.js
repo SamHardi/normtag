@@ -56,6 +56,7 @@ export function measures(l) {
   if (drawn && !["width", "none"].includes(mode) && !lost("shortened", "too big")) list.push({ size: "length", edge: "bottom", from: b.x1 - l.length, to: b.x1 });
   if (drawn && whole) { const y = b.y1 - (headed ? s.head : s.d) / 2; if (headed && !lost("head cut")) upright("head", y, s.head, b); upright("shank", y, s.d, b); }
   else if (drawn && mode !== "length") upright("shank", (b.y0 + b.y1) / 2, s.d, b);
+  if (l.inHead?.size === 1) flat("tool", l.inHead.x, s.socket); // only at its real size
   if (l.front.length && headed) {
     const f = box(l.front.flat()), x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
     if (!l.alone && !list.some((m) => m.size === "head")) { if (s.shape === "hex") upright("head", y, s.head, f); else flat("head", x, s.head); }
