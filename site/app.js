@@ -510,7 +510,7 @@ function show(spec, act = true) {
   const bin = madeFor() === "grid", widths = bin ? WIDTHS : LENGTHS, out = spec && act ? ways(toItem(spec), l.height, l.width, widths) : {}, more = [];
   const told = JSON.stringify([l.notes, out]); if ($("notes").dataset.of === told) return; $("notes").dataset.of = told; // said once, not at every change
   if (out.lines) { const b = el("button", { type: "button", class: "link" }, "Draw it as lines"); b.addEventListener("click", () => { VIEWS[type()].side = "lines"; lists(); preview(); $("side").focus({ preventScroll: true }); }); more.push(b); }
-  if (spec && act && !out.width && l.losses.some((x) => x.word === "text cut")) out.width = widths.find((w) => w > l.width && !draw({ ...spec, labelWidth: w }).losses.length); // for text alone
+  if (spec && act && !out.width && l.losses.some((x) => ["text cut", "no word", "no drawing"].includes(x.word))) out.width = widths.find((w) => w > l.width && !draw({ ...spec, labelWidth: w }).losses.length); // for text alone
   if (out.width) { const b = el("button", { type: "button", class: "link" }, `Use a label of ${out.width} mm`); b.addEventListener("click", () => { setOwn({ width: out.width }); $("add").focus({ preventScroll: true, focusVisible: false }); }); more.push(el("span", {}, b, ` It fits whole there.${bin ? ` The bin must be ${(out.width + 6) / 42} ${(out.width + 6) / 42 > 1 ? "units" : "unit"} wide.` : ""}`)); }
   const short = (n) => (out.lines ? n.replace(/ There is room when the side view is .*$/, "") : n); // the button says it already
   $("notes").replaceChildren(...l.notes.map((n) => el("p", l.losses.some((x) => x.note === n) ? { class: "cut" } : {}, short(n))), ...(more.length ? [el("p", { class: "ways" }, ...more)] : []));

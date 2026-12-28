@@ -71,3 +71,16 @@ test("washers keep their word: on a second line where one line has no room", () 
   }
   assert.equal(draw("M4 washer", 9).label, "M4");
 });
+test("half a unit: the whole text comes before the drawing", () => {
+  const small = (t, h = 11) => drawLabel(parseItem(t), h, 15), says = (l) => l.losses.map((x) => x.word);
+  for (const t of ["M3x16", "M4x12", "M5x20", "M8x30", "3.5x16 wood", "2.2x25 nail", "M4 nut", "M5 nut", "M8 nut"]) for (const h of HEIGHTS) {
+    const l = small(t, h), lows = l.words.map((g) => box(g[0])), name = `${t} ${h}`; assert.ok(!says(l).includes("text cut"), name); assert.equal(l.side.length + l.front.length, 0, name); assert.ok(says(l).some((w) => /no drawing|too big/.test(w)), name);
+    assert.ok(lows[0][3] - lows[0][2] >= 4.99, name); for (const [x0, x1, y0, y1] of lows) assert.ok(x0 >= -7.5 + 0.79 && x1 <= 7.5 - 0.79 && y0 >= -h / 2 + 0.5 && y1 <= h / 2 - 0.5, `${name}: on the label`);
+    const second = Math.min(...lows.map((b) => b[2])), low = l.words.filter((g) => box(g[0])[2] < second + 0.3), high = l.words.filter((g) => !low.includes(g)); assert.ok(high.length && low.length, name);
+    for (const a of high) for (const b of low) assert.ok(gap(a[0], b[0]) >= 0.5 - 1e-6, `${name}: lines too close, ${gap(a[0], b[0])}`);
+  }
+  assert.deepEqual([small("M3x8").mode, says(small("M3x8"))], ["lines", ["no tool hole"]]); // the lines still have room
+  for (const t of ["M3 nut", "M3 washer", "AA"]) assert.deepEqual(says(small(t)), [], t); assert.equal(small("M3 washer").label, "M3");
+  for (const [t, w] of [["M4 washer", "M4"], ["M8 washer", "M8"]]) { const l = small(t); assert.equal(l.label, w); assert.ok(says(l).includes("no word")); }
+  assert.deepEqual(says(drawLabel({ ...parseItem("M3x16"), side: "shape" }, 11, 15)).includes("text cut"), true); // asked for the drawing: it stays
+});

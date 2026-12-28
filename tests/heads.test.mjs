@@ -24,7 +24,7 @@ test("own sizes: every shape and tool hole, small and large", () => {
   for (const head of Object.keys(HEADS)) for (const drive of Object.keys(DRIVES)) for (const shank of [1, 2.9, 4, 5.5, 8]) for (const wide of [1.4, 2, 2.6]) for (const length of [6, 14, 45]) for (const h of [n % 2 ? 11 : 11.15]) {
     const headWidth = Math.min(18, Math.max(2, +(shank * wide).toFixed(2))), spec = { type: "screw", shank, length, head, headWidth, headHeight: +(shank * 0.6).toFixed(2), drive, text: n % 3 ? "Wood 4x30" : "A name that is much too long" };
     if (drive !== "none") { spec.driveWidth = 12; const m = check(spec).find(([k]) => k === "driveWidth"); if (m && !m[1].includes("at most")) continue; if (m) { const max = +m[1].match(/be ([\d.-]+)/)[1]; if (max < 0.5) continue; spec.driveWidth = max; } }
-    n++; const l = make(spec, h); sound(l, JSON.stringify(spec)); if (l.side.length) drawn++; else assert.match(l.notes.join(), /Too big/);
+    n++; const l = make(spec, h); sound(l, JSON.stringify(spec)); if (l.side.length) drawn++; else assert.match(l.notes.join(), /Too big|No room for a drawing beside the whole text/);
   }
   assert.ok(drawn > 800, `${drawn} of ${n}`);
   for (const [f, hole] of [[3, 1.5], [9, 4], [11, 5], [13, 6], [18, 14]]) for (const h of HEIGHTS) { sound(make({ type: "nut", flats: f, hole, text: "Lock nut" }, h), `nut ${f}`); sound(make({ type: "washer", outer: f, hole }, h), `washer ${f}`); }
