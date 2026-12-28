@@ -394,8 +394,8 @@ function idle() { clearTimeout(answer); answer = 0; tally(); }
 
 /** Adds labels to the list, or puts them in the place of the examples. */
 function add(specs, name) {
-  const mine = sample ? [] : labels, again = specs.length === 1 && mine.some((l) => same(l, specs[0]));
-  const first = sample; if (first && mine) { remember(`${name} added`, "first"); size = { ...size, ...mine }; mine = null; specs = specs.map(bare); } $("find").value = ""; /* the new one must be seen */ change([...mine, ...specs], `${name} added`, again ? `Your list has ${name} twice now.` : "The examples are gone.");
+  const had = sample ? [] : labels, again = specs.length === 1 && had.some((l) => same(l, specs[0]));
+  const first = sample; if (first && mine) { remember(`${name} added`, "first"); size = { ...size, ...mine }; mine = null; specs = specs.map(bare); } $("find").value = ""; /* the new one must be seen */ change([...had, ...specs], `${name} added`, again ? `Your list has ${name} twice now.` : "The examples are gone.");
   if (!again && !first) tell(`${name} added, ${labels.length} in the list.`);
   const at = labels.indexOf(specs.at(-1)); if (!phone.matches) { if (order) $("labels").children[at].scrollIntoView({ block: "nearest" }); else $("labels").scrollTop = $("labels").scrollHeight; } return at;
 }
