@@ -373,13 +373,19 @@ export function labelMeshes({ art, height, width = LABEL.width, clip = CLIP }) {
 export const PLATE = { columns: 4, rows: 10, gap: 3, room: 173 };
 const columns = (width) => Math.min(PLATE.columns, Math.floor(PLATE.room / (width + PLATE.gap)));
 export const plateMax = (height, width = LABEL.width) => columns(width) * Math.min(PLATE.rows, Math.floor(PLATE.room / (height + PLATE.gap)));
-/** Puts labels of any size on as few plates as it can, each in the first row with room for it: one list of { label, at } for each plate, at = its middle, around 0, 0. The first label lies at the back left. gap = mm between two labels. */
-export function arrange(labels, gap = PLATE.gap) {
-  const plates = [], end = PLATE.room - PLATE.gap + gap + 1e-9;
+/** Where labels may lie on a plate, in mm from its middle. 180 suits every larger bed too. The others keep 43 mm free at the back for the purge tower of the slicer,
+ *  256 also the left edge: a corner of it is closed on a P1 and X1, and the second nozzle of an X2D does not reach it. */
+export const BEDS = { 180: { x: [-85, 85], y: [-85, 85], columns: PLATE.columns, rows: PLATE.rows }, 220: { x: [-105, 105], y: [-105, 67] }, 256: { x: [-107, 125], y: [-123, 85] } };
+/** Puts labels of any size on as few plates as it can, each in the first row with room for it: one list of { label, at } for each plate, at = its middle, 0, 0 = the middle of the plate. The first label lies at the back left. gap = mm between two labels. */
+export function arrange(labels, gap = PLATE.gap, bed = 180) {
+  const plates = [], { x: [left, right], y: [front, back], columns: most = Infinity, rows: high = Infinity } = BEDS[bed], wide = right - left + gap + 1e-9, deep = back - front + gap + 1e-9;
   for (const label of labels) {
     const w = (label.width ?? LABEL.width) + gap, h = label.height + gap;
-    const put = (rows) => { let row = rows.find((r) => r.all.length < PLATE.columns && r.w + w <= end && h <= r.h + 1e-9); if (!row && rows.length < PLATE.rows && rows.reduce((s, r) => s + r.h, h) <= end) rows.push(row = { w: 0, h, all: [] }); if (row) { row.all.push({ label, x: row.w + (w - gap) / 2 }); row.w += w; } return row; };
+    const put = (rows) => { let row = rows.find((r) => r.all.length < most && r.w + w <= wide && h <= r.h + 1e-9); if (!row && rows.length < high && rows.reduce((s, r) => s + r.h, h) <= deep) rows.push(row = { w: 0, h, all: [] }); if (row) { row.all.push({ label, x: row.w + (w - gap) / 2 }); row.w += w; } return row; };
     if (!plates.some(put)) { plates.push([]); put(plates.at(-1)); }
   }
-  return plates.map((rows) => { const left = (Math.max(...rows.map((r) => r.w)) - gap) / 2; let y = (rows.reduce((s, r) => s + r.h, 0) - gap) / 2; return rows.flatMap((r) => { const top = y; y -= r.h; return r.all.map(({ label, x }) => ({ label, at: [x - left, top - label.height / 2] })); }); });
+  return plates.map((rows) => { // in the middle of the plate, or as near as the free places allow
+    const w = (Math.max(...rows.map((r) => r.w)) - gap) / 2, h = (rows.reduce((s, r) => s + r.h, 0) - gap) / 2, near = (from, to, half) => Math.min(Math.max(0, from + half), to - half), start = near(left, right, w) - w; let y = near(front, back, h) + h;
+    return rows.flatMap((r) => { const top = y; y -= r.h; return r.all.map(({ label, x }) => ({ label, at: [start + x, top - label.height / 2] })); });
+  });
 }

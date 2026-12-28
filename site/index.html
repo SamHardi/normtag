@@ -107,7 +107,7 @@
         </fieldset>
 
         <div class="field" data-for="screw"><span id="use-name" class="name">Screw type</span><select id="use" aria-labelledby="use-name"><option value="metal">Machine</option><option value="wood">Wood</option><option value="drywall">Drywall</option></select></div>
-        <div class="field" data-for="screw nail nut washer"><span id="thread-name" class="name">Thread</span><select id="thread" aria-labelledby="thread-name"></select><p id="thread-help" class="help" hidden></p></div>
+        <div class="field" data-for="screw nail nut washer"><span id="thread-name" class="name">Diameter</span><select id="thread" aria-labelledby="thread-name"></select><p id="thread-help" class="help" hidden></p></div>
         <div class="field" data-for="screw nail" data-standard id="length-field">
           <div class="named"><span class="name" id="length-name">Length</span><button type="button" id="several" class="link" aria-expanded="false" aria-controls="lengths">Several lengths at once</button></div>
           <div class="pick"><button type="button" id="length" aria-labelledby="length-name length"></button></div>
@@ -208,6 +208,7 @@
       <div data-use="3d">
         <p class="help">For bins with a slot for <a href="https://github.com/CullenJWebb/Cullenect-Labels">Cullenect</a> labels, and a printer that prints two colours.</p>
         <div><span class="name" id="file-name">File</span><select id="file" aria-labelledby="file-name"><option value="3mf">3MF: Bambu Studio, OrcaSlicer</option><option value="stl">STL: other slicers</option></select></div>
+        <div><span class="name" id="bed-name">Plate</span><select id="bed" aria-labelledby="bed-name"><option value="180">180 x 180 mm, fits most printers</option><option value="220">220 x 220 mm</option><option value="256">256 x 256 mm, most Bambu Lab</option></select></div>
         <div><span class="name" id="space-name">Space between labels</span><select id="space" aria-labelledby="space-name"><option value="1">1 mm</option><option value="2">2 mm</option><option value="3">3 mm, usual</option><option value="5">5 mm</option><option value="10">10 mm</option></select></div>
         <label class="switch"><span>Firmer hold<small>Labels of 11 mm become 11.15 mm high. For labels that sit loose.</small></span><input type="checkbox" id="firm" role="switch"></label>
         <details id="clip">
@@ -234,7 +235,7 @@
     <section id="leaf" class="leaf" aria-label="Preview">
       <div id="leaf-view"></div>
       <div class="leaf-turn"><button type="button" id="leaf-back" class="icon" aria-label="Previous" title="Previous"><svg aria-hidden="true"><use href="#i-back"/></svg></button><p id="leaf-now"></p><button type="button" id="leaf-next" class="icon" aria-label="Next" title="Next"><svg aria-hidden="true"><use href="#i-next"/></svg></button></div>
-      <p id="leaf-note" class="help">Seen from the front. On the plate the writing lies face down.</p>
+      <p id="leaf-note" class="help"></p>
     </section>
     <div class="export-list" tabindex="-1">
       <div class="export-bar"><label><input type="checkbox" id="export-all">All labels</label>

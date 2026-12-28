@@ -7,7 +7,7 @@ Choose screws, nails, nuts and washers, or give your own sizes, and print the la
 ![The page](docs/preview.jpg)
 
 - Export: one window for the three ways to print, with the settings that belong to each and a preview of every page or plate. The labels lie there in the order of the list, which can be sorted in the window too.
-  - 3D printer: 3MF in two colours for Bambu Studio and OrcaSlicer (filament 1 = label, filament 2 = writing), or STL for other slicers. Space between labels: 3 mm, or 1 to 10 mm. More labels than one plate holds give a zip with one file for each plate. A firmer hold (11.15 mm instead of 11 mm: the ribs of the slot stand 10.9 mm apart) and the clip on the back are set here.
+  - 3D printer: 3MF in two colours for Bambu Studio and OrcaSlicer (filament 1 = label, filament 2 = writing), or STL for other slicers. Plate: 180 x 180 mm holds 40 labels of 36 x 11 mm and fits most printers, 220 x 220 mm holds 60, 256 x 256 mm holds 90; the two larger ones keep the back free for the purge tower. Space between labels: 3 mm, or 1 to 10 mm. More labels than one plate holds give a zip with one file for each plate. A firmer hold (11.15 mm instead of 11 mm: the ribs of the slot stand 10.9 mm apart) and the clip on the back are set here.
   - Paper: a PDF, A4 or Letter, with lines to cut along: labels edge to edge, or 1 to 10 mm apart, and a line of 50 mm to check that it was printed at 100 %.
   - Label maker: a black and white PNG for each label at the resolution of the machine (180, 203 or 300 dpi). The file says its real size. Tape of 12 mm prints only about 9 mm of its height, so 9 mm is offered as a label height.
   - No PDF or PNG has been printed yet, and the programs of the label makers were not tried.

@@ -24,7 +24,7 @@ export async function zip(files) {
 }
 
 /** More labels than one plate holds: one file for each plate, together in a zip. */
-export const byPlate = (labels, gap) => arrange(labels, gap).map((p) => p.map((x) => x.label));
+export const byPlate = (labels, gap, bed) => arrange(labels, gap, bed).map((p) => p.map((x) => x.label));
 /** One plate after the other, with a pause between them: the page stays alive. */
 async function each(plates, files) {
   const all = {}; for (const [i, l] of plates.entries()) { await new Promise((next) => setTimeout(next)); for (const [name, data] of await files(l, i + 1)) all[name] = data; } return all;
@@ -34,18 +34,18 @@ const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">"
 const NS = 'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"';
 // Settings of the labels only, the rest stays as chosen in the slicer. Arachne walls: they also fill edges thinner than one line
 const SETTINGS = Object.entries({ layer_height: "0.2", wall_generator: "arachne" }).map(([k, v]) => `<metadata key="${k}" value="${v}"/>`).join("");
-const BED = 128; // middle of the plate. Slicers move the labels to the middle of a smaller bed when asked to arrange
+const MIDDLE = { 180: 128, 220: 110, 256: 128 }; // of the plate, in mm. 180 lies in the middle of the usual 256: slicers move the labels to a smaller bed when asked to arrange
 /** One object per label, made of two parts: label = filament 1, writing = filament 2.
  *  The part list in model_settings.config is how Bambu Studio and OrcaSlicer store that. No colours on purpose: with colours in a file
  *  that is not its own, Bambu Studio asks to match them and drops the filament numbers. */
-export async function make3mf(all, gap) {
-  const plates = byPlate(all, gap); if (plates.length > 1) return zip(await each(plates, async (l, n) => [[`plate-${n}.3mf`, await make3mf(l, gap)]]));
+export async function make3mf(all, gap, bed = 180) {
+  const middle = MIDDLE[bed], plates = byPlate(all, gap, bed); if (plates.length > 1) return zip(await each(plates, async (l, n) => [[`plate-${n}.3mf`, await make3mf(l, gap, bed)]]));
   const objects = [], items = [], config = [], plate = [];
   const mesh = (id, m, name) => `<object id="${id}" type="model" name="${esc(name)}"><mesh><vertices>${m.v.map((p) => `<vertex x="${p[0]}" y="${p[1]}" z="${p[2]}"/>`).join("")}</vertices><triangles>${m.t.map((t) => `<triangle v1="${t[0]}" v2="${t[1]}" v3="${t[2]}"/>`).join("")}</triangles></mesh></object>`;
-  arrange(all, gap)[0].forEach(({ label: l, at }, i) => {
+  arrange(all, gap, bed)[0].forEach(({ label: l, at }, i) => {
     const m = labelMeshes(l), id = 1 + 3 * i, name = l.label || "blank", two = m.inlay.t.length > 0, parts = [[id, "label", 1], ...(two ? [[id + 1, "writing", 2]] : [])];
     objects.push(mesh(id, m.body, "label") + (two ? mesh(id + 1, m.inlay, "writing") : ""), `<object id="${id + 2}" type="model" name="${esc(name)}"><components>${parts.map((p) => `<component objectid="${p[0]}"/>`).join("")}</components></object>`);
-    items.push(`<item objectid="${id + 2}" transform="1 0 0 0 1 0 0 0 1 ${BED + at[0]} ${BED + at[1]} 0"/>`);
+    items.push(`<item objectid="${id + 2}" transform="1 0 0 0 1 0 0 0 1 ${middle + at[0]} ${middle + at[1]} 0"/>`);
     config.push(`<object id="${id + 2}"><metadata key="name" value="${esc(name)}"/><metadata key="extruder" value="1"/>${SETTINGS}${parts.map((p) => `<part id="${p[0]}" subtype="normal_part"><metadata key="name" value="${p[1]}"/><metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/><metadata key="extruder" value="${p[2]}"/></part>`).join("")}</object>`);
     plate.push(`<model_instance><metadata key="object_id" value="${id + 2}"/><metadata key="instance_id" value="0"/></model_instance>`);
   });
@@ -68,11 +68,11 @@ function stl(meshes) {
   }
   return new Uint8Array(b);
 }
-export async function makeStl(list, gap) {
-  const plates = byPlate(list, gap); if (plates.length > 1) return zip(await each(plates, (l, n) => Object.entries(stlFiles(l, gap)).map(([name, bytes]) => [`plate-${n}/${name}`, bytes])));
-  return zip(stlFiles(list, gap));
+export async function makeStl(list, gap, bed) {
+  const plates = byPlate(list, gap, bed); if (plates.length > 1) return zip(await each(plates, (l, n) => Object.entries(stlFiles(l, gap, bed)).map(([name, bytes]) => [`plate-${n}/${name}`, bytes])));
+  return zip(stlFiles(list, gap, bed));
 }
-function stlFiles(labels, gap) {
-  const all = arrange(labels, gap)[0].map(({ label, at }) => ({ ...labelMeshes(label), at }));
+function stlFiles(labels, gap, bed) {
+  const all = arrange(labels, gap, bed)[0].map(({ label, at }) => ({ ...labelMeshes(label), at }));
   return { "labels.stl": stl(all.map((a) => ({ m: a.body, at: a.at }))), "writing.stl": stl(all.map((a) => ({ m: a.inlay, at: a.at }))) };
 }

@@ -28,7 +28,7 @@ export function showTools(place) {
 export function showTables(place, sources) {
   const of = (k) => THREADS.map((t) => SIZES[t][k]), kinds = Object.values(NAILS), nails = [...new Set(kinds.flatMap((n) => Object.keys(n.heads)))].sort((a, b) => a - b);
   place.append(
-    table(THREADS.map((t) => `M${t}`), [...headGroups(HEADS, THREADS), ["Nut, ISO 4032", ["Across flats", of("flats")]], ["Washer, ISO 7089", ["Hole", of("hole")], ["Width", of("outer")]]]),
+    table(THREADS.map((t) => `M${t}`), [...headGroups(HEADS, THREADS), ["Nut, ISO 4032", ["Across flats", of("flats")]], ["Washer, ISO 7089", ["Hole", of("hole")], ["Outer diameter", of("outer")]]]),
     ...["wood", "drywall"].map((use) => table(USES[use].sizes, headGroups(USES[use].heads, USES[use].sizes, `${USES[use].name} screw, `))),
     table(kinds.map((n) => n.name), [["Nails, width of the head. Flat and lost head, large head: EN 10230-1. Drywall: DIN 18182-2", ...nails.map((d) => [d, kinds.map((n) => n.heads[d])])]]));
   Object.entries(SOURCES).forEach(([norm, urls], i) => {

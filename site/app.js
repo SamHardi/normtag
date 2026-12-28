@@ -7,7 +7,7 @@ import {
 import { picker } from "./picker.js";
 import {
   drawLabel, ways, sideView, sizeLines, headLines, lengthLine, widthLine, headFront, arrange,
-  LABEL, CLIP, HEIGHT, WIDTH, WIDTHS,
+  LABEL, CLIP, HEIGHT, WIDTH, WIDTHS, BEDS,
 } from "./label.js";
 import { make3mf, makeStl } from "./files.js";
 import { PAGES, RULE, sheets, makePdf, makePng, plainName } from "./paper.js";
@@ -256,9 +256,9 @@ document.addEventListener("pointerdown", (e) => { if (!$("orders").hidden && !e.
 
 // ---------- the form
 const OWN = { // sizes that can be given, in the order of the letters
-  screw: [["headWidth", "Head width"], ["headHeight", "Head height"], ["shank", "Shank diameter"], ["length", "Length"], ["driveWidth", "Tool hole width"]],
-  nail: [["headWidth", "Head width"], ["headHeight", "Head height"], ["shank", "Shank diameter"], ["length", "Length"]],
-  nut: [["flats", "Width across flats"], ["hole", "Hole"]],
+  screw: [["headWidth", "Head width"], ["headHeight", "Head height"], ["shank", "Diameter"], ["length", "Length"], ["driveWidth", "Hole width"]],
+  nail: [["headWidth", "Head width"], ["headHeight", "Head height"], ["shank", "Diameter"], ["length", "Length"]],
+  nut: [["flats", "Across flats"], ["hole", "Diameter"]],
   washer: [["outer", "Outer diameter"], ["hole", "Hole"]],
 };
 const M = THREADS.map((t) => `M${t}`);
@@ -379,7 +379,6 @@ let frontMenu; // the same for the front views
 let sideMenu; // writes the list of side views, with what automatic draws for the part in the form
 function lists() {
   const { part, front, drive } = headLists(), nail = type() === "nail", view = VIEWS[type()], each = (rings) => rings.map((p) => [p]);
-  $("head-name").textContent = nail ? "Nail type" : "Head";
   const sides = {
     outline: () => (part.shape === "none" ? each(sizeLines(4.4, 9, 0, 0)) : headLines(part, 0, 0, 9 - part.height)), lines: () => each(sizeLines(4.4, 9, 0, 0)),
     length: () => [[sideView(lengthLine, 0, 0, 9)[0]]], width: () => [[widthLine(5, 4.5, 0)]], none: () => [],
@@ -493,13 +492,13 @@ $("build").addEventListener("submit", (e) => {
 $("add").addEventListener("click", (e) => { if (e.detail > 1 && editing < 0) e.preventDefault(); }); // a double click is one label
 
 // ---------- the preview
-const NAMES = Object.fromEntries([...Object.values(OWN).flat(), ["head", "Head"], ["text", "The text"], ["thread", "Sizes"], ["diameter", "Sizes"], ["drive", "Tool hole"], ["show", "The label"]]);
-/** The sizes of a part. seen = those with a line at the label: they get the same line here, in the same colour and direction. */
+const nameOf = (k) => (OWN[type()]?.find(([o]) => o === k)?.[1]) ?? NAMES[k], NAMES = Object.fromEntries([["head", "Head"], ["text", "The text"], ["thread", "Sizes"], ["diameter", "Sizes"], ["drive", "Tool hole"], ["show", "The label"]]);
+/** The sizes of a part, with the names and in the order of the form: [name, what was chosen, mm, its line]. seen = the sizes with a line at the label: they get the same line here, in the same colour and direction. */
 function facts(spec, seen) {
-  const f = full(spec), hole = f.drive && f.drive !== "none";
-  const list = { screw: [["Head", f.headWidth, "head"], ["Shank", f.shank, "shank"], ["Length", f.length, "length"], ...(hole ? [[`${DRIVES[f.drive]}${/mm|^$/.test(bitName(f.drive, f.driveWidth) ?? "") ? "" : ` ${bitName(f.drive, f.driveWidth)}`}`, f.driveWidth, "tool"]] : [])], nail: [["Head", f.headWidth, "head"], ["Shank", f.shank, "shank"], ["Length", f.length, "length"]], nut: [["Across flats", f.flats, "head"], ["Hole", f.hole, "shank"]], washer: [["Outside", f.outer, "head"], ["Hole", f.hole, "shank"]], text: [] }[spec.type];
-  const mark = (size) => { const m = seen.find((x) => x.size === size); return el("i", { class: `dim ${m && ["left", "right"].includes(m.edge) ? "up" : ""} ${m ? "" : "off"}`, "data-size": size, "aria-hidden": "true" }); };
-  return list.filter(([, v]) => v !== undefined).map(([k, v, size]) => el("div", {}, el("dt", {}, ...(seen.length ? [mark(size)] : []), k), el("dd", {}, `${v} mm`)));
+  const f = full(spec), hole = f.drive && f.drive !== "none", bit = hole ? bitName(f.drive, f.driveWidth) ?? "" : "", turned = (head) => [["Diameter", spec.thread, f.shank, "shank"], ["Length", "", f.length, "length"], ["Head", head, f.headWidth, "head"]];
+  const list = { screw: () => [...turned(SHAPES[f.head]), ...(hole ? [["Hole", `${DRIVES[f.drive]}${/mm|^$/.test(bit) ? "" : ` ${bit}`}`, f.driveWidth, "tool"]] : [])], nail: () => turned(NAILS[f.head]?.name), nut: () => [["Diameter", spec.thread, f.hole, "shank"], ["Across flats", "", f.flats, "head"]], washer: () => [...(spec.thread ? [["For screw", spec.thread]] : []), ["Hole", "", f.hole, "shank"], ["Outer diameter", "", f.outer, "head"]], text: () => [] }[spec.type]();
+  const mark = (size) => { const m = seen.find((x) => x.size === size); return el("i", { class: `dim ${m && ["left", "right"].includes(m.edge) ? "up" : ""} ${m ? "" : "off"}`, "data-size": size ?? "", "aria-hidden": "true" }); };
+  return list.filter(([, , v, size]) => v !== undefined || !size).map(([name, kind, v, size]) => el("div", {}, el("dt", {}, ...(seen.length ? [mark(size)] : []), name), el("dd", { class: "kind" }, kind ?? ""), el("dd", {}, v === undefined ? "" : `${v} mm`)));
 }
 /** Shows a label big, with a ruler. act: whether its notes offer a way out. */
 function show(spec, act = true) {
@@ -520,10 +519,10 @@ const upper = (s) => s[0].toUpperCase() + s.slice(1);
 /** After every change in the form: which fields are there, what is wrong, the drawing, and the label being edited. */
 function preview() {
   if (!$("paste").hidden) return line();
-  const t = type(), own = custom(), lots = many(), what = metric() ? "thread" : "diameter";
+  const t = type(), own = custom(), lots = many();
   for (const e of document.querySelectorAll("#build [data-for]")) e.hidden = !e.dataset.for.split(" ").includes(t) || (own && "standard" in e.dataset);
   $("bit-field").hidden ||= $("head").value === "none" || $("bit-field").dataset.none === "1";
-  $("thread-name").textContent = own ? `Closest ${what}` : t === "washer" ? "For screw" : metric() ? "Thread" : "Diameter, mm"; $("thread-help").hidden = own || t === "text";
+  $("thread-name").textContent = t === "washer" ? (own ? "Closest screw" : "For screw") : own ? "Closest diameter" : "Diameter"; $("thread-help").hidden = own || t === "text";
   $("thread-help").textContent = t === "washer" ? "Not sure? Measure the hole: a little more than 3\u00a0mm is M3." : t === "nut" ? "Not sure? Measure across the flats: 5.5\u00a0mm is M3." : metric() ? "Not sure? Measure across the thread: a little less than 3\u00a0mm is M3." : t === "nail" ? "Not sure? Measure how thick the nail is, or read the box." : "Not sure? Measure across the thread, where it is widest, or read the box.";
   if (turned() && $("head").value === "none") $("drive").parentElement.hidden = $("front").parentElement.hidden = true;
   if (turned() && shows === "text") $("side").parentElement.hidden = $("front").parentElement.hidden = true; $("own-words").hidden = t === "text" || lots || shows === "drawing"; gear();
@@ -532,7 +531,7 @@ function preview() {
 
   const spec = read(), norm = own ? standard(base()) : {}, gap = own && owned().find(([k]) => $(`own-${k}`).value === "" && (norm[k] === undefined || !spec[by(spec)]));
   const none = lots && !ticked().fit.length, bad = gap ? [[gap[0], ""]] : check(spec); faulty = bad.length > 0; tally();
-  const wrong = none ? "Choose at least one length." : gap ? `Enter the ${gap[1].toLowerCase()}.` : !bad.length ? "" : t === "text" ? "Type the text for the label." : `${NAMES[bad[0][0]] ?? upper(bad[0][0])} ${bad[0][1]}.`;
+  const wrong = none ? "Choose at least one length." : gap ? `Enter the ${gap[1].toLowerCase()}.` : !bad.length ? "" : t === "text" ? "Type the text for the label." : `${nameOf(bad[0][0]) ?? upper(bad[0][0])} ${bad[0][1]}.`;
   if ($("wrong").textContent !== wrong) $("wrong").textContent = wrong;
   for (const i of document.querySelectorAll("#own input")) i.setAttribute("aria-invalid", bad.some(([k]) => i.id === `own-${k}`));
   $("other").setAttribute("aria-invalid", !own && !lots && bad.some(([k]) => k === "length")); $("words").setAttribute("aria-invalid", t === "text" && faulty); if (t !== "text") $("own-text").placeholder = faulty ? "" : autoText({ ...spec, text: undefined });
@@ -797,9 +796,9 @@ $("clip-reset").addEventListener("click", () => { setSize({ clip: { ...CLIP } })
 
 // ---------- the files
 let making = false;
-let how = { use: "3d", file: "3mf", firm: false, page: /^America/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) && /-(US|CA|MX)\b/i.test(navigator.language) ? "Letter" : "A4", gap: "0", space: "3", maker: "ptouch" }; // how the labels were printed the last time
+let how = { use: "3d", file: "3mf", firm: false, page: /^America/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) && /-(US|CA|MX)\b/i.test(navigator.language) ? "Letter" : "A4", gap: "0", bed: "180", space: "3", maker: "ptouch" }; // how the labels were printed the last time
 const DPI = { ptouch: 180, ql: 300, manager: 180, writer: 300, niimbot: 203, phomemo: 203, other: 300 }, TAPE = ["ptouch", "manager"]; // these print on tape of 12 mm, and not on its edges
-const HOW = { use: ["3d", "paper", "tape"], file: ["3mf", "stl"], firm: [true, false], page: Object.keys(PAGES), gap: [...$("gap").options].map((o) => o.value), space: [...$("space").options].map((o) => o.value), maker: Object.keys(DPI) };
+const HOW = { use: ["3d", "paper", "tape"], file: ["3mf", "stl"], firm: [true, false], page: Object.keys(PAGES), gap: [...$("gap").options].map((o) => o.value), bed: Object.keys(BEDS), space: [...$("space").options].map((o) => o.value), maker: Object.keys(DPI) };
 try { const kept = JSON.parse(localStorage.getItem(`${STORE}-export`)) ?? {}; for (const [k, list] of Object.entries(HOW)) if (list.includes(kept[k])) how[k] = kept[k]; } catch { /* as it is */ }
 const name = (end) => `normtag-${sample ? "examples" : "labels"}${end}`, some = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** The label as it is printed in 3D: with the firmer hold it is a little higher. */
@@ -807,14 +806,14 @@ const solid = (spec) => { const s = sizeOf(spec, size), l = draw(spec); return h
 /** Where each label lies, page by page or plate by plate: only with the sizes, nothing is drawn yet. */
 function laid(list) {
   const all = list.map((spec) => { const { width, height } = sizeOf(spec, size); return { spec, width, height: how.use === "3d" && how.firm && height === 11 ? 11.15 : height }; });
-  return how.use === "paper" ? sheets(all, how.page, +how.gap) : how.use === "3d" ? arrange(all, +how.space) : [];
+  return how.use === "paper" ? sheets(all, how.page, +how.gap) : how.use === "3d" ? arrange(all, +how.space, how.bed) : [];
 }
 const plates = (list) => laid(list).length;
 /** For each format: its name on the button, how many parts it has, how it is made, how the file is called and what comes next. */
 const FORMATS = {
-  "3mf": { button: "3MF", parts: (list) => some(plates(list), "plate"), make: (list) => make3mf(list.map(solid), +how.space), file: (list) => name(plates(list) > 1 ? `-${plates(list)}-plates.zip` : ".3mf"),
+  "3mf": { button: "3MF", parts: (list) => some(plates(list), "plate"), make: (list) => make3mf(list.map(solid), +how.space, how.bed), file: (list) => name(plates(list) > 1 ? `-${plates(list)}-plates.zip` : ".3mf"),
     next: (list) => `${plates(list) > 1 ? "Unzip it, then open each plate" : "Open it"} in Bambu Studio or OrcaSlicer. Filament 1 is the label, filament 2 the writing.` },
-  stl: { button: "STL", parts: (list) => some(plates(list), "plate"), make: (list) => makeStl(list.map(solid), +how.space), file: (list) => name(plates(list) > 1 ? `-stl-${plates(list)}-plates.zip` : "-stl.zip"), next: () => "Unzip it and load both files together, as one object with two parts." },
+  stl: { button: "STL", parts: (list) => some(plates(list), "plate"), make: (list) => makeStl(list.map(solid), +how.space, how.bed), file: (list) => name(plates(list) > 1 ? `-stl-${plates(list)}-plates.zip` : "-stl.zip"), next: () => "Unzip it and load both files together, as one object with two parts." },
   paper: { button: "PDF", parts: (list) => some(laid(list).length, "page"), make: (list) => makePdf(list.map(draw), how.page, +how.gap), file: () => name(`-${how.page}.pdf`), next: () => 'Print it at 100 %, not "fit to page".' },
   tape: { button: "PNG", parts: () => "", make: (list) => makePng(list.map(draw), DPI[how.maker]), file: (list) => (list.length > 1 ? name(`-${DPI[how.maker]}dpi.zip`) : `${plainName(draw(list[0]).label)}.png`), next: (list) => `${list.length > 1 ? "Unzip it, then open the pictures" : "Open it"} in the program of your label maker.` },
 };
@@ -841,18 +840,17 @@ function counted() {
   const high = list.filter((l) => sizeOf(l, size).height > 9).length; $("tape-note").hidden = !high || !TAPE.includes(how.maker); $("tape-high").textContent = high === n ? "These labels are higher." : `${high} of these labels ${high === 1 ? "is" : "are"} higher.`; leaves();
 }
 let leaf = 0; // the page or the plate in the preview
-const BED = [256, 256]; // mm: the plate that the 3MF is made for
 function leaves() {
   const paper = how.use === "paper", all = laid(taken()), word = paper ? "Page" : "Plate"; $("leaf").hidden = how.use === "tape"; if ($("leaf").hidden) return; leaf = Math.max(0, Math.min(leaf, all.length - 1));
   const now = `${word} ${leaf + 1} of ${Math.max(1, all.length)}`, items = (all[leaf] ?? []).map(({ label, at }) => ({ label: paper ? draw(label.spec) : solid(label.spec), at }));
-  $("leaf-view").replaceChildren(printout(items, paper ? PAGES[how.page] : BED, { name: `${now}, ${count(items.length)}`, ...(paper ? { rule: RULE, number: all.length > 1 ? `${leaf + 1} / ${all.length}` : "" } : {}) }));
-  $("leaf-now").textContent = now; $("leaf-note").hidden = paper; for (const [id, off] of [["leaf-back", leaf === 0], ["leaf-next", leaf >= all.length - 1]]) { $(id).hidden = all.length < 2; $(id).setAttribute("aria-disabled", off); }
+  $("leaf-view").replaceChildren(printout(items, paper ? PAGES[how.page] : [+how.bed, +how.bed], { name: `${now}, ${count(items.length)}`, ...(paper ? { rule: RULE, number: all.length > 1 ? `${leaf + 1} / ${all.length}` : "" } : {}) }));
+  $("leaf-now").textContent = now; $("leaf-note").hidden = paper; $("leaf-note").textContent = `Seen from the front. On the plate the writing lies face down.${how.bed === "180" ? "" : " The back stays free for the purge tower."}`; for (const [id, off] of [["leaf-back", leaf === 0], ["leaf-next", leaf >= all.length - 1]]) { $(id).hidden = all.length < 2; $(id).setAttribute("aria-disabled", off); }
 }
 for (const [id, step] of [["leaf-back", -1], ["leaf-next", 1]]) $(id).addEventListener("click", () => { leaf += step; leaves(); });
 /** Shows what belongs to the way of printing, and keeps it for the next time. */
 function showHow() {
   for (const b of document.querySelectorAll("[name=use]")) b.checked = b.value === how.use; for (const d of document.querySelectorAll("[data-use]")) d.hidden = d.dataset.use !== how.use;
-  for (const k of ["file", "page", "gap", "space", "maker"]) $(k).value = how[k]; $("firm").checked = how.firm; counted();
+  for (const k of ["file", "page", "gap", "bed", "space", "maker"]) $(k).value = how[k]; $("firm").checked = how.firm; counted();
 }
 $("export").addEventListener("change", (e) => {
   const k = e.target.name || e.target.id; if (!Object.hasOwn(HOW, k)) return; how = { ...how, [k]: k === "firm" ? e.target.checked : e.target.value }; if (k === "use") leaf = 0;
