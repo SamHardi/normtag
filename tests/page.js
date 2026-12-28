@@ -2,7 +2,7 @@
 // 1. npx serve site, or python3 -m http.server --directory site 8000   2. open the page, 1300 px wide or more   3. paste this file in the console. It answers with what failed.
 (async () => {
   const $ = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)], wait = (ms = 60) => new Promise((r) => setTimeout(r, ms)), failed = [], errors = []; let done = 0;
-  addEventListener("error", (e) => errors.push(e.message)); const ok = (what, is, want = true) => { done++; if (JSON.stringify(is) !== JSON.stringify(want)) failed.push(`${what}: ${JSON.stringify(is)}, not ${JSON.stringify(want)}`); };
+  addEventListener("error", (e) => errors.push(`${e.message} ${e.filename.split("/").pop()}:${e.lineno}:${e.colno} after check ${done}`)); const ok = (what, is, want = true) => { done++; if (JSON.stringify(is) !== JSON.stringify(want)) failed.push(`${what}: ${JSON.stringify(is)}, not ${JSON.stringify(want)}`); };
   const names = () => all("#labels li b").map((b) => b.textContent), toast = () => ($("#toast").classList.contains("on") ? $("#toast").textContent : ""), title = () => $("#form-name").textContent, press = async (s) => { (typeof s === "string" ? $(s) : s).click(); await wait(); };
   const set = async (s, v) => { const e = $(s); e.value = v; for (const k of ["input", "change"]) e.dispatchEvent(new Event(k, { bubbles: true })); await wait(); }, key = async (k, on = document.activeElement) => { on.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); await wait(); };
   const menu = async (name, what) => { await press(all("#labels li").find((l) => l.querySelector("b").textContent === name).querySelector(".icon")); await press(`#acts [data-do=${what}]`); }, openLabel = (name) => press(all("#labels li").find((l) => l.querySelector("b").textContent === name));
@@ -49,5 +49,21 @@
   // menus and windows
   await press("#get-more"); ok("the download menu", !$("#ways").hidden); await key("Escape"); ok("closes, focus back", [$("#ways").hidden, document.activeElement.id], [true, "get-more"]);
   await press("#get-more"); await press("#ways [data-way='']"); ok("the window", [$("#export").open, $("#export-count").textContent], [true, "4 of 4 labels"]); await press("#export-rows input"); await press("#export-close"); await press("#get-more"); await press("#ways [data-way='']"); ok("it knows the ticks", $("#export-count").textContent, "3 of 4 labels"); await press("#export-all"); await press("#export-all"); ok("nothing chosen", $("#export-get").disabled); await press("#export-close");
+  // redo
+  await list("M3x8, 12, 16\nM4x20\nM4 nut"); const five = names(); await menu("M4x20", "remove"); await press("#undo"); ok("undo", names(), five); await press("#redo"); ok("redo", [names().length, toast()], [4, "Redone: removal of M4x20."]); await press("#undo"); await menu("M3x8", "remove"); ok("a change ends redo", $("#redo").getAttribute("aria-disabled"), "true"); await press("#undo");
+  await openLabel("M4x20"); await thread("M5"); await press("#undo"); ok("undo while a label is open", [title(), names()], ["Edit M4x20", five]); await press("#redo"); ok("redo as well", [title(), names().includes("M5x20")], ["Edit M5x20", true]); await press("#cancel"); await press("#undo"); await press("#undo");
+
+  // several labels at once
+  await list("M3x8, 12, 16\nM4x20\nM4 nut"); await press("#select"); ok("nothing is selected", [$("#count").textContent, $("#pick-remove").disabled, $("#clear").hidden, all(".tick").length], ["Select labels", true, true, 5]);
+  const li = (i) => all("#labels li")[i], shift = async (i) => { li(i).dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true, detail: 1 })); await wait(); };
+  await press(li(0)); await shift(2); ok("a range", $("#count").textContent, "3 selected"); await press(li(1).querySelector(".tick")); ok("the box takes one out", [$("#count").textContent, li(1).querySelector(".tick").checked], ["2 selected", false]);
+  await set("#pick-width", "78"); ok("width", [toast(), $("#count").textContent], ["2 labels: 78 mm wide now. Undo", "2 selected"]); await back(); await press("#pick-all"); ok("all", $("#count").textContent, "5 selected"); await press("#pick-all"); ok("none", $("#count").textContent, "Select labels");
+  await set("#find", "nut"); await press("#pick-all"); ok("only what the search shows", $("#count").textContent, "1 selected"); await set("#find", "");
+  await press("#pick-get"); ok("the window has the selected ones", $("#export-count").textContent, "1 of 5 labels"); await press("#export-close"); await press("#pick-remove"); ok("remove", [names().length, toast(), $("#select").hidden], [4, "1 label removed. Undo", false]); await back(); ok("and back", names().length, 5);
+  await shift(1); ok("Shift starts it", $("#count").textContent, "1 selected"); await key("Escape", li(1)); ok("Escape ends it", [$("#count").textContent, $("#pick-done").hidden], ["5 labels", true]);
+
+  // a link with settings
+  location.hash = "list=M3x20%0AM3x8%0AM4+nut&width=78&sort=length&view=list"; await wait(300); ok("size, order and view of a link", [names(), $("#labels").classList.contains("rows"), $("#labels").classList.contains("wide"), location.hash], [["M3x8", "M3x20", "M4 nut"], true, true, ""]); await press("#undo"); ok("Undo brings the list back", names().length, 5);
+  await press("#tab-build"); await press("#share"); ok("the share menu", !$("#share-ways").hidden); await key("Escape"); ok("closes", [$("#share-ways").hidden, document.activeElement.id], [true, "share"]);
   await press("#clear"); ok("no errors", errors, []); localStorage.clear(); return failed.length ? failed : `${done} checks, all fine`;
 })();

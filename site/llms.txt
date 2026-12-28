@@ -9,9 +9,12 @@ Put the list behind #list= and give the person the link. The page opens with the
 https://samhardi.github.io/normtag/#list=M3x12%20button%3B%20M4x16%2C%2020%20countersunk%3B%20M4%20nut%3B%204x40%20wood%3B%20Spare%20parts
 
 - The list is encoded as in encodeURIComponent. Between labels: a semicolon or a new line (%0A).
-- For bins that are 2 units wide use JSON with labelWidth 78 (3 units 120, 4 units 162). The entries may be the same short texts:
+- For bins that are 2 units wide put &width=78 behind the list (3 units 120, 4 units 162):
 
-https://samhardi.github.io/normtag/#list=%7B%22labelWidth%22%3A78%2C%22labels%22%3A%5B%22M3x12%20button%22%2C%224x40%20wood%20pozidriv%22%2C%22M4%20nut%22%2C%22Zip%20ties%22%5D%7D
+https://samhardi.github.io/normtag/#list=M3x12%20button%3B%204x40%20wood%20pozidriv%3B%20M4%20nut%3B%20Zip%20ties&width=78&sort=type&view=list
+
+- Settings behind the list, each may be left out: width and height of the labels in mm, sort (type, diameter, length, with - in front of it for the other way round), view (grid or list). The person can change them.
+- The list may be JSON as well, see below.
 
 - The list of the link takes the place of the list that the person had on the page. Undo brings it back.
 - What stands behind # is not sent to any server.
@@ -49,14 +52,14 @@ This writes labels.3mf, and labels.zip with the STL files. It prints how each en
     M5 washer
     Spare parts                 anything else is written as it is
 
-- Heads: cap (socket head, used when no head is named), button, pan, countersunk, cheese, hex. Threads M1 to M6.
+- Heads: cap (socket head, used when no head is named), button, pan, countersunk, cheese, hex. Threads M1 to M10.
 - Tool holes by name: torx, phillips, pozidriv, slot, square, combo, security hex, security torx, tri-wing, triangle, pentalobe, snake eye. By eye are the sizes of the last four, of Phillips below M1.6 and of Torx up to M1.6.
 - If no head is named, a machine screw gets a socket cap head, or a pan head for a tool hole that no socket cap head has. If the person did not say which head, ask, or tell them what you chose. In "M3x8, M3x12 button" the first one is a socket cap: write the head with every full size.
 - Another tool than the usual one: M3x8 pan torx T8, M4x10 pan square #1, M2x4 pan pentalobe P2, M3x8 pan triangle TA20. For hex: M3x8 pan hex socket [driveWidth 1.5]. A tool that does not fit the head gives only text. The number of a PH or PZ tool changes nothing: it fits holes of several widths.
-- A part that is not known here, such as a carriage bolt, an M8 or #8 screw, a threaded insert or a lock nut, becomes a label with only its text. Tell the person. If they can measure it, give its sizes in JSON.
+- A part that is not known here, such as a carriage bolt, an M12 or #8 screw, a threaded insert or a lock nut, becomes a label with only its text. Tell the person. If they can measure it, give its sizes in JSON.
 - What words cannot say stands in brackets, with the keys of the JSON: M3x20 button [side lines], screw [length 14, shank 3.5, headWidth 7, headHeight 2.5, head pan, text "Hinge"]. The page writes such lines itself.
 - A number of pieces is not needed: one entry is one label.
-- For bins wider than one unit use JSON: lines cannot say the width.
+- For bins wider than one unit: &width=78 in the link, or M3x12 [labelWidth 78] for one label.
 
 ## The list as JSON
 
@@ -79,12 +82,12 @@ Give a thread or a diameter for standard parts. Add sizes only for parts that ar
 
 type "screw"
   use: what the screw is for, metal if left out. wood and drywall screws have a pointed tip and go by diameter, not by thread. One of metal, wood, drywall
-  thread: for metal: sets every size from the norm. One of M1, M1.2, M1.4, M1.6, M2, M2.5, M3, M4, M5, M6
+  thread: for metal: sets every size from the norm. One of M1, M1.2, M1.4, M1.6, M2, M2.5, M3, M4, M5, M6, M8, M10
   diameter: for wood and drywall: sets every size. 1 to 8
   length: under the head to the tip, for a countersunk or bugle head the whole screw. 2 to 200
   head: shape of the head. Left out: cap for metal, countersunk for wood, bugle for drywall. none = a rod or a screw without a head. One of cap, button, pan, countersunk, cheese, hex, round, bugle, none
-  shank: diameter of the shank. 1 to 8
-  headWidth: diameter of the head, for a hex head across flats. 1.5 to 18
+  shank: diameter of the shank. 1 to 12
+  headWidth: diameter of the head, for a hex head across flats. 1.5 to 24
   headHeight: height of the head. 0.5 to 12
   drive: hole for the tool, none = a head without a hole. Left out: the usual one for this head. With own sizes it is needed as soon as there is a driveWidth. One of hex, torx, cross, pozi, slot, combo, square, hexpin, torxpin, triangle, triwing, pentalobe, spanner, none
   driveWidth: width of that hole, for a slot its thickness. For another tool than the usual one see the list of tools. 0.4 to 12
@@ -98,13 +101,13 @@ type "nail"
   headHeight: height of the head. 0.5 to 12
   needed: length, and diameter or shank + headWidth + headHeight
 type "nut"
-  thread: sets every size from the norm. One of M1, M1.2, M1.4, M1.6, M2, M2.5, M3, M4, M5, M6
-  flats: width across flats. 2 to 18
+  thread: sets every size from the norm. One of M1, M1.2, M1.4, M1.6, M2, M2.5, M3, M4, M5, M6, M8, M10
+  flats: width across flats. 2 to 24
   hole: diameter of the hole. 1 to 14
   needed: thread or flats + hole
 type "washer"
-  thread: sets every size from the norm. One of M1.6, M2, M2.5, M3, M4, M5, M6
-  outer: outer diameter. 2 to 18
+  thread: sets every size from the norm. One of M1.6, M2, M2.5, M3, M4, M5, M6, M8, M10
+  outer: outer diameter. 2 to 24
   hole: diameter of the hole. 1 to 14
   needed: thread or outer + hole
 type "text"
@@ -120,12 +123,12 @@ also for every type
   labelHeight: height of this label alone. Left out: the height of the whole list. 9 to 30
 
 Heads, the tool holes (drive) that each can have, and the sizes. The first one is used when drive is left out:
-  metal cap: hex (M1.4 M1.6 M2 M2.5 M3 M4 M5 M6); torx (M2 M2.5 M3 M4 M5 M6); hexpin, torxpin (M2.5 M3 M4 M5 M6)
-  metal button: hex, torx, cross, pozi, hexpin, torxpin (M3 M4 M5 M6); triangle (M3 M4); spanner (M3 M4 M5)
-  metal pan: cross, pozi, torx, slot (M1.6 M2 M2.5 M3 M4 M5 M6); combo (M2 M2.5 M3 M4 M5 M6); hex (M3 M4 M5 M6); square, torxpin, spanner (M2.5 M3 M4 M5 M6); pentalobe (M1.6 M2 M2.5 M3); triwing, triangle (M1.6 M2 M2.5 M3 M4)
-  metal countersunk: hex, combo (M2 M2.5 M3 M4 M5 M6); cross, torx (M1.2 M1.4 M1.6 M2 M2.5 M3 M4 M5 M6); pozi (M1.6 M2 M2.5 M3 M4 M5 M6); slot (M1 M1.2 M1.4 M1.6 M2 M2.5 M3 M4 M5 M6); square, torxpin, spanner (M2.5 M3 M4 M5 M6); hexpin (M3 M4 M5 M6); pentalobe (M1.2 M1.4 M1.6); triwing (M2 M2.5 M3 M4); triangle (M1.6 M2.5 M3 M4)
-  metal cheese: slot (M1 M1.2 M1.4 M1.6 M2 M2.5 M3 M4 M5 M6); torx, cross (M1.2 M1.4 M1.6 M2 M2.5 M3 M4 M5 M6); hex (M3 M4 M5 M6); pozi (M1.6 M2.5 M3 M4 M5 M6); combo (M2 M2.5 M3 M4 M5 M6); torxpin (M2.5 M3 M4 M5 M6); pentalobe (M1.2 M1.4 M1.6)
-  metal hex: none (M1.6 M2 M2.5 M3 M4 M5 M6); slot, cross, combo, torx (M4 M5 M6)
+  metal cap: hex (M1.4 M1.6 M2 M2.5 M3 M4 M5 M6 M8 M10); torx (M2 M2.5 M3 M4 M5 M6 M8 M10); hexpin, torxpin (M2.5 M3 M4 M5 M6 M8 M10)
+  metal button: hex, hexpin (M3 M4 M5 M6 M8 M10); torx, cross, pozi, torxpin (M3 M4 M5 M6); triangle (M3 M4); spanner (M3 M4 M5)
+  metal pan: cross, pozi, torx, slot (M1.6 M2 M2.5 M3 M4 M5 M6 M8 M10); torxpin (M2.5 M3 M4 M5 M6 M8 M10); combo (M2 M2.5 M3 M4 M5 M6); hex (M3 M4 M5 M6); square, spanner (M2.5 M3 M4 M5 M6); pentalobe (M1.6 M2 M2.5 M3); triwing, triangle (M1.6 M2 M2.5 M3 M4)
+  metal countersunk: hex (M2 M2.5 M3 M4 M5 M6 M8 M10); cross, torx (M1.2 M1.4 M1.6 M2 M2.5 M3 M4 M5 M6 M8 M10); pozi (M1.6 M2 M2.5 M3 M4 M5 M6 M8 M10); slot (M1 M1.2 M1.4 M1.6 M2 M2.5 M3 M4 M5 M6 M8 M10); combo (M2 M2.5 M3 M4 M5 M6); square, spanner (M2.5 M3 M4 M5 M6); hexpin (M3 M4 M5 M6 M8 M10); torxpin (M2.5 M3 M4 M5 M6 M8 M10); pentalobe (M1.2 M1.4 M1.6); triwing (M2 M2.5 M3 M4); triangle (M1.6 M2.5 M3 M4)
+  metal cheese: slot (M1 M1.2 M1.4 M1.6 M2 M2.5 M3 M4 M5 M6 M8 M10); torx (M1.2 M1.4 M1.6 M2 M2.5 M3 M4 M5 M6 M8 M10); hex (M3 M4 M5 M6 M8 M10); cross (M1.2 M1.4 M1.6 M2 M2.5 M3 M4 M5 M6); pozi (M1.6 M2.5 M3 M4 M5 M6); combo (M2 M2.5 M3 M4 M5 M6); torxpin (M2.5 M3 M4 M5 M6 M8 M10); pentalobe (M1.2 M1.4 M1.6)
+  metal hex: none (M1.6 M2 M2.5 M3 M4 M5 M6 M8 M10); slot, cross, combo, torx (M4 M5 M6)
   wood countersunk: torx, square, torxpin (3 3.5 4 4.5 5 6); cross, pozi, slot (2.5 3 3.5 4 4.5 5 6)
   wood round: cross, pozi, slot, torx, square (2.5 3 3.5 4 4.5 5 6)
   wood hex: none (4 5 6)
@@ -136,8 +139,8 @@ Heads, the tool holes (drive) that each can have, and the sizes. The first one i
   nail drywall: no tool hole, every diameter from 2.2 to 2.8
   screw none: every thread or diameter, no other size is needed
 Tools and the driveWidth of their holes, for another tool than the usual one:
-  torx, torxpin: T1 0.9, T2 1, T3 1.2, T4 1.35, T5 1.5, T6 1.75, T7 2.1, T8 2.4, T9 2.6, T10 2.8, T15 3.35, T20 3.95, T25 4.5, T27 5.1, T30 5.6
-  hex, hexpin: 0.7, 0.9, 1.3, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6
+  torx, torxpin: T1 0.9, T2 1, T3 1.2, T4 1.35, T5 1.5, T6 1.75, T7 2.1, T8 2.4, T9 2.6, T10 2.8, T15 3.35, T20 3.95, T25 4.5, T27 5.1, T30 5.6, T40 6.75, T45 7.95, T50 8.95
+  hex, hexpin: 0.7, 0.9, 1.3, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 8
   square: #00 1.3, #0 1.8, #1 2.3, #2 2.85, #3 3.35
   pentalobe: P2 0.8, P5 1.2, P6 1.5
   triangle: TA14 1.4, TA18 1.8, TA20 2, TA23 2.3, TA27 2.7

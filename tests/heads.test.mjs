@@ -9,7 +9,7 @@ for (const { head, drive, norm, sizes } of ALL) for (const h of [...HEIGHTS, 9, 
   for (const thread of THREADS.map((t) => `M${t}`)) {
     if (!sizes[thread.slice(1)]) { assert.match(check({ type: "screw", thread, length: 10, head, drive })[0][1], /has no/); continue; }
     const [width, high, hole] = sizes[thread.slice(1)];
-    for (const L of [6, 12, 20, 25, 30, 40]) {
+    for (const L of [6, 12, 20, 25, 30, 40]) { if (check({ type: "screw", thread, length: L, head, drive }).length) { assert.ok(head === "countersunk" && L === 6); continue; }
       const l = make({ type: "screw", thread, length: L, head, drive }, h), p = l.side[0]?.[0], b = p && box(p), whole = head === "countersunk" ? L : L + high, says = (r) => l.notes.some((n) => r.test(n)); sound(l, `${norm} ${thread}x${L} ${h}`); if (asLines(l, L, +thread.slice(1), `${norm} ${thread}x${L} ${h}`)) continue;
       if (says(/Too big/)) { assert.equal(l.side.length, 0); continue; }
       if (!says(/Too long/)) near(b[1] - b[0], whole); if (!says(/head is/)) near(b[3] - b[2], width); assert.equal(l.cut, says(/Too long|head is/));

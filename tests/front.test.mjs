@@ -8,8 +8,8 @@ for (const h of [9, 11, 16]) for (const front of [true, "hole"]) test(`every too
   let missing = 0, n = 0;
   for (const s of SCREWS) for (const length of isUsual(s) ? [12, 25] : LENGTHS) for (const side of Object.keys(SIDES)) { const spec = { ...s, length, side, front }, name = `${JSON.stringify(spec)} ${h}`; if (check(spec).length) continue;
     const l = make(spec, h), f = full(spec), alone = front === "hole" || l.alone; for (const p of l.front) for (const q of l.side) assert.ok(gap(p[0], q[0]) >= 0.45, `${name} ${gap(p[0], q[0])}`);
-    if (length === 20 || (h === 11 && length === 34)) sound(l, name); if (s.drive === "none") continue; n++; const cut = l.losses.map((x) => x.word);
-    if (!l.front.length) { if (l.cut || !["shape", "outline"].includes(l.mode)) missing++; /* a whole part goes before its tool hole */ if (process.env.SHOW) console.log(name, l.notes.join(" | ")); assert.ok(cut.includes("no tool hole"), name); continue; } assert.ok(!cut.includes("no tool hole"), name);
+    if (length === 20 || (h === 11 && length === 34)) sound(l, name); if (s.drive === "none") continue; const big = /^M(8|10)$/.test(s.thread); /* they need a higher or wider label */ if (!big) n++; const cut = l.losses.map((x) => x.word);
+    if (!l.front.length) { if (l.cut || !["shape", "outline"].includes(l.mode)) missing += !big; /* a whole part goes before its tool hole */ if (process.env.SHOW) console.log(name, l.notes.join(" | ")); assert.ok(cut.includes("no tool hole"), name); continue; } assert.ok(!cut.includes("no tool hole"), name);
     if (!["slot", "combo", "hex", "hexpin"].includes(s.drive)) near(holeWidth(s.drive, holeRings({ ...l, alone })), f.driveWidth, 0.06); if (alone && s.drive !== "spanner") assert.equal(l.front.length, 1, name); // at real size, without the head
     if (l.mode === "lines") { const b = all(l.side); near(b[3] - b[2], f.shank); if (!cut.includes("shortened")) near(b[1] - b[0], length); assert.equal(cut.includes("shortened"), length > 34.4, name); }
   }

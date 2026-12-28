@@ -29,17 +29,19 @@
   <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 5.5h16v2.2H4zm0 5.4h11v2.2H4zm0 5.4h6v2.2H4z"/></symbol>
   <symbol id="i-rows" viewBox="0 0 24 24"><path d="M4 5.5h16v2.2H4zm0 5.4h16v2.2H4zm0 5.4h16v2.2H4z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9.5 4 4 9.2l5.5 5.2v-4H15a3.8 3.8 0 0 1 0 7.6H8v2h7a5.8 5.8 0 0 0 0-11.6H9.5z"/></symbol>
-  <symbol id="i-info" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM11 7h2v2h-2zm0 4h2v6h-2z"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="m14.5 4 5.5 5.2-5.5 5.2v-4H9A3.8 3.8 0 0 0 9 18h7v2H9A5.8 5.8 0 0 1 9 8.4h5.5z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM8.6 9.8C8.6 7.9 10.1 6.6 12 6.6s3.4 1.2 3.4 3c0 1.3-.7 2-1.5 2.6-.7.5-.9.8-.9 1.6h-2c0-1.6.6-2.3 1.500-2.9.6-.5.9-.7.9-1.3 0-.7-.6-1.1-1.4-1.1s-1.4.5-1.4 1.3zM11 15.2h2v2h-2z"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10.1 5.0L10.3 2.3L13.7 2.3L13.9 5.0L15.6 5.6L17.7 4.0L20.0 6.3L18.4 8.4L19.0 10.1L21.7 10.3L21.7 13.7L19.0 13.9L18.4 15.6L20.0 17.7L17.7 20.0L15.6 18.4L13.9 19.0L13.7 21.7L10.3 21.7L10.1 19.0L8.4 18.4L6.3 20.0L4.0 17.7L5.6 15.6L5.0 13.9L2.3 13.7L2.3 10.3L5.0 10.1L5.6 8.4L4.0 6.3L6.3 4.0L8.4 5.6zM12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/></symbol>
   <symbol id="i-size" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 7h20v10H2zm2 2v6h16V9h-2v3h-1.6V9H14v4h-1.6V9H10v3H8.4V9H6v3H4.4V9z"/></symbol>
 </svg>
 <a class="skip" href="#count">Skip to your labels</a>
 <header class="top">
   <h1><svg aria-hidden="true"><use href="#i-screw"/></svg><span>NormTag <small>by SamHardi</small></span></h1>
-  <a id="more" href="#info" class="quiet" aria-label="More info"><svg aria-hidden="true"><use href="#i-info"/></svg><span>More info</span></a>
+  <a id="more" href="#info" class="quiet" aria-label="Help"><svg aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
   <a href="llms.txt" class="hide" tabindex="-1">Guide for AI agents and scripts: how to use this page, and links that open a ready list</a>
   <a id="jump" href="#count" hidden></a>
-  <button type="button" id="undo" class="quiet" aria-disabled="true"><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
+  <button type="button" id="undo" class="quiet" aria-label="Undo" aria-disabled="true"><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
+  <button type="button" id="redo" class="quiet" aria-label="Redo" aria-disabled="true"><svg aria-hidden="true"><use href="#i-redo"/></svg><span>Redo</span></button>
   <div class="get"><button type="button" id="get3mf" class="main">Download 3MF</button><button type="button" id="get-more" class="main" aria-label="More ways to download" title="More ways to download" aria-haspopup="menu" aria-expanded="false" aria-controls="ways"><svg aria-hidden="true"><use href="#i-down"/></svg></button>
     <div id="ways" class="orders" role="menu" aria-label="Download" hidden>
       <button type="button" role="menuitem" tabindex="-1" data-way="3mf"><span>3MF file<small>Bambu Studio, OrcaSlicer</small></span></button>
@@ -175,9 +177,21 @@
   <section class="list" aria-label="Your labels">
     <div class="bar">
       <h2 id="count" tabindex="-1">Labels</h2>
-      <button type="button" id="new" class="new"><b aria-hidden="true">+</b> New label</button>
-      <button type="button" id="copy-list" class="quiet"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy list</button>
-      <button type="button" id="clear" class="quiet">Clear all</button>
+      <button type="button" id="new" class="new" data-when="list"><b aria-hidden="true">+</b> New label</button>
+      <button type="button" id="select" class="quiet" data-when="list">Select</button>
+      <div class="share" data-when="list"><button type="button" id="share" class="quiet" aria-haspopup="menu" aria-expanded="false" aria-controls="share-ways">Share<svg aria-hidden="true"><use href="#i-down"/></svg></button>
+        <div id="share-ways" class="orders" role="menu" aria-label="Share" hidden>
+          <button type="button" role="menuitem" tabindex="-1" data-way="link"><span>Copy link<small>Opens this page with these labels</small></span></button>
+          <button type="button" role="menuitem" tabindex="-1" data-way="text"><span>Copy as text<small>One label per line</small></span></button>
+        </div>
+      </div>
+      <button type="button" id="clear" class="quiet" data-when="list">Clear all</button>
+      <button type="button" id="pick-done" class="new" data-when="pick" hidden>Done</button>
+      <button type="button" id="pick-all" class="quiet" data-when="pick" hidden>Select all</button>
+      <select id="pick-width" aria-label="Width of the selected labels" data-when="pick" hidden><option value="">Width…</option><option value="36">36 mm, 1 unit</option><option value="78">78 mm, 2 units</option><option value="120">120 mm, 3 units</option><option value="162">162 mm, 4 units</option></select>
+      <button type="button" id="pick-copy" class="quiet" data-when="pick" hidden>Copy</button>
+      <button type="button" id="pick-get" class="quiet" data-when="pick" hidden>Download</button>
+      <button type="button" id="pick-remove" class="quiet" data-when="pick" hidden>Remove</button>
     </div>
     <div id="over" class="over">
       <input type="search" id="find" class="seek" placeholder="Search" aria-label="Search your labels" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -208,7 +222,7 @@
 </dialog>
 
 <dialog id="info" class="info" aria-labelledby="info-name">
-<div class="info-top"><h2 id="info-name">More info</h2><button type="button" id="info-close" class="icon" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#i-remove"/></svg></button></div>
+<div class="info-top"><h2 id="info-name">Help</h2><button type="button" id="info-close" class="icon" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#i-remove"/></svg></button></div>
 <div class="more">
   <div id="printing">
     <h2>Print it</h2>
@@ -238,7 +252,8 @@
   <details class="wide">
     <summary>How exact the sizes are, and where they come from</summary>
     <ul>
-      <li>Nominal and largest sizes are used. Real parts are often 0.1 to 0.5 mm smaller, and a knurled head can be 0.2 mm wider. Screws of the older DIN 965 and DIN 963 have smaller heads: 7.5 instead of 8.4 mm for M4.</li>
+      <li>Nominal and largest sizes are used. Real parts are often 0.1 to 0.5 mm smaller, and a knurled head can be 0.2 mm wider. Screws of the older DIN 965 and DIN 963 have smaller heads: 7.5 instead of 8.4 mm for M4. An M10 hex screw of the older DIN 933 is 17 mm across flats instead of 16.</li>
+      <li>M8 and M10 are too big for a label of 11 mm: most of them show the text and the tool hole, or lines. The whole part fits on labels of 16 to 22 mm for other holders.</li>
       <li>The head of a countersunk screw with a hex socket may vary by more than 1 mm. The middle of what the standard allows is drawn.</li>
       <li>There is no standard for chipboard screws. Makers sell heads twice as wide as the screw, or up to 0.5 mm less.</li>
       <li>Below M1.6 the standards used here only know a slot, and for M1.4 a hex socket. In heads up to M1.6, Torx, Pentalobe and the smaller Phillips are drawn by eye. The thin wide heads of laptop screws are not in a standard: use Custom sizes.</li>
@@ -251,7 +266,7 @@
 <footer>
   <p><b>NormTag by SamHardi.</b> Copyright (C) 2026 SamHardi. Free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0 licence</a>: you may use, change and share it under the same terms. It comes without any warranty. The labels and files you make with it are yours.</p>
   <p><a href="https://github.com/SamHardi/normtag">Source code</a> of this page, also to report a mistake.</p>
-  <p>Everything is made in your browser. Your list stays on this device and is not sent anywhere. No cookies.</p>
+  <p>Everything is made in your browser. Your list stays on this device and is not sent anywhere. No cookies. A link that you share holds your list itself: who has the link can read it.</p>
   <p>Label shape: <a href="https://github.com/CullenJWebb/Cullenect-Labels">Cullenect Labels</a> by Cullen J Webb, <a href="vendor/cullenect-LICENSE.txt">MIT licence</a>. This page is not affiliated with that project. Font of the labels: Barlow Condensed, <a href="vendor/barlow-OFL.txt">SIL Open Font License</a>. Triangles: <a href="vendor/earcut-LICENSE.txt">earcut</a>, ISC licence.</p>
 </footer>
 </dialog>

@@ -13,7 +13,8 @@ for (const h of [9, 11, 11.15, 16]) test(`the side view as a line, label ${h}`, 
   for (const { spec } of [...screws, ...parts, { spec: { type: "screw", thread: "M4", head: "none" } }]) for (const [length, text] of [[20], [30], [33, "Big (jig), Q"], [60]]) {
     const s = { ...spec, length, ...(text ? { text } : {}) }, name = `${JSON.stringify(s)} ${h}`, d = full(s).shank; if (check(s).length) continue;
     const a = make({ ...s, side: "length" }, h); sound(a, name); apart(a, name); const b = all(a); if (says(a, /Too long/)) assert.ok(a.cut && a.side.length > 1 || b[1] - b[0] < length, name); else near(b[1] - b[0], length); assert.ok([1.2, 1.8].some((k) => Math.abs(b[3] - b[2] - k) < 1e-6), name);
-    const w = make({ ...s, side: "width" }, h), c = all(w); sound(w, name); apart(w, name); near(c[3] - c[2], d); assert.ok(!says(w, /broken|left out|Too long/), name);
+    const w = make({ ...s, side: "width" }, h), c = all(w); if (!w.side.length) { assert.ok(d === 10 && h === 9, name); sound(w, name); continue; } // M10 is wider than this label is high
+    sound(w, name); apart(w, name); near(c[3] - c[2], d); assert.ok(!says(w, /broken|left out|Too long/), name);
   }
 });
 test("with the length as a line the whole head fits for M5, and for M6 up to 20 mm", () => {

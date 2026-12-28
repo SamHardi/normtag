@@ -197,7 +197,7 @@ export function drawLabel(item, height, width = LABEL.width) {
   };
   const holeOnly = (art) => { if (art) { seen = art; alone = true; if (asked) notes.push("No room for the whole head: only the tool hole is drawn."); } return Boolean(art); };
   const noFront = () => { const way = keyed && [["lines", "Lines"], ["none", "None"]].slice(mode === "none" ? 2 : mode === "lines" || mode === "length" ? 1 : 0).find(([side]) => drawLabel({ ...item, side }, height, width).front.length); if (keyed) lose("no tool hole", `No room for the tool hole.${way ? ` There is room when the side view is "${way[1]}".` : ""}`); else if (asked) notes.push("No room for the head from the front."); };
-  const across = kind === "screw" ? (mode === "lines" ? 2 * s.d : shaped || mode === "length" ? v.head + v.d : 0) : kind === "text" ? 0 : (kind === "nut" ? s.flats : s.outer) + s.hole + 1.2;
+  const across = kind === "screw" ? (mode === "lines" || mode === "width" ? 2 * s.d : shaped || mode === "length" ? v.head + v.d : 0) : kind === "text" ? 0 : (kind === "nut" ? s.flats : s.outer) + s.hole + 1.2;
   if (across > 2 * tallest + E) { lose("too big", `Too big for this label, even cut.${kind === "screw" ? " No side view." : " Text only."}`); if (kind === "screw") mode = "none"; else kind = "text"; }
 
   const tooLong = (L, under, drawn) => { cut = true; lose("shortened", view(v, 0, 0, under, drawn).length > 1 || mode === "lines" ? `Too long for the label: a piece is left out. The real length is ${mm(L)} mm.` : `Too long for the label: ${mm(L - under + drawn)} of ${mm(L)} mm drawn, cut at the zigzag.`); };

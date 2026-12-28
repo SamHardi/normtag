@@ -25,7 +25,7 @@ test("other names for heads and tool holes, marks of a list", () => {
   assert.equal(says("2x40 flat head nail"), "2x40 flat");
 });
 test("a text that looks like a part says why it has no drawing", () => {
-  for (const t of ["M3", "4x40", "M3x6 foo", "M8x30", "M3x20 button slot", "20 countersunk", "M3 heat insert", "M4 nyloc nut", "M3x8 pan torx T30", "M4x10 DIN 965"]) assert.ok(loose(t), t); for (const t of ["Spare parts", "M3 tools", "12", "Nuts"]) assert.ok(!loose(t), t);
+  for (const t of ["M3", "4x40", "M3x6 foo", "M12x30", "M3x20 button slot", "20 countersunk", "M3 heat insert", "M4 nyloc nut", "M3x8 pan torx T30", "M4x10 DIN 965"]) assert.ok(loose(t), t); for (const t of ["Spare parts", "M3 tools", "12", "Nuts"]) assert.ok(!loose(t), t);
   assert.match(toItem(fromText("M3x6 foo")).notes[0], /"foo"/);
 });
 test("every M4 on a wide label and the short ones on the usual label are whole", () => {
@@ -69,7 +69,7 @@ test("numbers of pieces are no lengths", () => {
 });
 test("JSON that people paste", () => {
   assert.equal(readJson('"M3x8"\n"M4 nut"').labels.length, 2); assert.deepEqual(readJson('{"type":"nut","thread":"M4"}').errors, []);
-  for (const j of ['[null]', '["日本語"]', '[{"type":"screw","thread":"M8","length":20}]', '[{"type":"screw","thread":"M3","length":8,"constructor":1}]']) assert.equal(readJson(j).errors.length, 1, j);
+  for (const j of ['[null]', '["日本語"]', '[{"type":"screw","thread":"M12","length":20}]', '[{"type":"screw","thread":"M3","length":8,"constructor":1}]']) assert.equal(readJson(j).errors.length, 1, j);
 });
 
 test("a full shape that would be cut is drawn as lines when these are whole", () => {
