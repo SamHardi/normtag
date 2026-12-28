@@ -8,7 +8,7 @@ import { GLYPHS } from "./font.js";
 export const EXAMPLE = [{ type: "screw", thread: "M3", length: 20, head: "cap" }];
 const mm = (min, max, about) => ({ min, max, about });
 export const SIDES = { auto: "Automatic", shape: "Full shape", outline: "Head + lines", lines: "Lines", length: "Length only", width: "Width only", none: "None" };
-const PICTURES = { side: { about: "seen from the side: auto = the whole part, or lines where it has no room, or only the text where that would be cut, shape = always the whole part, cut where it has no room, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, cut where it has no room, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: auto", list: Object.keys(SIDES), also: [true, false] }, front: { about: "the head from the front: true = the head with its tool hole, \"hole\" = only the tool hole, which needs less room, false = left out. Left out: true, and only the tool hole where the head has no room", list: [true, false, "hole"] } };
+const PICTURES = { side: { about: "seen from the side: auto = the whole part, or lines where it has no room, or only the text where that would be cut, shape = always the whole part, cut where it has no room, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, cut where it has no room, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: auto", list: Object.keys(SIDES), also: [true, false] }, front: { about: "the head from the front: true = the head with its tool hole, and an automatic side view gives way to it, \"hole\" = only the tool hole, which needs less room, false = left out. Left out: automatic, the head, or only the tool hole where the head has no room", list: [true, false, "hole"] } };
 const TEXT = { show: { about: "what is on the label: both = the text and the drawing, text = the text alone, drawing = the drawing alone. Left out: both", list: ["both", "text", "drawing"] }, text: { about: "what the label says. Left out: written for you, such as M3x20" } };
 /** A label of its own size, for a bin that is wider than the others. */
 const SIZED = { labelWidth: mm(WIDTH.min, WIDTH.max, "width of this label alone. Left out: the width of the whole list"), labelHeight: mm(HEIGHT.min, HEIGHT.max, "height of this label alone. Left out: the height of the whole list") };
@@ -120,8 +120,9 @@ function unread(text) {
   const long = text.match(/^M?\s?\d+(?:\.\d+)?\s?[x×*]\s?(\d+(?:\.\d+)?)/i)?.[1]; if (long && (+long < 2 || +long > 200)) return ["Lengths go from 2 to 200 mm here. Text only."];
   if (m && m[2] === "") return [`Socket cap heads start at M1.4. Write the head too, as in ${text.trim()} countersunk.`];
   const din = text.match(/\b(DIN|ISO)[ -]*(\d{2,5})/i); if (m && din) return [`${din[1].toUpperCase()} ${din[2]} is not known here. Write the head, as in ${text.match(/^\S+/)[0]} pan.`];
-  const asked = m && headFrom(m[2]), hole = asked?.drive, fit = asked?.head && Object.keys(HEADS).filter((h) => (hole ? HEADS[h].drives[hole]?.sizes[+m[1]] : Object.values(HEADS[h].drives).some((n) => n.sizes[+m[1]]))); if (fit && !fit.includes(asked.head)) return [fit.length ? `No size here for this head. M${m[1]}${hole ? ` with ${DRIVES[hole]}` : ""}: ${fit.join(", ")}. Text only, or use custom sizes.` : `No size here for M${m[1]} with ${DRIVES[hole]}. Text only, or use custom sizes.`];
-  if (m && /\b(?:tx? ?\d+|ta ?\d\d|p\d|(?:square|robertson) #?\d+)\b/i.test(m[2])) return ["This tool does not fit this head, or is not known here. Text only. Leave its size out for the usual tool."];
+  const asked = m?.[2] && headFrom(m[2]), /* no m[2]: words after nut or washer */ hole = asked?.drive, fit = asked?.head && Object.keys(HEADS).filter((h) => (hole ? HEADS[h].drives[hole]?.sizes[+m[1]] : Object.values(HEADS[h].drives).some((n) => n.sizes[+m[1]]))); if (fit && !fit.includes(asked.head)) return [fit.length ? `No size here for this head. M${m[1]}${hole ? ` with ${DRIVES[hole]}` : ""}: ${fit.join(", ")}. Text only, or use custom sizes.` : `No size here for M${m[1]} with ${DRIVES[hole]}. Text only, or use custom sizes.`];
+  if (m?.[2] && /\b(?:tx? ?\d+|ta ?\d\d|p\d|(?:square|robertson) #?\d+)\b/i.test(m[2])) return ["This tool does not fit this head, or is not known here. Text only. Leave its size out for the usual tool."];
+  if (m && !m[2] && !/(?:nut|washer)s?$/i.test(text)) return [`Only the text: there is no drawing for this part. For the plain one write ${text.match(/^M\s?\d+(?:\.\d+)?\s?(?:nut|washer)/i)[0]}.`];
   if (m) return ["No standard sizes for this part. Text only, or use custom sizes."];
   if (/^M\s?\d+(\.\d+)?(\s*[x×*])?(\s+(bolt|screw)s?\b.*)?$/i.test(text)) return ["No length, so only the text. For a drawing write the length too, as in M3x12."];
   const use = text.match(/^\d+(?:\.\d+)?\s?[x×*]\s?\d.*\b(wood|drywall)\b/i)?.[1].toLowerCase();
@@ -255,7 +256,7 @@ const plainText = (line) => { const bits = cells(line).split(/[,;]+/).filter((s)
  *  What says nothing alone waits for the word: "M2, M3, M4 nut", "3x20, 4x40 wood". */
 export function listSpecs(text) {
   const out = [];
-  for (const raw of rows(text)) {
+  for (const raw of rows(text).flatMap(entries)) {
     const more = extras(raw); if (more) { out.push(...more); continue; }
     const line = points(raw);
     let run = null, waiting = []; // run = parts of one thickness that follow each other. waiting = [index, text] of what is not a part yet
@@ -283,6 +284,13 @@ export function listSpecs(text) {
 // What words cannot say stands in brackets, with the names of the JSON: M3x20 button [side lines, headWidth 7]. A part without a standard size starts with its type: screw [shank 3.5, ...]
 const VALUE = String.raw`"(?:[^"\\]|\\.)*"|[^\s",\[\]]+`, PAIR = String.raw`[a-z]+\s+(?:${VALUE})`, EXTRA = new RegExp(String.raw`^(.*?)\s*\[\s*(${PAIR}(?:\s*,\s*${PAIR})*)\s*\]\s*$`, "i");
 const NAMES = new Set(Object.values(KEYS).flatMap(Object.keys)), WORDS = { true: true, false: false };
+/** Brackets belong to the entry before them, back to the semicolon: "M8x30 hex; M4 nut [labelWidth 15]" is two lines. In "M3x8; 12 [labelWidth 15]" the 12 is a length and stays with its part. */
+function entries(line) {
+  const held = [], marks = line.replace(/\[(?:"(?:\\.|[^"\\])*"|[^"\]])*\]/g, (b) => `\u0000${held.push(b) - 1}\u0000`); if (!held.length || !marks.includes(";")) return [line];
+  const out = []; let open = false; // open: the entry before has no brackets, so the next one may go on with it
+  for (const bit of marks.split(";")) { const own = /\u0000/.test(bit); if (open && (!own || /^\s*\d+(?:\.\d+)?\s*(?:mm)?\s*\u0000/.test(bit))) out[out.length - 1] += `;${bit}`; else out.push(bit); open = !own; }
+  return out.map((bit) => bit.replace(/\u0000(\d+)\u0000/g, (_, i) => held[i]));
+}
 function extras(line) {
   const m = line.match(EXTRA); if (!m) return null;
   let more; try { more = Object.fromEntries([...m[2].matchAll(new RegExp(String.raw`([a-z]+)\s+(${VALUE})`, "gi"))].map(([, k, v]) => [k, v[0] === '"' ? JSON.parse(v) : WORDS[v] ?? (/^\d*\.?\d+$/.test(v) ? +v : v)])); } catch { return null; } // a lone \ between quotes
@@ -392,7 +400,7 @@ ${link("M3x12 button; 4x40 wood pozidriv; M4 nut; Zip ties")}&width=78&sort=type
 
 1. Open ${PAGE} and press the tab "Edit as a list".
 2. Fill the box "Your labels, one per line", with lines or with JSON. It takes the place of what was there. The labels are made at once.
-3. Read the text under the box: the number of labels, what was not understood and what had no room. A front view that shows only the tool hole, or is left out, is not named there: the pictures show it, and the command below prints it. With a mistake in JSON the list does not change.
+3. Read the text under the box: what was not understood and what had no room. The number of labels is the heading of the list. A front view that shows only the tool hole, or is left out, is not named there: the pictures show it, and the command below prints it. With a mistake in JSON the list does not change.
 4. Press "Export" at the top. Choose 3D printer (3MF or STL), Paper (PDF) or Label maker (PNG), and which labels. Then press "Download". The message at the bottom names the file.
 
 ## In a program

@@ -17,3 +17,11 @@ test("wrong entries are named, not drawn", () => {
   for (const t of ["M2x8 button", "M3x300", "M12x20", "M7 nut"]) assert.equal(toItem(fromText(t)).notes.length, 1, t); assert.deepEqual(toItem(fromText("Spare parts")).notes, []);
 });
 test("the usual examples are drawn whole", () => { for (const s of listSpecs("M3x8, M3x20, M3x12 button, M3x12 pan phillips, M3x16 countersunk torx, 3x20 wood, 2.2x25 nail, M3 nut, M3 washer, Spare parts")) { const l = drawLabel(toItem(s), 11); assert.deepEqual([l.losses, l.notes], [[], []], describe(s)); } });
+test("words after nut or washer make a text, and never stop the page", () => {
+  for (const t of ["M4 nut brass", "M3 nut nyloc", "M3 nuts & bolts", "M4 washer black", "M1 washer", "M5 nut (thin)", "M3 nut - 100"]) { const s = readJson(t).labels[0], i = toItem(s); assert.equal(s.type, "text"); assert.ok(i.notes.length, t); assert.ok(drawLabel(i, 11).words.length); }
+});
+test("brackets belong to their own entry, back to the semicolon", () => {
+  const widths = (t) => readJson(t).labels.map((l) => [toItem(l).text, l.labelWidth].join(" ").trim());
+  assert.deepEqual(widths("M8x30 hex; 4x40 wood; M4 nut [labelWidth 15]"), ["M8x30", "4x40", "M4 nut 15"]); assert.deepEqual(widths("M4 nut [labelWidth 15]; M8x30 hex; M3x8"), ["M4 nut 15", "M8x30", "M3x8"]);
+  assert.deepEqual(widths("M3x8; 12 [labelWidth 15]; M4 nut"), ["M3x8 15", "M3x12 15", "M4 nut"]); assert.deepEqual(widths("M3x8, 12 [labelWidth 15]"), ["M3x8 15", "M3x12 15"]); assert.deepEqual(widths('screw [thread "M3", length 8, text "a; b"]; M4 nut'), ["a; b", "M4 nut"]);
+});

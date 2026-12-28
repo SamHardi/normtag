@@ -1,6 +1,6 @@
 // The tool hole that was chosen is on the label: with the head, or alone where the head has no room. And length and width as lines
 import test from "node:test"; import assert from "node:assert/strict";
-import { USES, NAILS, THREADS, USUAL, EYE } from "../site/fasteners.js"; import { SIDES, check, full, readJson, toItem } from "../site/spec.js"; import { drawLabel } from "../site/label.js"; import { box, holeRings, holeWidth, near, make, sound, gap } from "./help.mjs";
+import { USES, NAILS, THREADS, USUAL, EYE } from "../site/fasteners.js"; import { SIDES, check, full, readJson, same, toItem, writeJson } from "../site/spec.js"; import { drawLabel } from "../site/label.js"; import { box, holeRings, holeWidth, near, make, sound, gap } from "./help.mjs";
 const SCREWS = Object.entries(USES).flatMap(([use, u]) => Object.entries(u.heads).flatMap(([head, h]) => Object.entries(h.drives).flatMap(([drive, n]) => Object.keys(n.sizes).map((t) => ({ type: "screw", ...(use === "metal" ? { thread: `M${t}` } : { use, diameter: +t }), head, drive })))));
 const isUsual = (s) => [USUAL, EYE].includes(USES[s.use ?? "metal"].heads[s.head].drives[s.drive].norm); // same heads as the standard ones: two lengths are enough
 const LENGTHS = [8, 12, 16, 20, 25, 30, 34, 50], says = (l, r) => l.notes.some((n) => r.test(n)), all = (list) => box(list.flatMap((s) => s[0]));
@@ -30,4 +30,13 @@ test("length and width cannot be taken for length only", () => {
     const end = p.filter(([x]) => Math.abs(x - b[1]) < 1e-6).map(([, y]) => y); near(Math.max(...end) - Math.min(...end), 1.8); assert.equal(p.filter(([x, y]) => Math.abs(y - b[3]) < 1e-6 && x > b[0] + 1).length, 1); // the last stroke is that of the length alone
     const o = box(at("length")); near(o[3] - o[2], 1.8);
   }
+});
+test("the head by name: whole where it can be, and the automatic side view gives way to it", () => {
+  const at = (spec, front) => make({ type: "screw", head: "cap", drive: "hex", ...spec, ...(front === undefined ? {} : { front }) }, 11), m5 = { thread: "M5", length: 16 };
+  assert.ok(at(m5).alone); const l = at(m5, true); assert.ok(!l.alone && l.front.length > 1, l.notes.join()); assert.equal(l.label, "M5x16"); sound(l, "M5x16");
+  let gained = 0; for (const s of SCREWS) for (const length of [8, 16, 25]) { const spec = { ...s, length }; if (check(spec).length) continue; const auto = make(spec, 11), own = make({ ...spec, front: true }, 11), name = JSON.stringify(spec);
+    if (auto.front.length && !auto.alone) assert.deepEqual(own.art, auto.art, name); // nothing to give up
+    else if (own.front.length && !own.alone) { gained++; assert.ok(!own.losses.some((x) => x.word === "text cut"), name); sound(own, name); } else if (own.alone) assert.ok(own.losses.some((x) => x.word === "no head"), name); }
+  assert.ok(gained > 50, `${gained}`);
+  assert.deepEqual(readJson(writeJson([{ type: "screw", thread: "M5", length: 20, front: true }])).labels[0].front, true); assert.ok(!same({ type: "screw", thread: "M5", length: 20 }, { type: "screw", thread: "M5", length: 20, front: true }));
 });

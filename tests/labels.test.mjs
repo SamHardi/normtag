@@ -84,3 +84,12 @@ test("half a unit: the whole text comes before the drawing", () => {
   for (const [t, w] of [["M4 washer", "M4"], ["M8 washer", "M8"]]) { const l = small(t); assert.equal(l.label, w); assert.ok(says(l).includes("no word")); }
   assert.deepEqual(says(drawLabel({ ...parseItem("M3x16"), side: "shape" }, 11, 15)).includes("text cut"), true); // asked for the drawing: it stays
 });
+
+test("a size is written whole or without its end, never as another size", () => {
+  const of = (t, w, h = 11) => drawLabel(parseItem(t), h, w).label;
+  assert.deepEqual(["M10x16", "M10x100", "M5x120", "M6x100", "M2.5x10"].map((t) => of(t, 15)), ["M10", "M10", "M5", "M6", "M2.5"]);
+  const number = /\d+(?:[.,/-]\d+)*/g;
+  for (const t of ["M10x16", "M12x1.75x30 long", "3.5x120 wood", "Box 1/4-20 bolts", "Ø 12.5 dowel 40", "LED 100 mA"]) for (const w of [12, 15, 18, 21, 24, 30, 36]) for (const h of [9, 11]) {
+    const full = parseItem(t).text, cut = of(t, w, h); for (const n of cut.match(number) ?? []) assert.ok(full.match(number).includes(n), `${t} on ${w}: ${cut}`);
+  }
+});

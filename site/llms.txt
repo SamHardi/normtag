@@ -23,7 +23,7 @@ https://samhardi.github.io/normtag/#list=M3x12%20button%3B%204x40%20wood%20pozid
 
 1. Open https://samhardi.github.io/normtag/ and press the tab "Edit as a list".
 2. Fill the box "Your labels, one per line", with lines or with JSON. It takes the place of what was there. The labels are made at once.
-3. Read the text under the box: the number of labels, what was not understood and what had no room. A front view that shows only the tool hole, or is left out, is not named there: the pictures show it, and the command below prints it. With a mistake in JSON the list does not change.
+3. Read the text under the box: what was not understood and what had no room. The number of labels is the heading of the list. A front view that shows only the tool hole, or is left out, is not named there: the pictures show it, and the command below prints it. With a mistake in JSON the list does not change.
 4. Press "Export" at the top. Choose 3D printer (3MF or STL), Paper (PDF) or Label maker (PNG), and which labels. Then press "Download". The message at the bottom names the file.
 
 ## In a program
@@ -114,7 +114,7 @@ type "text"
   text: what the label says
 also for screw and nail
   side: seen from the side: auto = the whole part, or lines where it has no room, or only the text where that would be cut, shape = always the whole part, cut where it has no room, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, cut where it has no room, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: auto. One of auto, shape, outline, lines, length, width, none
-  front: the head from the front: true = the head with its tool hole, "hole" = only the tool hole, which needs less room, false = left out. Left out: true, and only the tool hole where the head has no room. One of true, false, hole
+  front: the head from the front: true = the head with its tool hole, and an automatic side view gives way to it, "hole" = only the tool hole, which needs less room, false = left out. Left out: automatic, the head, or only the tool hole where the head has no room. One of true, false, hole
 also for every type but text
   show: what is on the label: both = the text and the drawing, text = the text alone, drawing = the drawing alone. Left out: both. One of both, text, drawing
   text: what the label says. Left out: written for you, such as M3x20

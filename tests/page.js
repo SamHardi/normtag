@@ -84,6 +84,10 @@
 
   // a link with settings
   location.hash = "list=M3x20%0AM3x8%0AM4+nut&width=78&sort=length&view=list"; await wait(300); ok("size, order and view of a link", [names(), $("#labels").classList.contains("rows"), $("#labels").classList.contains("wide"), location.hash], [["M3x8", "M3x20", "M4 nut"], true, true, ""]); await press("#undo"); ok("Undo brings the list back", names().length, 5);
+  // the own list waits behind a link, also for the next visit, until it is brought back
+  const mine = () => JSON.parse(localStorage.getItem("fastener-labels-mine"))?.mine, own = localStorage.getItem("fastener-labels"); location.hash = "list=M2x4"; await wait(300); ok("the own list is put aside", mine(), own); location.hash = "list=M2x6"; await wait(300); ok("a second link does not replace it", mine(), own);
+  await press("#undo"); ok("one link back: still there", mine(), own); await press("#undo"); ok("brought back", [localStorage.getItem("fastener-labels"), mine()], [own, undefined]);
+  await press("#tab-paste"); await set("#source", "M3x8\nM3 nut nyloc\nM4 nut [labelWidth 15]; M8x30 hex"); await wait(300); ok("words after nut do not stop the page", names(), ["M3x8", "M3 nut nyloc", "M4 nut", "M8x30"]); await press("#undo");
   await press("#tab-build"); await press("#share"); ok("the share menu", !$("#share-ways").hidden); await key("Escape"); ok("closes", [$("#share-ways").hidden, document.activeElement.id], [true, "share"]);
   await press("#clear"); ok("no errors", errors, []); localStorage.clear(); return failed.length ? failed : `${done} checks, all fine`;
 })();
