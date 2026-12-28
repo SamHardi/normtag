@@ -51,6 +51,10 @@
   for (const [part, want] of [["screw", ["Diameter", "Length", "Head", "Hole"]], ["nail", ["Diameter", "Length", "Head"]], ["nut", ["Diameter", "Across flats"]], ["washer", ["For screw", "Hole", "Outer diameter"]]]) { await press("#new"); await press(`[name=type][value=${part}]`); ok(`names of a ${part}`, [rows().map((r) => r[0]), want.filter((n) => named().includes(n)).length], [want, part === "nut" || part === "washer" ? 1 : want.length]); }
   await press("[name=type][value=screw]"); ok("what was chosen, and its size", rows().at(-1), ["Hole", "Hex socket", "2.5 mm"]);
 
+  // a choice that cannot be drawn stays in its menu, but cannot be taken
+  const greyed = () => all("#side-list [aria-disabled=true]").map((l) => l.getAttribute("aria-label")), sized = async (v) => { const t = document.querySelector("#thread"); t.value = v; t.dispatchEvent(new Event("input", { bubbles: true })); await wait(60); };
+  await sized("M8"); ok("no room on this label", greyed(), ["Full shape, No room", "Head + lines, No room"]); const was = document.querySelector("#side").value; document.querySelector("#side-list [aria-disabled=true]").click(); ok("not taken", document.querySelector("#side").value, was); await sized("M3"); ok("room again", greyed(), []);
+
   // menus and windows
   const use = (v) => press(`[name=use][value="${v}"]`), got = []; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) got.push(this.download); else click.call(this); }; // no file is saved in this test
   await press("#get"); ok("the export window", [$("#export").open, $("#export-count").textContent, $("#export-get").textContent], [true, "4 labels, 1 plate", "Download 3MF"]); await press("#export-rows input"); await press("#export-close"); await press("#get"); ok("it knows the ticks", $("#export-count").textContent, "3 of 4 labels, 1 plate"); ok("the preview has the ticked ones", document.querySelectorAll("#leaf-view g").length, 3); await press("#export-all"); await press("#export-all"); ok("nothing chosen", $("#export-get").disabled); await press("#export-all");

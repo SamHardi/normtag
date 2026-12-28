@@ -24,7 +24,7 @@ export function picker(button, { search = true } = {}) {
   /** Every word that was typed must be the start of a word of the choice. */
   function filter() {
     const asked = words(find.value); list.classList.toggle("found", asked.length > 0); choices.forEach((c, i) => { const has = words(`${c.name} ${c.note ?? ""} ${c.also ?? ""}`); list.children[i].hidden = !asked.every((w) => has.some((h) => h.startsWith(w))); });
-    const l = seen(); none.textContent = l.length ? "" : "Nothing found. Another head or size may have it."; mark(asked.length || !l.includes(now()) ? l[0] ?? -1 : now());
+    const l = seen(); none.textContent = l.length ? "" : "Nothing found. Another head or size may have it."; mark(asked.length || !l.includes(now()) ? l.find((i) => !choices[i].off) ?? -1 : now());
   }
   function toggle(on, text = "") {
     if (on === open()) return; const back = box.contains(document.activeElement); box.hidden = !on; button.setAttribute("aria-expanded", on);
@@ -35,7 +35,7 @@ export function picker(button, { search = true } = {}) {
     if (!find.hidden && (text || matchMedia("(hover: hover)").matches)) find.focus({ preventScroll: true }); // on a phone the keyboard would hide the list: a tap on the field opens it
   }
   function show() { const c = choices[now()]; button.replaceChildren(...(c ? inside(c) : [])); [...list.children].forEach((li, n) => li.setAttribute("aria-selected", choices[n].value === button.value)); }
-  function take(i) { const c = choices[i]; if (!c) return; toggle(false); if (c.value === button.value) return; button.value = c.value; show(); button.dispatchEvent(new Event("input", { bubbles: true })); }
+  function take(i) { const c = choices[i]; if (!c || (c.off && c.value !== button.value)) return; toggle(false); if (c.value === button.value) return; button.value = c.value; show(); button.dispatchEvent(new Event("input", { bubbles: true })); }
   button.addEventListener("click", () => { button.focus(); toggle(!open()); }); // Safari does not focus a clicked button
   for (const e of [button, box]) e.addEventListener("focusout", (f) => { if (open() && f.relatedTarget !== button && !box.contains(f.relatedTarget)) toggle(false); });
   document.addEventListener("pointerdown", (e) => { if (open() && !button.contains(e.target) && !box.contains(e.target)) toggle(false); });
@@ -43,10 +43,10 @@ export function picker(button, { search = true } = {}) {
   button.addEventListener("mousedown", (e) => { if (open()) e.preventDefault(); }); // or the list would close here and open again with the click
   for (const kind of ["input", "change"]) find.addEventListener(kind, (e) => { e.stopPropagation(); if (kind === "input") filter(); }); // it is not a field of the form
   list.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) take([...list.children].indexOf(li)); });
-  list.addEventListener("pointermove", (e) => { const li = e.target.closest("li"), i = [...list.children].indexOf(li); if (li && i !== at) mark(i); });
+  list.addEventListener("pointermove", (e) => { const li = e.target.closest("li"), i = [...list.children].indexOf(li); if (li && i !== at && !choices[i].off) mark(i); });
   function key(e) {
     if (button.disabled) return;
-    const inField = e.target === find, l = seen(), step = { ArrowDown: 1, ArrowUp: -1 }[e.key], one = /^\S$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey;
+    const inField = e.target === find, l = seen().filter((i) => !choices[i].off), step = { ArrowDown: 1, ArrowUp: -1 }[e.key], one = /^\S$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey;
     if (e.isComposing) return e.stopPropagation();
     if (e.key === "Escape" && open()) { e.stopPropagation(); toggle(false); } else if (e.key === "Tab" && open()) return toggle(false); // the button has the focus again, from there it goes on
     else if (step || (!inField && ["Home", "End"].includes(e.key))) { if (!open()) toggle(true); else mark(step ? l[Math.min(l.length - 1, Math.max(0, l.indexOf(at) + step))] ?? -1 : l[e.key === "Home" ? 0 : l.length - 1]); }
@@ -57,8 +57,8 @@ export function picker(button, { search = true } = {}) {
     e.preventDefault();
   }
   button.addEventListener("keydown", key); find.addEventListener("keydown", key);
-  return (next, value) => {
+  return (next, value) => { // off: a choice that is not possible now, it stays in the list
     choices = next; button.value = choices.some((c) => c.value === value) ? value : choices[0].value; button.disabled = choices.length < 2; if (button.disabled) toggle(false);
-    list.replaceChildren(...choices.map((c, i) => el("li", { role: "option", id: `${list.id}-${i}`, "aria-label": c.note ? `${c.name}, ${c.note}` : c.name, ...(c.group && c.group !== choices[i - 1]?.group ? { "data-group": c.group } : {}) }, ...inside(c)))); show(); if (open()) filter();
+    list.replaceChildren(...choices.map((c, i) => el("li", { role: "option", id: `${list.id}-${i}`, "aria-label": c.note ? `${c.name}, ${c.note}` : c.name, ...(c.off ? { "aria-disabled": "true" } : {}), ...(c.group && c.group !== choices[i - 1]?.group ? { "data-group": c.group } : {}) }, ...inside(c)))); show(); if (open()) filter();
   };
 }

@@ -20,8 +20,12 @@ test("heads can be told apart, no head means lines only", () => {
   const at = (head) => JSON.stringify(make({ type: "screw", thread: "M3", length: 16, head, side: "outline" }).side); assert.equal(new Set(["cap", "countersunk", "button", "pan", "hex"].map(at)).size, 5);
   assert.equal(make({ type: "screw", shank: 3, length: 16, head: "none", side: "outline", text: "Rod" }).mode, "lines");
 });
-test("too big for the outline: length and width, and it says so", () => {
-  const l = make({ type: "screw", thread: "M5", length: 20, side: "outline" }); assert.equal(l.mode, "lines"); assert.ok(l.notes.some((n) => /No room for the head from the side/.test(n))); assert.equal(make({ type: "screw", thread: "M5", length: 20, side: "outline" }, 16).mode, "outline");
+test("no room for the whole head: cut at a zigzag as the full shape is, lines only when even that is too big", () => {
+  for (const spec of [{ type: "screw", use: "wood", diameter: 4, length: 30, side: "outline" }, { type: "screw", thread: "M5", length: 20, side: "outline" }]) {
+    const l = make(spec), o = make({ ...spec, side: "shape" }); sound(l, JSON.stringify(spec)); assert.equal(l.mode, "outline"); assert.deepEqual(l.losses.map((x) => x.word), o.losses.map((x) => x.word)); assert.equal(l.losses[0].word, spec.use ? "head cut" : "shortened");
+    const [p, white] = l.side[0]; near(box(p)[2], box(o.side.flat(2))[2]); assert.ok(gap(p, white) >= 0.45, `line along the zigzag ${gap(p, white)}`);
+  }
+  const l = make({ type: "screw", thread: "M8", length: 20, side: "outline" }); assert.equal(l.mode, "lines"); assert.ok(l.notes.some((n) => /No room for the head from the side/.test(n))); assert.equal(make({ type: "screw", thread: "M5", length: 20, side: "outline" }, 16).losses.length, 0);
 });
 test("outline in the JSON", () => { const list = [{ type: "screw", thread: "M3", length: 16, side: "outline" }]; assert.deepEqual(readJson(writeJson(list)).labels, list); });
 test("a head thinner than its lines is black", () => { const s = { shape: "cylinder", head: 5, height: 1, d: 3 }; assert.equal(headLines(s, 0, 0, 10)[0].length, 1); assert.equal(headLines({ ...s, height: 3 }, 0, 0, 10)[0].length, 2); });

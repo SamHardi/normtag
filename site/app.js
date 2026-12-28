@@ -384,14 +384,14 @@ function lists() {
     length: () => [[sideView(lengthLine, 0, 0, 9)[0]]], width: () => [[widthLine(5, 4.5, 0)]], none: () => [],
   };
   const rare = ["length", "width"]; // lines say more: these two are only for labels that have them already
-  sideMenu = (drawn, cut) => setSide(Object.entries(SIDES).filter(([k]) => !rare.includes(k) || k === view.side).map(([value, name]) => {
+  sideMenu = (drawn, cut, off = []) => setSide(Object.entries(SIDES).filter(([k]) => !rare.includes(k) || k === view.side).map(([value, name]) => {
     const as = value === "auto" ? drawn : value; // automatic shows what it chose
-    return { value, name, note: value !== "auto" ? "" : drawn === "lines" ? "Now as lines" : cut ? "Now cut" : "Now in full", icon: () => (as === "shape" ? profile(part) : little(sides[as](), 9, 6.2)) };
+    return { value, name, off: off.includes(value), note: value !== "auto" ? (!off.includes(value) ? "" : part.shape === "none" ? "No head" : "No room") : drawn === "lines" ? "Now as lines" : drawn === "none" ? "Now nothing" : cut ? "Now cut" : "Now in full", icon: () => (as === "shape" ? profile(part) : little(sides[as](), 9, 6.2)) };
   }), view.side);
   sideMenu("shape");
-  frontMenu = (drawn) => {
+  frontMenu = (drawn, full) => {
     const now = { head: ["Now head", () => face(front)], hole: ["Now hole", () => face(front, false)], none: ["Now nothing", () => little([], 6.6, 6.2)] }, choices = [{ value: "head", name: "Automatic", note: now[drawn][0], icon: now[drawn][1] }];
-    if (drive !== "none") choices.push({ value: "hole", name: "Hole only", icon: now.hole[1] });
+    if (drive !== "none") choices.push({ value: "hole", name: "Hole only", off: full, note: full ? "No room" : "", icon: now.hole[1] });
     choices.push({ value: "none", name: "None", icon: now.none[1] }); setFront(choices, view.front === "hole" && drive === "none" ? "head" : view.front);
   };
   frontMenu("head");
@@ -543,7 +543,8 @@ function preview() {
     render(); $("form-name").textContent = `Edit ${name}`;
   }
   $("alike").hidden = sample || !turned() || shows === "text" || !others().length; if (turned() && shows !== "text") { // what automatic chose, whatever is chosen for the other view
-    const auto = (k) => { const { [k]: _, ...rest } = spec; return draw(rest); }, face = auto("front"), side = auto("side"); sideMenu(side.mode === "lines" || (lots && ticked().lined.length) ? "lines" : "shape", side.cut); frontMenu(!face.front.length ? "none" : face.alone ? "hole" : "head");
+    const auto = (k) => { const { [k]: _, ...rest } = spec; return draw(rest); }, face = auto("front"), side = auto("side"), can = (k, v, ok) => (lots ? ticked().fit : [spec.length]).some((length) => ok(draw({ ...spec, length, [k]: v }))); // can: at least one of the lengths can be drawn this way
+    sideMenu(side.mode === "lines" || (lots && ticked().lined.length) ? "lines" : side.mode === "none" ? "none" : "shape", side.cut, ["shape", "outline", "lines"].filter((v) => !can("side", v, (l) => l.mode === v))); frontMenu(!face.front.length ? "none" : face.alone ? "hole" : "head", !can("front", "hole", (l) => l.front.length > 0));
   }
   show(spec); if (own) $("drawing").replaceChildren(drawing(spec));
 }

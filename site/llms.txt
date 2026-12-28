@@ -113,7 +113,7 @@ type "washer"
 type "text"
   text: what the label says
 also for screw and nail
-  side: seen from the side: auto = the whole part, or lines where it has no room, shape = always the whole part, cut where it has no room, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: auto. One of auto, shape, outline, lines, length, width, none
+  side: seen from the side: auto = the whole part, or lines where it has no room, shape = always the whole part, cut where it has no room, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, cut where it has no room, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: auto. One of auto, shape, outline, lines, length, width, none
   front: the head from the front: true = the head with its tool hole, "hole" = only the tool hole, which needs less room, false = left out. Left out: true, and only the tool hole where the head has no room. One of true, false, hole
 also for every type but text
   show: what is on the label: both = the text and the drawing, text = the text alone, drawing = the drawing alone. Left out: both. One of both, text, drawing

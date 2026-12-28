@@ -4,7 +4,7 @@ import { SIZES as BASE, HEADS } from "../site/fasteners.js";
 import { drawLabel, labelMeshes, arrange, textWidth, plateMax, HEIGHTS, LABEL } from "../site/label.js";
 import { CAP, GLYPHS } from "../site/font.js";
 
-import { asLines, box, near, volume, closed, gap, parseItem, parseList } from "./help.mjs";
+import { asLines, box, near, sound, volume, closed, gap, parseItem, parseList } from "./help.mjs";
 const SIZES = Object.fromEntries(Object.entries(BASE).filter(([k, s]) => s.outer).map(([k, s]) => [k, { ...s, head: HEADS.cap.drives.hex.sizes[k][0], height: HEADS.cap.drives.hex.sizes[k][1], socket: HEADS.cap.drives.hex.sizes[k][2] }]));
 const draw = (t, h = 11) => drawLabel(parseItem(t), h);
 /** The picture as it is in the mesh: points of the inlay left of x, front face, turned back to reading direction. */
@@ -61,4 +61,13 @@ test("writing: capitals of 5 mm or more, clear of the pictures, which come after
 test("plate fits a bed of 180 mm, labels stay apart", () => {
   for (const h of [9, 11, 11.15, 14, 20, 30]) { const n = plateMax(h), p = arrange(Array(n).fill({ height: h }))[0].map((x) => x.at), b = box(p); assert.ok(n >= 20 && b[1] - b[0] + 36 <= 172 && b[3] - b[2] + h <= 172, `${h}: ${n}`); assert.equal(new Set(p.map(String)).size, n); }
   assert.equal(plateMax(11), 40);
+});
+test("washers keep their word: on a second line where one line has no room", () => {
+  for (const m of ["M2", "M2.5", "M3", "M4", "M5", "M6"]) for (const h of HEIGHTS) {
+    const l = draw(`${m} washer`, h), lows = l.words.map((g) => box(g[0])), name = `${m} ${h}`; sound(l, name); assert.equal(l.label, `${m} washer`); assert.ok(!l.notes.some((n) => /No room for the word/.test(n)), name);
+    const cap = lows[0][3] - lows[0][2]; assert.ok(cap >= 4.99, `${name}: capital of ${cap}`); // never smaller to make it fit
+    const lines = ["M2", "M3"].includes(m) ? 1 : 2, second = l.words.slice(-6); near(Math.max(...lows.map((b) => b[3])) - Math.min(...lows.map((b) => b[2])), lines === 1 ? 5.1 : 9.4, lines === 1 ? 0.2 : 0.4);
+    if (lines === 2) for (const a of l.words.slice(0, -6)) for (const b of second) assert.ok(gap(a[0], b[0]) >= 0.5, `${name}: lines too close, ${gap(a[0], b[0])}`);
+  }
+  assert.equal(draw("M4 washer", 9).label, "M4");
 });
