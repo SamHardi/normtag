@@ -123,7 +123,7 @@ function unread(text) {
   const asked = m && headFrom(m[2]), hole = asked?.drive, fit = asked?.head && Object.keys(HEADS).filter((h) => (hole ? HEADS[h].drives[hole]?.sizes[+m[1]] : Object.values(HEADS[h].drives).some((n) => n.sizes[+m[1]]))); if (fit && !fit.includes(asked.head)) return [fit.length ? `No size here for this head. M${m[1]}${hole ? ` with ${DRIVES[hole]}` : ""}: ${fit.join(", ")}. Text only, or use custom sizes.` : `No size here for M${m[1]} with ${DRIVES[hole]}. Text only, or use custom sizes.`];
   if (m && /\b(?:tx? ?\d+|ta ?\d\d|p\d|(?:square|robertson) #?\d+)\b/i.test(m[2])) return ["This tool does not fit this head, or is not known here. Text only. Leave its size out for the usual tool."];
   if (m) return ["No standard sizes for this part. Text only, or use custom sizes."];
-  if (/^M\s?\d+(\.\d+)?(\s+(bolt|screw)s?\b.*)?$/i.test(text)) return ["No length, so only the text. For a drawing write the length too, as in M3x12."];
+  if (/^M\s?\d+(\.\d+)?(\s*[x×*])?(\s+(bolt|screw)s?\b.*)?$/i.test(text)) return ["No length, so only the text. For a drawing write the length too, as in M3x12."];
   const use = text.match(/^\d+(?:\.\d+)?\s?[x×*]\s?\d.*\b(wood|drywall)\b/i)?.[1].toLowerCase();
   if (use) { const odd = plainWords(text.replace(/^\S+(?:\s?[x×*]\s?\S+)?(?:\s?mm\b)?/i, "")).find((w) => w !== use && !USES[use].heads[w] && !DRIVE_WORDS[w]);
     return [odd ? `"${odd}" is not a head or tool hole known here for ${use} screws. Text only.` : "No standard sizes for this part. Text only, or use custom sizes."]; }
@@ -247,16 +247,19 @@ export function looksCounted(text) {
 const NUMBER = String.raw`\d+(?:\.\d+)?`, BARE = new RegExp(String.raw`^(${NUMBER})\s*(?:mm)?$`), LAST = new RegExp(String.raw`^(${NUMBER})\s*(?:mm)?\s+([a-z].*)$`, "i"), SIZE = new RegExp(String.raw`^(M?\s?${NUMBER})\s?[x×*]\s?(${NUMBER})(?:\s?mm)?(?:\s+(.+))?$`, "i");
 /** A decimal comma is read as one: 3,5x35 is 3.5x35 and M2,5x10 is M2.5x10. In "6,8,3x20" the 8 is a length. */
 const points = (line) => line.replace(/\bM\s?2,5(?=\s?(?:[x×*]|nut|washer))/gi, "M2.5").replace(/(^|[\s;]|[^\d\s.,;],)(\d),(\d)(?=\s?[x×*])/g, "$1$2.$3");
+const rows = (text) => text.replace(/\r\n?/g, "\n").split("\n");
+/** Commas in a line without any part belong to its text: "Bolts, nuts and washers" is one label. */
+const plainText = (line) => { const bits = cells(line).split(/[,;]+/).filter((s) => s.trim()).map(tidy); return bits.length > 1 && bits.every((t) => !/^M\s?\d/i.test(t) && !SIZE.test(t) && fromText(t).type === "text"); };
 /** One label per comma, semicolon or line.
  *  A number alone, as in "M3x6, 8, 10", is another length of the part before it. Words after the last number, as in "M4x8, 10, 12 countersunk", are for all of them.
  *  What says nothing alone waits for the word: "M2, M3, M4 nut", "3x20, 4x40 wood". */
 export function listSpecs(text) {
   const out = [];
-  for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
+  for (const raw of rows(text)) {
     const more = extras(raw); if (more) { out.push(...more); continue; }
     const line = points(raw);
     let run = null, waiting = []; // run = parts of one thickness that follow each other. waiting = [index, text] of what is not a part yet
-    for (const t of cells(line).split(/[,;]+/).filter((s) => s.trim()).map(tidy)) {
+    for (const t of cells(line).split(plainText(line) ? /;+/ : /[,;]+/).filter((s) => s.trim()).map(tidy)) {
       if (run && new RegExp(`^\\d+ ?${PIECES}$`, "i").test(t)) continue;
       const bare = t.match(BARE), last = t.match(LAST), part = t.match(SIZE); let spec = null, word = "";
       if (bare && run) { const more = run.spec ? { ...run.spec, length: +bare[1] } : null; spec = more && !check(more).length ? more : null; if (spec || !run.spec) run.items.push([out.length, +bare[1]]); }
@@ -322,9 +325,9 @@ export function readJson(source) {
   const errors = []; let text = source.trim(), data; if (!/^[[{]/.test(text)) text = (text.match(/^[ \t]*```\w*\s*([\s\S]*?)```/m)?.[1] ?? text).trim(); // an answer of an AI agent often has marks or words around the JSON
   if (!text) return { labels: [], errors };
   const start = text.search(/^[ \t]*[[{]\s*["[{]|[[{]\s*\{?\s*"(?:labels|type|label(?:Height|Width)|clip)"/m); // brackets inside an ordinary line are text
-  if (!/^[[{]/.test(text) && start >= 0) text = text.slice(start, Math.max(text.lastIndexOf("}"), text.lastIndexOf("]")) + 1).trim();
-  if (!/^[[{]/.test(text)) { const labels = listSpecs(text.replace(/^\s*"(.*)",?\s*$/gm, "$1")); labels.forEach((l) => check(l).forEach(([k, m]) => errors.push(`${l.text === undefined || k !== "text" ? `${l.type[0].toUpperCase()}${l.type.slice(1)}${l.length ? ` of ${l.length} mm` : ""}: ${k}` : `"${String(l.text).slice(0, 24)}…"`} ${m}`))); return { labels, errors }; }
-  try { data = JSON.parse(text); } catch (e) { return { labels: [], errors: [`Not valid JSON: ${e.message}`] }; }
+  if (!/^[[{]/.test(text) && start >= 0) { const end = Math.max(text.lastIndexOf("}"), text.lastIndexOf("]")); if (end < start) return { labels: [], errors: ["The JSON is not complete: its end is missing."] }; text = text.slice(start, end + 1).trim(); }
+  if (!/^[[{]/.test(text)) { const lines = rows(text.replace(/^\s*"(.*)",?\s*$/gm, "$1")), labels = lines.flatMap((row, i) => listSpecs(row).map((l) => { check(l).forEach(([k, m]) => errors.push(`${lines.length > 1 ? `Line ${i + 1}: ` : ""}${l.text === undefined || k !== "text" ? `${l.type[0].toUpperCase()}${l.type.slice(1)}${l.length ? ` of ${l.length} mm` : ""}: ${k}` : `"${String(l.text).slice(0, 24)}…"`} ${m}`)); return l; })); return { labels, errors }; }
+  try { data = JSON.parse(text); } catch (e) { return { labels: [], errors: [`Not valid JSON, or its end is missing: ${e.message}`] }; }
   if (data.type && !data.labels) data = [data]; // one label alone
   let size; const list = Array.isArray(data) ? data : data?.labels;
   if (!Array.isArray(data)) {

@@ -28,7 +28,7 @@ export function ruler(width) {
   const line = marks.map((i) => `M${i} 0V${(i % step === 0 ? 2.2 : i % 5 === 0 ? 1.5 : 0.8) * u}`).join("");
   return svg("svg", { viewBox: `${-0.1 * u} 0 ${width + 0.2 * u} ${4.6 * u}`, "aria-hidden": "true", class: "ruler" },
     svg("path", { d: line, "stroke-width": 0.09 * u }),
-    ...marks.filter((i) => i % step === 0 && i).map((i) => svg("text", { x: i, y: 4.2 * u, "font-size": 1.5 * u }, i === step ? `${i} mm` : String(i))));
+    ...marks.filter((i) => i % step === 0 && i).map((i) => svg("text", { ...(width - i < 2 * u ? { x: width, class: "last" } : { x: i }), y: 4.2 * u, "font-size": 1.5 * u }, i === step ? `${i} mm` : String(i))));
 }
 
 /** Where the sizes of a part can be seen on its label: [{ size, edge, from, to }], in mm from the middle, y upwards. edge = the side of the label where the line stands: the bottom for every width, so that the ruler reads it, and the nearest side for a height. A size that is not drawn, or not whole, is left out. */

@@ -6,7 +6,7 @@ import { DRIVES, HEADS, NAILS, SHAPES, THREADS, USES } from "../site/fasteners.j
 test("usual labels are short lines", () => {
   for (const t of ["M3x8", "M3x12 button", "M3x12 pan", "M3x16 countersunk torx", "3x20 wood", "4x40 wood phillips", "3.5x35 drywall", "2.2x25 nail", "2x40 lost head nail", "M3 nut", "M3 washer", "Spare parts", "M2.5x10 hex"]) assert.equal(toLine(listSpecs(t)[0]), t);
   assert.equal(toLine({ type: "screw", thread: "M3", length: 20, head: "button", drive: "hex", side: "lines" }), "M3x20 button [side lines]");
-  assert.equal(toLine({ type: "text", text: 'A "b", c' }), 'text [text "A \\"b\\", c"]');
+  assert.equal(toLine({ type: "text", text: 'A "b"; c' }), 'text [text "A \\"b\\"; c"]'); assert.equal(toLine({ type: "text", text: "Bolts, nuts and washers" }), "Bolts, nuts and washers");
   assert.equal(toLine({ type: "screw", thread: "M3", length: 20, head: "cap", headWidth: 7 }), "M3x20 [headWidth 7]");
 });
 test("every kind of label comes back the same", () => {

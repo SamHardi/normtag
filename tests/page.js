@@ -1,0 +1,53 @@
+// The page itself, used as a person does. It empties the list of the browser: run it on a local copy, never on a page with a list you want to keep.
+// 1. npx serve site, or python3 -m http.server --directory site 8000   2. open the page, 1300 px wide or more   3. paste this file in the console. It answers with what failed.
+(async () => {
+  const $ = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)], wait = (ms = 60) => new Promise((r) => setTimeout(r, ms)), failed = [], errors = []; let done = 0;
+  addEventListener("error", (e) => errors.push(e.message)); const ok = (what, is, want = true) => { done++; if (JSON.stringify(is) !== JSON.stringify(want)) failed.push(`${what}: ${JSON.stringify(is)}, not ${JSON.stringify(want)}`); };
+  const names = () => all("#labels li b").map((b) => b.textContent), toast = () => ($("#toast").classList.contains("on") ? $("#toast").textContent : ""), title = () => $("#form-name").textContent, press = async (s) => { (typeof s === "string" ? $(s) : s).click(); await wait(); };
+  const set = async (s, v) => { const e = $(s); e.value = v; for (const k of ["input", "change"]) e.dispatchEvent(new Event(k, { bubbles: true })); await wait(); }, key = async (k, on = document.activeElement) => { on.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); await wait(); };
+  const menu = async (name, what) => { await press(all("#labels li").find((l) => l.querySelector("b").textContent === name).querySelector(".icon")); await press(`#acts [data-do=${what}]`); }, openLabel = (name) => press(all("#labels li").find((l) => l.querySelector("b").textContent === name));
+  const back = () => press("#toast .link"), list = async (text) => { location.hash = `list=${encodeURIComponent(text)}`; await wait(300); if (!$("#tab-build").closest("[hidden]")) await press("#tab-build"); }, thread = (t) => press(`[name=thread-chip][value=${t}]`);
+
+  // a first visit
+  if (!/example/.test($("#count").textContent)) { await press("#clear"); localStorage.clear(); return "The list is empty now. Reload the page and run this again."; }
+  for (const type of ["screw", "nail", "nut", "washer", "text"]) { await press(`[name=type][value=${type}]`); await press("#add"); ok(`first ${type}`, $("#count").textContent, "1 label"); await press("#undo"); ok(`undo of the first ${type}`, $("#count").textContent, "10 examples"); }
+  await press("[name=type][value=screw]"); await menu("M3x8", "double"); ok("a copy of an example", [names().length, /examples are gone/.test(toast())], [1, true]); await press("#cancel"); ok("cancel brings the examples back", $("#count").textContent, "10 examples");
+  await menu("M3x8", "remove"); ok("remove says so", toast(), "M3x8 removed. Undo"); await back(); ok("and has a way back", names().length, 10);
+
+  // own list
+  await list("M3x8, 12, 16\nM4x20\nM5x10\nM4 nut\nM3 washer\n4x30 wood\nM2x6\nSpare parts"); ok("list", names().length, 10);
+  await menu("M4x20", "double"); ok("copy", [names().filter((n) => n === "M4x20").length, title()], [2, "Edit M4x20"]); await press("#cancel"); ok("cancel takes the copy away", names().filter((n) => n === "M4x20").length, 1);
+  await press("[name=type][value=nail]"); const nail = $("#what").textContent; await openLabel("M3x12"); await thread("M5"); ok("the list follows", names().includes("M5x12")); await press("#cancel"); ok("cancel", [names().includes("M3x12"), title(), $("#what").textContent], [true, "New label", nail]);
+  await openLabel("M3x12"); await thread("M5"); await openLabel("M4x20"); ok("another label opened: the change is saved, and said", toast(), "M5x12 is saved. Undo"); await press("#cancel"); await press("#undo"); await press("#undo");
+  await list("M3x8, 12\nM4x20"); await openLabel("M4x20"); await menu("M3x8", "remove"); ok("the open label stays open", [title(), names()], ["Edit M4x20", ["M3x12", "M4x20"]]); await thread("M5"); await press("#cancel"); ok("and Cancel still knows it", names(), ["M3x12", "M4x20"]);
+
+  // search, sort
+  await list("M3x8, 12, 16, 20\nM4x20\nM5x10\nM4 nut\nM3 washer\n4x30 wood\nM2x6\nSpare parts"); const find = async (t) => { await set("#find", t); return all("#labels li:not([hidden])").length; };
+  ok("search", [await find("machine"), await find("20 mm"), await find("allen"), await find("wood"), await find("zzz")], [7, 2, 7, 1, 0]); await press("#find-clear"); ok("clear the search", all("#labels li:not([hidden])").length, 11);
+  await find("M5x10"); ok("Clear all says how many", $("#clear").textContent, "Clear all 11"); await openLabel("M5x10"); await thread("M4"); await press("#add"); ok("a saved label can be seen", all("#labels li:not([hidden]) b").some((b) => b.textContent === "M4x10"));
+  await press("#sort"); await press("#orders [data-by=length]"); await openLabel("M2x6"); await set("#length", "50"); $("#length").value = "50"; $("#length").dispatchEvent(new Event("input", { bubbles: true })); await wait(); await press("#add"); const long = names(); ok("sorted again after a change", long.indexOf("M2x50") > long.indexOf("M3x20"));
+  await press("#sort"); await press("#orders [data-by=length]"); ok("the same again turns it round", names().indexOf("M2x50") < names().indexOf("M3x20")); await press("#undo"); ok("sorting is one step of Undo", $("#toast").textContent, "Undone: sorted by length.");
+  await press("#clear"); ok("clear all", [toast(), $("#count").textContent], ["11 labels removed. Undo", "Your labels"]); await back(); ok("undo of clear all", names().length, 11);
+
+  // sizes, text, what is on the label
+  await press("#new"); await set("#width", "other"); await set("#own-width", "500"); ok("a wrong width cannot be added", $("#add").getAttribute("aria-disabled"), "true"); await set("#width", "78"); ok("a right one can", $("#add").getAttribute("aria-disabled"), "false");
+  await press("[name=shows][value=text]"); await press("#new"); ok("a new label starts from new", [$("#width").value, $("[name=shows]:checked").value], ["36", "both"]);
+  await set("#own-text", "Lid"); await press("#add"); ok("own text", [names().includes("Lid"), $("#own-text").value, $("#custom").checked], [true, "", false]);
+  await set("#width", "78"); await press("#size-all"); ok("one size for all", toast(), "All labels are 78 x 11 mm now. Undo"); await back(); await press("#new"); ok("and back", $("#width").value, "36");
+  await openLabel("M4x20"); const wider = all("#notes .link").find((b) => /label of/.test(b.textContent)); if (wider) { await press(wider); ok("a wider label in one press", $("#width").value !== "36"); } await press("#cancel");
+
+  // the list as text
+  const n = names().length; await press("#tab-paste"); await set("#source", "M3x8\nHere is the rest:\n{\"labels\": ["); await wait(300); ok("JSON without an end keeps the list", [names().length, /not complete/.test($("#read-count").textContent)], [n, true]);
+  await press("#tab-build"); await wait(); ok("the text is kept, and said", /mistake/.test(toast())); await back(); ok("back to the text", /Here is the rest/.test($("#source").value)); await set("#source", "M3x8"); await wait(300); ok("mended", names(), ["M3x8"]); await press("#tab-build");
+
+  // text with a mistake is never lost
+  await press("#sort"); await press("#orders [data-by='']");
+  await press("#tab-paste"); await set("#source", "M3x8\nM4x35\nM4x45 [labelWidth 5]"); await wait(300); ok("the line is named", /Line 3/.test($("#read-count").textContent)); await press("#tab-build"); await press("#add"); await press("#tab-paste"); ok("it stays when the list changes", /M4x35/.test($("#source").value)); await press("#undo"); ok("Undo takes the text back", /M4x35/.test($("#source").value), false); await back(); ok("and that can be undone", /M4x35/.test($("#source").value));
+  ok("it is kept for the next visit", /M4x35/.test(localStorage.getItem("fastener-labels-text"))); await set("#source", "M3x8\nNuts, bolts\nM4x35\nM5x10"); await wait(300); ok("a comma in plain text", names(), ["M3x8", "Nuts, bolts", "M4x35", "M5x10"]); await press("#tab-build");
+  await openLabel("M4x35"); await thread("M6"); await openLabel("M5x10"); const old = $("#toast .undo"); await thread("M6"); ok("an Undo in a message goes with the next change", document.contains(old), false); await press("#cancel"); await press("#undo"); await press("#undo");
+
+  // menus and windows
+  await press("#get-more"); ok("the download menu", !$("#ways").hidden); await key("Escape"); ok("closes, focus back", [$("#ways").hidden, document.activeElement.id], [true, "get-more"]);
+  await press("#get-more"); await press("#ways [data-way='']"); ok("the window", [$("#export").open, $("#export-count").textContent], [true, "4 of 4 labels"]); await press("#export-rows input"); await press("#export-close"); await press("#get-more"); await press("#ways [data-way='']"); ok("it knows the ticks", $("#export-count").textContent, "3 of 4 labels"); await press("#export-all"); await press("#export-all"); ok("nothing chosen", $("#export-get").disabled); await press("#export-close");
+  await press("#clear"); ok("no errors", errors, []); localStorage.clear(); return failed.length ? failed : `${done} checks, all fine`;
+})();

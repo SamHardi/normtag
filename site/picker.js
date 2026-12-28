@@ -19,7 +19,7 @@ export function picker(button, { search = true } = {}) {
   function mark(i) {
     at = i; [...list.children].forEach((li, n) => li.classList.toggle("at", n === i));
     for (const e of [button, find]) if (i >= 0) e.setAttribute("aria-activedescendant", `${list.id}-${i}`); else e.removeAttribute("aria-activedescendant");
-    list.children[i]?.scrollIntoView({ block: "nearest" });
+    const li = list.children[i]; if (!li) return; const a = li.getBoundingClientRect(), b = list.getBoundingClientRect(); if (a.top < b.top) list.scrollTop -= b.top - a.top + 6; else if (a.bottom > b.bottom) list.scrollTop += a.bottom - b.bottom + 6; // only the list: the form stays where it is
   }
   /** Every word that was typed must be the start of a word of the choice. */
   function filter() {
@@ -30,8 +30,8 @@ export function picker(button, { search = true } = {}) {
     if (on === open()) return; const back = box.contains(document.activeElement); box.hidden = !on; button.setAttribute("aria-expanded", on);
     if (!on) { if (back) button.focus({ preventScroll: true }); return mark(-1); }
     find.hidden = !search || choices.length <= LONG; find.value = ""; filter(); // measured with all its choices
-    const p = button.getBoundingClientRect(), all = (button.closest("form") ?? document.body).getBoundingClientRect(), room = button.closest(".fields")?.getBoundingClientRect(), foot = button.closest("form")?.querySelector(".go")?.getBoundingClientRect().top ?? innerHeight, below = Math.min(innerHeight, foot) - p.bottom, above = p.top - Math.max(0, room?.top ?? 0), high = Math.min(360, list.scrollHeight + (find.hidden ? 0 : 52)) + 12, up = below < high && above > below; // the fields scroll between the top of the form and its button
-    box.classList.toggle("up", up); box.style.maxHeight = `${Math.min(360, Math.max(140, (up ? above : below) - 12))}px`; box.classList.toggle("right", p.left - all.left > all.width / 3); box.style.minHeight = ""; if (up && !find.hidden) box.style.minHeight = `${box.offsetHeight}px`; /* the field stays where it is while the list gets shorter */ find.value = text; filter();
+    const p = button.getBoundingClientRect(), all = (button.closest("form") ?? document.body).getBoundingClientRect(), room = button.closest(".fields")?.getBoundingClientRect(), foot = button.closest("form")?.querySelector(".go")?.getBoundingClientRect().top ?? innerHeight, below = Math.min(innerHeight, foot) - p.bottom, above = p.top - Math.max(0, room?.top ?? 0), high = Math.min(360, list.scrollHeight + (find.hidden ? 0 : 52)) + 12, up = below < Math.min(high, 220) && above > below; // the fields scroll between the top of the form and its button
+    box.classList.toggle("up", up); box.style.maxHeight = `${Math.min(360, Math.max(140, (up ? above : below) - 12))}px`; box.classList.toggle("right", p.left - all.left > all.width / 3); box.style.minHeight = ""; if (up && !find.hidden) box.style.minHeight = `${box.offsetHeight}px`; /* the field stays where it is while the list gets shorter */ find.value = text; filter(); if (!text && at >= 0) { const li = list.children[at]; list.scrollTop = li.offsetTop - (list.clientHeight - li.offsetHeight) / 2; } // what is chosen stands in the middle: there is more above and below
     if (!find.hidden && (text || matchMedia("(hover: hover)").matches)) find.focus({ preventScroll: true }); // on a phone the keyboard would hide the list: a tap on the field opens it
   }
   function show() { const c = choices[now()]; button.replaceChildren(...(c ? inside(c) : [])); [...list.children].forEach((li, n) => li.setAttribute("aria-selected", choices[n].value === button.value)); }

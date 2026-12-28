@@ -94,10 +94,11 @@
       <button type="button" role="tab" id="tab-paste" aria-controls="paste" aria-selected="false" tabindex="-1">Edit as a list</button>
     </div>
     <button type="button" id="gear" class="gear" aria-label="What is on the label" title="What is on the label" aria-expanded="false" aria-controls="shows"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
-    <div id="shows" class="pop" role="group" aria-label="What is on the label" hidden>
+    <div id="shows" class="pop" role="radiogroup" aria-label="What is on the label" hidden>
       <p class="name">On the label</p>
-      <label class="switch"><span>Text</span><input type="checkbox" id="show-text" role="switch" checked></label>
-      <label class="switch"><span>Drawing</span><input type="checkbox" id="show-drawing" role="switch" checked></label>
+      <label class="pickone"><input type="radio" name="shows" value="both" checked> Text and drawing</label>
+      <label class="pickone"><input type="radio" name="shows" value="text"> Text only</label>
+      <label class="pickone"><input type="radio" name="shows" value="drawing"> Drawing only</label>
       <button type="button" id="shows-all" class="link" hidden>Do the same for all my labels</button>
     </div>
     </div>
@@ -141,9 +142,10 @@
         <button type="button" id="alike" class="link" hidden>Use these two views for all screws and nails</button>
         </div>
 
-        <label class="switch" data-for="screw nail nut washer"><span>Custom sizes or text</span><input type="checkbox" id="custom" role="switch"></label>
+        <div id="own-words" class="field"></div>
+
+        <label class="switch" data-for="screw nail nut washer"><span>Custom sizes</span><input type="checkbox" id="custom" role="switch"></label>
         <div id="own" hidden>
-          <div id="own-words"></div>
           <div id="drawing" class="paper"></div>
           <div class="grid" id="own-fields"></div>
         </div>
@@ -185,7 +187,7 @@
     <p id="plates" class="help plate"></p>
     <div id="heads" class="heads" role="group" aria-label="Sort the list"></div>
     <ul id="labels"></ul>
-    <p id="empty" hidden>No labels yet.</p>
+    <div id="empty" hidden><p>No labels yet.</p><button type="button" id="find-clear" class="quiet" hidden>Clear the search</button></div>
   </section>
 </main>
 <div id="acts" class="orders acts" role="menu" hidden></div>
@@ -210,6 +212,7 @@
 <div class="more">
   <div id="printing">
     <h2>Print it</h2>
+    <p class="need">For bins with a slot for labels of the <a href="https://github.com/CullenJWebb/Cullenect-Labels">Cullenect</a> kind.</p>
     <ol class="steps">
       <li><b>Open the 3MF</b> in Bambu Studio or OrcaSlicer, on a computer. On a small printer, press Arrange.</li>
       <li><b>Choose two colours.</b> Filament 1 is the label, filament 2 the writing. The writing lies flush in the label, so with a single filament you cannot read it.</li>

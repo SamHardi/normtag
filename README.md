@@ -21,11 +21,12 @@ Choose screws, nails, nuts and washers, or give your own sizes, and download pri
 - One part in several lengths at once: tick the lengths, one label is made for each. Those already in the list are not added twice.
 - Side view: automatic (the full shape, or lines where it has no room), always the full shape, the head as an outline with a line for the shank (the stroke at its end is as high as the shank is thick), thin lines for length and width (the width is the letter I at the head, the length goes from its left end to the last stroke), or nothing. Front view: automatic (the head and its tool hole, or the hole only where the head has no room), the tool hole only, or nothing. The menus say what automatic drew. A screw can also have no head.
 - The gear above the form: text and drawing, the text alone (written for you, as in M3 washer), or the drawing alone. For every kind of part, one label or all of them.
-- Custom sizes for parts that are not standard, with a drawing that shows what to measure. Every tool hole of the page can be chosen there, and the label can have its own text.
+- Custom sizes for parts that are not standard, with a drawing that shows what to measure. Every tool hole of the page can be chosen there.
+- Own text on any label, in place of the one that is written for you.
 - The list as text, one label per line, to change, add or delete lines by hand: `M3x6, 8, 10`, `4x40 wood`. The labels follow at once. What words cannot say stands in brackets with the names of the JSON, as in `M3x20 button [side lines, headWidth 7]`. Shop names (SHCS, button head cap screw), standard numbers (DIN 912, ISO 7380), cells from a spreadsheet and numbers of pieces are understood too. JSON pasted there becomes lines, for scripts and AI agents, see below. "Copy list" copies these lines, to keep them or to share them: pasted back into the box, they make the same labels. The size of the whole list is not in them, it is in the JSON. A label with a size of its own has it in brackets: `M5x60 [labelWidth 78]`.
 - On a wide screen the list, the preview and the form stand side by side, and the lines between them can be moved. "New label" gives an empty form at any time: what was changed in the label that was open stays.
 - The labels stand side by side or in a table, where a click on the head of a column sorts. Sorted by type, diameter or length, the list stays in that order when labels are added or changed. A long list has a search field.
-- Undo for every change, also for "Clear all". The list is kept in the browser.
+- Undo for every change, also for "Clear all". What was just done is said, with an Undo beside it. The list is kept in the browser.
 - One click downloads all labels as 3MF. The menu beside the button has STL, and a window to choose the labels.
 - Files: 3MF for Bambu Studio and OrcaSlicer (filament 1 = label, filament 2 = writing), and STL files for other slicers. More labels than one plate holds give a zip with one file for each plate.
 - The front view is always to the right of the text. Where the whole head has no room, the tool hole is drawn alone, still at its real size. If even that does not fit, the page says so: use lines for the side view, or a higher label.
@@ -85,6 +86,7 @@ A link can carry a list: `https://samhardi.github.io/normtag/#list=` followed by
 
 `node --test tests/*.test.mjs` needs only Node. The other checks need Python with trimesh, manifold3d, shapely and lxml:
 
+- `tests/page.js`, pasted in the console of a local copy, uses the page as a visitor does, from an empty list
 - `tests/make.mjs OUT "list or JSON" 11` writes the same files as the page
 - `tests/check_mesh.py [78x1.6] FILE.3mf` checks the meshes with a second program, width x thickness if they are not 36 x 1.2
 - `tests/slice_x2d.py` and `tests/toolpaths.py` wrap a plate in printer settings for a test slice and look at the first layer
