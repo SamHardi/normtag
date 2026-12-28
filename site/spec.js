@@ -96,6 +96,17 @@ export function autoText(spec) {
   const f = full(spec), t = size(spec.thread), real = t && (spec.type === "washer" ? true : (f.shank ?? f.hole) === SIZES[t].d), name = real ? `M${t}` : String(f.shank ?? f.hole);
   return pointed(spec) ? `${name}x${f.length}` : spec.type === "text" ? "" : `${name} ${spec.type}`;
 }
+const TYPES = ["screw", "nail", "nut", "washer", "text"], KINDS = Object.keys(USES), SHOWN = [...Object.keys(HEADS), ...KINDS.flatMap((k) => Object.keys(USES[k].heads ?? {})), ...Object.keys(NAILS)];
+/** The orders the list can be put in. */
+export const ORDERS = { type: "type", diameter: "diameter", length: "length" };
+/** The same labels in order. What is equal stays as it was, what has no size comes last. */
+export function sorted(labels, order) {
+  const keys = (l) => {
+    const f = full(l), words = l.type === "text", wide = words ? Infinity : pointed(l) ? f.shank : SIZES[size(l.thread)]?.d ?? f.hole, long = f.length ?? Infinity, kind = [TYPES.indexOf(l.type), l.type === "screw" ? KINDS.indexOf(l.use ?? "metal") : 0, SHOWN.indexOf(f.head)], tool = Object.keys(DRIVES).indexOf(f.drive);
+    return { type: [...kind, wide, tool, long], diameter: [wide, ...kind, tool, long], length: [long, wide, ...kind, tool] }[order];
+  };
+  return labels.map((l) => [l, keys(l)]).sort(([a, x], [b, y]) => { const i = x.findIndex((v, n) => v !== y[n]); return i >= 0 ? (x[i] < y[i] ? -1 : 1) : a.type === "text" ? a.text.localeCompare(b.text, "en", { numeric: true }) : 0; }).map(([l]) => l);
+}
 /** Why a text that looks like a part has no drawing. */
 function unread(text) {
   const m = text.match(/^M\s?(\d+(?:\.\d+)?)(?:\s?[x×*]\s?\d+(?:\.\d+)?(?:\s?mm)?\s*(.*)|\s?(?:nut|washer).*)$/i);

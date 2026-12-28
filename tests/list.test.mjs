@@ -1,6 +1,6 @@
 // What people paste: lists with words at the end, commas in numbers, other names. And parts that stand whole beside the text.
 import test from "node:test"; import assert from "node:assert/strict";
-import { check, describe, fromText, listSpecs, hasPieces, looksCounted, readJson, standard, toItem, writeJson } from "../site/spec.js"; import { drawLabel, plateMax, ways } from "../site/label.js"; import { byPlate, make3mf, makeStl } from "../site/files.js";
+import { check, describe, fromText, listSpecs, hasPieces, looksCounted, readJson, sorted, standard, toItem, toLine, writeJson, ORDERS } from "../site/spec.js"; import { drawLabel, plateMax, ways } from "../site/label.js"; import { byPlate, make3mf, makeStl } from "../site/files.js";
 import { USES } from "../site/fasteners.js"; import { box, near } from "./help.mjs";
 const says = (text) => listSpecs(text).map((s) => (s.type === "text" ? `"${s.text}"` : [toItem(s).text, ...(s.type === "screw" || s.type === "nail" ? [s.use ?? s.head] : []), ...(s.drive ? [s.drive] : [])].join(" "))).join(", ");
 const loose = (text) => toItem(fromText(text)).notes.length > 0;
@@ -106,4 +106,13 @@ test("numbers of pieces are left out, and the page can say so", () => {
 
 test("a length that is too long or too short is named as such", () => {
   for (const t of ["M3x250", "M3x1"]) assert.match(toItem(readJson(t).labels[0]).notes[0], /^Lengths go from 2/);
+});
+
+test("the list can be sorted by type, diameter or length, and equal labels keep their order", () => {
+  const list = readJson("Spare 10\nM4 washer\nM4x8 button\nM3x20\n3x40 wood\nM4 nut\nM3x8\nM1.6x5 pan\nM10 box\nM3x8 torx\n2.4x30 nail\nSpare 2").labels, says = (order) => sorted(list, order).map(toLine), before = structuredClone(list);
+  assert.deepEqual(says("type"), ["M3x8", "M3x20", "M3x8 torx", "M4x8 button", "M1.6x5 pan", "3x40 wood", "2.4x30 nail", "M4 nut", "M4 washer", "M10 box", "Spare 2", "Spare 10"]);
+  assert.deepEqual(says("diameter").slice(0, 9), ["M1.6x5 pan", "2.4x30 nail", "M3x8", "M3x20", "M3x8 torx", "3x40 wood", "M4x8 button", "M4 nut", "M4 washer"]);
+  assert.deepEqual(says("length").slice(0, 7), ["M1.6x5 pan", "M3x8", "M3x8 torx", "M4x8 button", "M3x20", "2.4x30 nail", "3x40 wood"]);
+  assert.deepEqual(list, before); for (const o of Object.keys(ORDERS)) { const once = sorted(list, o); assert.equal(once.length, list.length); assert.deepEqual(sorted(once, o), once); }
+  const twins = [{ type: "nut", thread: "M4", text: "B" }, { type: "nut", thread: "M4", text: "A" }]; assert.deepEqual(sorted(twins, "type"), twins);
 });

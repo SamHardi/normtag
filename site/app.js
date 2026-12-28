@@ -2,7 +2,7 @@
 import { SIZES, HEADS, USES, SHAPES, NAILS, DRIVES, ALSO, ALSO_HEAD, THREADS, SPECIAL, BITS, EYE, from, bitName, largestHole, smallestHole } from "./fasteners.js";
 import {
   KEYS, SIDES, by, standard, full, isCustom, otherBit, check, same, inLengths, autoText, toItem, describe,
-  listSpecs, looksCounted, hasPieces, readJson, writeJson, writeList, agentGuide, usualSize, usualClip, checkSize, CLIP_KEYS,
+  listSpecs, sorted, ORDERS, looksCounted, hasPieces, readJson, writeJson, writeList, agentGuide, usualSize, usualClip, checkSize, CLIP_KEYS,
 } from "./spec.js";
 import { picker } from "./picker.js";
 import {
@@ -108,17 +108,42 @@ function remove(i) {
 function render() {
   const had = document.activeElement?.closest("#labels button"), at = had ? [...$("labels").children].indexOf(had.closest("li")) : -1;
   $("labels").replaceChildren(...labels.map(item)); // made again: the focus goes back to where it was
-  if (had) $("labels").children[Math.min(at, labels.length - 1)]?.querySelector(`[data-do=${had.dataset.do}]`)?.focus({ preventScroll: true });
+  if (sample || !labels.length) $("find").value = ""; sift(); const rest = [...$("labels").children].filter((li) => !li.hidden);
+  if (had) (rest.find((li) => [...$("labels").children].indexOf(li) >= at) ?? rest.at(-1))?.querySelector(`[data-do=${had.dataset.do}]`)?.focus({ preventScroll: true });
   const n = labels.length, max = plateMax(size.height, size.width), plates = Math.ceil(n / max);
-  $("count").textContent = !n ? "Your labels" : sample ? count(n, "example") : count(n);
+  $("find").hidden = !$("find").value && (sample || n <= 8); $("sorting").hidden = sample || n < 2; // a short list is seen at once
   $("jump").hidden = sample || !n; $("jump").textContent = count(n);
-  $("labels").classList.toggle("wide", size.width > 60); $("empty").hidden = n > 0; $("clear").hidden = $("copy-list").hidden = !n; welcome ??= sample; $("intro").hidden = !sample && !(phone.matches && welcome); // on a phone it stands above: the page would jump
+  $("labels").classList.toggle("wide", size.width > 60); $("clear").hidden = $("copy-list").hidden = !n; welcome ??= sample; $("intro").hidden = !sample && !(phone.matches && welcome); // on a phone it stands above: the page would jump
   $("get3mf").disabled = $("getstl").disabled = $("getstl-2").disabled = !n; $("get3mf").replaceChildren("Download 3MF", ...(plates > 1 ? [el("span", { class: "plates" }, ` (${plates} plates)`)] : []));
-  $("over").hidden = !n; $("plates").textContent = plates < 2 ? "" : `One plate holds ${max} of them. The download has one file for each of the ${plates} plates.`;
+  $("over").hidden = !n;
   $("undo").setAttribute("aria-disabled", !past.length); // not disabled: it would lose the focus
   $("undo").title = past.length ? `Undo: ${past.at(-1).what}` : "";
   showSize(); tally(); keep(); if (!$("paste").hidden && boxed !== labels) box(); // changed outside the box
 }
+
+/** Hides the labels that do not have every word of the search. The one that is open stays. */
+function sift() {
+  const asked = $("find").value.toLowerCase().replace(/(\d),(?=\d)/g, "$1.").split(/\s+/).filter(Boolean); let shown = 0;
+  labels.forEach((l, i) => { const li = $("labels").children[i], name = li.querySelector("span"), all = `${l.type} ${l.use ?? ""} ${name.title} ${name.textContent}`.toLowerCase(); li.hidden = i !== editing && !asked.every((w) => all.includes(w)); shown += !li.hidden; });
+  const n = labels.length; $("count").textContent = !n ? "Your labels" : sample ? count(n, "example") : asked.length ? `${shown} of ${count(n)}` : count(n); $("empty").textContent = n ? "No label has these words." : "No labels yet."; $("empty").hidden = shown > 0; document.querySelector(".list").classList.toggle("sought", asked.length > 0);
+  const max = plateMax(size.height, size.width), plates = Math.ceil(n / max); $("plates").textContent = shown < n ? `The download has all ${count(n)}.` : plates < 2 ? "" : `One plate holds ${max} of them. The download has one file for each of the ${plates} plates.`;
+}
+$("find").addEventListener("input", () => { sift(); $("labels").scrollTop = 0; tell($("count").textContent); });
+$("find").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("find").value) { e.preventDefault(); e.stopPropagation(); $("find").value = ""; sift(); tell($("count").textContent); } });
+
+function orders(on) { $("orders").hidden = !on; $("sort").setAttribute("aria-expanded", on); }
+$("orders").append(...Object.entries(ORDERS).map(([k, name]) => { const b = el("button", { type: "button", role: "menuitem", tabindex: "-1" }, `By ${name}`); b.addEventListener("click", () => sort(k)); return b; }));
+function sort(order) {
+  orders(false); $("sort").focus({ preventScroll: true }); const next = sorted(labels, order); if (next.every((l, i) => l === labels[i])) return say(`Your labels are in this order: by ${ORDERS[order]}.`);
+  stop(); change(next, `sorted by ${ORDERS[order]}`, `Sorted by ${ORDERS[order]}. Undo brings the old order back.`); preview(); $("labels").scrollTop = 0;
+}
+$("sort").addEventListener("click", (e) => { orders($("orders").hidden); if (!$("orders").hidden) $("orders").firstChild.focus({ focusVisible: e.detail === 0 }); });
+$("sorting").addEventListener("keydown", (e) => {
+  if ($("orders").hidden) { if (e.key === "ArrowDown") { e.preventDefault(); $("sort").click(); } return; }
+  const all = [...$("orders").children], i = all.indexOf(document.activeElement), to = { ArrowDown: (i + 1) % all.length, ArrowUp: (i - 1 + all.length) % all.length, Home: 0, End: all.length - 1 }[e.key];
+  if (to !== undefined) { e.preventDefault(); all[to].focus(); } else if (e.key === "Escape") { e.stopPropagation(); orders(false); $("sort").focus(); } else if (e.key === "Tab") orders(false);
+});
+document.addEventListener("pointerdown", (e) => { if (!$("orders").hidden && !e.target.closest("#sorting")) orders(false); });
 
 // ---------- the form
 const OWN = { // sizes that can be given, in the order of the letters
@@ -321,7 +346,7 @@ function idle() { clearTimeout(answer); answer = 0; tally(); }
 /** Adds labels to the list, or puts them in the place of the examples. */
 function add(specs, name) {
   const mine = sample ? [] : labels, again = specs.length === 1 && mine.some((l) => same(l, specs[0])), from = mine.length;
-  const first = sample; change([...mine, ...specs], `${name} added`, again ? `Your list has ${name} twice now.` : "The examples are gone.");
+  const first = sample; $("find").value = ""; /* the new one must be seen */ change([...mine, ...specs], `${name} added`, again ? `Your list has ${name} twice now.` : "The examples are gone.");
   if (!again && !first) tell(`${name} added, ${labels.length} in the list.`);
   if (!phone.matches) $("labels").scrollTop = $("labels").scrollHeight; return from;
 }
@@ -452,7 +477,7 @@ lay(rows);
 /** Back to making new labels. The focus goes back to the label. */
 function leave(told) {
   const i = editing, name = draw(labels[i]).label, news = told ?? (same(before.labels[before.at], labels[i]) ? "Nothing changed." : `${name} is saved.`); stop(); render(); preview(); $("wrong").textContent = ""; tell(news);
-  const li = $("labels").children[i]; if (phone.matches) li.scrollIntoView({ block: "center" }); li.querySelector("[data-do=edit]").focus({ preventScroll: !phone.matches });
+  const li = $("labels").children[i]; if (li.hidden) return $("find").focus({ preventScroll: true }); if (phone.matches) li.scrollIntoView({ block: "center" }); li.querySelector("[data-do=edit]").focus({ preventScroll: !phone.matches });
 }
 
 // ---------- events of the form
@@ -549,7 +574,7 @@ function fromLink() {
   if (!location.hash.startsWith("#list=")) return; let text; try { text = decodeURIComponent(location.hash.slice(6).replace(/\+/g, " ")); } catch { text = ""; }
   history.replaceState(null, "", location.pathname + location.search); // a reload must not undo what is changed here after
   if (!text.trim()) return say("The link has no list that can be read. Ask for it again."); const had = !sample && labels.length;
-  const old = labels, r = readJson(text); stop(); open("paste"); visit++; if (r.errors.length) $("source").value = text; else { $("source").value = `${writeList(r.labels, r.size ?? size)}\n`; if (r.size) { remember("the list from the link", `text-${visit}`); size = r.size; clipFields(); render(); } }
+  const old = labels, r = readJson(text); $("find").value = ""; stop(); open("paste"); visit++; if (r.errors.length) $("source").value = text; else { $("source").value = `${writeList(r.labels, r.size ?? size)}\n`; if (r.size) { remember("the list from the link", `text-${visit}`); size = r.size; clipFields(); render(); } }
   typed(); if (had && labels !== old) say(`${count(labels.length)} from the link${labels.some((s) => s.type === "text") ? `, ${labels.filter((s) => s.type === "text").length} of them only text` : ""}. Undo brings your list back.`);
 }
 addEventListener("hashchange", fromLink);

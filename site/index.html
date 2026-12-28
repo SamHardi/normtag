@@ -23,6 +23,7 @@
   <symbol id="i-remove" viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></symbol>
   <symbol id="i-double" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h9V9zm3.7 1.8h1.6v2.4h2.4v1.6h-2.4v2.4H8.7v-2.4H6.3v-1.6h2.4z"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 5h7v5.5H4zm9 0h7v5.5h-7zm-9 8.5h7V19H4zm9 0h7V19h-7z"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 5.5h16v2.2H4zm0 5.4h11v2.2H4zm0 5.4h6v2.2H4z"/></symbol>
   <symbol id="i-rows" viewBox="0 0 24 24"><path d="M4 5.5h16v2.2H4zm0 5.4h16v2.2H4zm0 5.4h16v2.2H4z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9.5 4 4 9.2l5.5 5.2v-4H15a3.8 3.8 0 0 1 0 7.6H8v2h7a5.8 5.8 0 0 0 0-11.6H9.5z"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM11 7h2v2h-2zm0 4h2v6h-2z"/></symbol>
@@ -153,7 +154,12 @@
         <button type="button" id="clip-reset" class="quiet">Back to the standard clip</button>
       </details>
     </div>
-    <div id="over" class="over"><p id="plates" class="help"></p><div class="views" role="group" aria-label="Show the labels as"><button type="button" id="as-grid" aria-label="Grid" title="Grid"><svg aria-hidden="true"><use href="#i-grid"/></svg></button><button type="button" id="as-rows" aria-label="List" title="List"><svg aria-hidden="true"><use href="#i-rows"/></svg></button></div></div>
+    <div id="over" class="over">
+      <input type="search" id="find" class="seek" placeholder="Search" aria-label="Search your labels" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div id="sorting" class="sorting"><button type="button" id="sort" class="quiet" aria-haspopup="menu" aria-expanded="false" aria-controls="orders"><svg aria-hidden="true"><use href="#i-sort"/></svg>Sort</button><div id="orders" class="orders" role="menu" aria-label="Sort" hidden></div></div>
+      <div class="views" role="group" aria-label="Show the labels as"><button type="button" id="as-grid" aria-label="Grid" title="Grid"><svg aria-hidden="true"><use href="#i-grid"/></svg></button><button type="button" id="as-rows" aria-label="List" title="List"><svg aria-hidden="true"><use href="#i-rows"/></svg></button></div>
+    </div>
+    <p id="plates" class="help plate"></p>
     <ul id="labels"></ul>
     <p id="empty" hidden>No labels yet.</p>
   </section>
