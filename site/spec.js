@@ -2,14 +2,15 @@
 // What a label is asked to be. One description for the form, the JSON box and the tests:
 //   { type: "screw", thread: "M3", length: 20, head: "button" }, sizes in mm may be added to replace those of the norm.
 import { SIZES, HEADS, USES, SHAPES, NAILS, DRIVES, THREADS, BITS, EYE, bitName, from, nailHead, largestHole, smallestHole } from "./fasteners.js";
-import { HEIGHT, WIDTH, LABEL, CLIP, whole } from "./label.js";
+import { HEIGHT, WIDTH, LABEL, LETTERS, MARGIN, CLIP, whole } from "./label.js";
 import { GLYPHS } from "./font.js";
 
 export const EXAMPLE = [{ type: "screw", thread: "M3", length: 20, head: "cap" }];
 const mm = (min, max, about) => ({ min, max, about });
 export const SIDES = { auto: "Automatic", shape: "Full shape", outline: "Head + lines", lines: "Lines", length: "Length only", width: "Width only", none: "None" };
 const PICTURES = { side: { about: "seen from the side: auto = the whole part, or lines where it has no room, or only the text where that would be cut, shape = always the whole part, cut where it has no room, outline = the head as an outline with a line as long as the shank and a stroke as high as it is thick, cut where it has no room, lines = a thin line as long as the part, that starts with a standing line as high as the shank is thick, length = a thin line as long as the part, width = a line as high as the shank is thick, none = left out. Left out: auto", list: Object.keys(SIDES), also: [true, false] }, front: { about: "the head from the front: true = the head with its tool hole, and an automatic side view gives way to it, \"hole\" = only the tool hole, which needs less room, false = left out. Left out: automatic, the head, or only the tool hole where the head has no room", list: [true, false, "hole"] } };
-const TEXT = { show: { about: "what is on the label: both = the text and the drawing, text = the text alone, drawing = the drawing alone. Left out: both", list: ["both", "text", "drawing"] }, text: { about: "what the label says. Left out: written for you, such as M3x20" } };
+const LETTER = mm(LETTERS.min, LETTERS.max, "height of the capitals, where the label has only text. Left out: as large as there is room, 5 at least. Below 5 is for paper and tape: a 0.4 nozzle does not print it cleanly"), ALIGN = { about: "where the lines of a label with only text start. Left out: center", list: ["center", "left"] }, COPIES = { about: "how many of this label are made in the file for the 3D printer and on paper. Left out: 1", min: 1, max: 99, whole: true };
+const TEXT = { show: { about: "what is on the label: both = the text and the drawing, text = the text alone, drawing = the drawing alone. Left out: both", list: ["both", "text", "drawing"] }, text: { about: "what the label says. Left out: written for you, such as M3x20" }, letters: LETTER, align: ALIGN, copies: COPIES };
 /** A label of its own size, for a bin that is wider than the others. */
 const SIZED = { labelWidth: mm(WIDTH.min, WIDTH.max, "width of this label alone. Left out: the width of the whole list"), labelHeight: mm(HEIGHT.min, HEIGHT.max, "height of this label alone. Left out: the height of the whole list") };
 export const sizeOf = (spec, { width, height }) => ({ width: spec.labelWidth ?? width, height: spec.labelHeight ?? height });
@@ -21,7 +22,7 @@ export const KEYS = {
     shank: mm(1, 8, "diameter of the nail, when it has its own sizes"), headWidth: mm(1, 18, "diameter of the head"), headHeight: mm(0.5, 12, "height of the head"), ...PICTURES, ...TEXT, ...SIZED },
   nut: { thread: { about: "sets every size from the norm", list: THREADS.map((t) => `M${t}`) }, flats: mm(2, 24, "width across flats"), hole: mm(1, 14, "diameter of the hole"), ...TEXT, ...SIZED },
   washer: { thread: { about: "sets every size from the norm", list: THREADS.filter((t) => SIZES[t].outer).map((t) => `M${t}`) }, outer: mm(2, 24, "outer diameter"), hole: mm(1, 14, "diameter of the hole"), ...TEXT, ...SIZED },
-  text: { text: { about: "what the label says" }, ...SIZED },
+  text: { text: { about: "what the label says. \\n starts a new line, 3 lines at most. Left out: as many lines as give the largest letters" }, letters: LETTER, align: ALIGN, copies: COPIES, ...SIZED },
 };
 const HEAD_ONLY = ["headWidth", "headHeight", "drive", "driveWidth"];
 const NEEDS = { screw: ["shank", "headWidth", "headHeight"], nail: ["shank", "headWidth", "headHeight"], nut: ["flats", "hole"], washer: ["outer", "hole"], text: [] };
@@ -45,7 +46,7 @@ export function standard(spec) {
 }
 const pointed = (spec) => spec.type === "screw" || spec.type === "nail"; // seen from the side
 export const full = (spec) => ({ ...(pointed(spec) ? { head: usualHead(spec) } : {}), ...standard(spec), ...spec, ...(spec.show === "both" ? { show: undefined } : {}), ...(pointed(spec) ? { side: spec.side === false ? "none" : spec.side === true || spec.side === "auto" ? undefined : spec.side } : {}) });
-export const isCustom = (spec) => { const s = standard(spec); return Object.keys(KEYS[spec.type]).some((k) => !["use", "thread", "diameter", "length", "head", "text", "side", "front", "show", "labelWidth", "labelHeight"].includes(k) && spec[k] !== undefined && spec[k] !== s[k] && !(k === "driveWidth" && otherBit(spec))); };
+export const isCustom = (spec) => { const s = standard(spec); return Object.keys(KEYS[spec.type]).some((k) => !["use", "thread", "diameter", "length", "head", "text", "side", "front", "show", "letters", "align", "copies", "labelWidth", "labelHeight"].includes(k) && spec[k] !== undefined && spec[k] !== s[k] && !(k === "driveWidth" && otherBit(spec))); };
 /** The name of the tool, when it is not the usual one for this part. */
 export const otherBit = (spec) => { const f = full(spec), s = standard(spec); return f.driveWidth !== undefined && s.driveWidth !== undefined && f.driveWidth !== s.driveWidth ? bitName(f.drive, f.driveWidth) : undefined; };
 
@@ -57,8 +58,9 @@ export function check(spec) {
     if (k === "type") continue; const rule = Object.hasOwn(keys, k) && keys[k];
     if (!rule) bad.push([k, `is not known for a ${spec.type}. Known: ${some(Object.keys(keys))}`]);
     else if (rule.list) { if (![...rule.list, ...(rule.also || [])].includes(v)) bad.push([k, `must be one of ${some(rule.list)}`]); }
-    else if (rule.max) { if (typeof v !== "number" || !(v >= rule.min && v <= rule.max)) bad.push([k, `must be a number from ${rule.min} to ${rule.max}, in mm`]); }
+    else if (rule.max) { if (typeof v !== "number" || !(v >= rule.min && v <= rule.max) || (rule.whole && v % 1)) bad.push([k, `must be a ${rule.whole ? "whole " : ""}number from ${rule.min} to ${rule.max}${rule.whole ? "" : ", in mm"}`]); }
     else if (typeof v !== "string" || !v.trim() || v.length > 60) bad.push([k, "must have 1 to 60 signs"]);
+    else if (v.split("\n").filter((l) => l.trim()).length > 3) bad.push([k, "must have 3 lines at most"]);
     else if (![...v.normalize("NFC")].some((c) => c.trim() && GLYPHS[c])) bad.push([k, "has no sign that the font of the labels knows"]);
   }
   if (bad.length) return bad;
@@ -92,7 +94,7 @@ const flatOf = (spec) => JSON.stringify(Object.entries({ ...(spec.type === "scre
 export const same = (a, b) => flatOf(a) === flatOf(b);
 /** One part in several lengths. fit = the lengths it can have, known = those of them that are in the list, add = the labels to add. anyLines: a label that is drawn as lines counts as the same one as with the automatic view. */
 export function inLengths(part, lengths, list, anyLines = false) {
-  const flat = (l) => flatOf(anyLines && l.side === "lines" ? { ...l, side: undefined } : l), have = new Set(list.map(flat)), all = [...new Set(lengths)].sort((a, b) => a - b).map((length) => ({ ...part, length })).filter((s) => !check(s).length), known = all.filter((s) => have.has(flat(s)));
+  const flat = (l) => flatOf({ ...l, copies: undefined, ...(anyLines && l.side === "lines" ? { side: undefined } : {}) }), have = new Set(list.map(flat)), all = [...new Set(lengths)].sort((a, b) => a - b).map((length) => ({ ...part, length })).filter((s) => !check(s).length), known = all.filter((s) => have.has(flat(s)));
   return { fit: all.map((s) => s.length), known: known.map((s) => s.length), add: all.filter((s) => !known.includes(s)) };
 }
 export function autoText(spec) {
@@ -136,7 +138,7 @@ function unread(text) {
 }
 /** For drawLabel. */
 export function toItem(spec) {
-  const f = full(spec), text = spec.text ?? autoText(spec), base = { kind: spec.type, text, size: size(spec.thread), show: f.show ?? "both" }; if (f.show === "text") return { ...base, kind: "text" };
+  const f = full(spec), text = spec.text ?? autoText(spec), base = { kind: spec.type, text, size: size(spec.thread), show: f.show ?? "both", ...(spec.letters ? { letters: spec.letters } : {}), ...(spec.align ? { align: spec.align } : {}) }; if (f.show === "text") return { ...base, kind: "text" };
   const tip = by(spec) === "diameter"; Object.assign(base, pointed(spec) ? { kind: "screw", length: f.length, side: f.side ?? "auto" } : {}); // tip: pointed
   if (f.head === "none") return { ...base, front: false, s: { d: f.shank, head: f.shank, height: 0, shape: "none", drive: "none", tip } };
   if (pointed(spec)) return { ...base, front: f.front, s: { d: f.shank, head: f.headWidth, height: f.headHeight, shape: spec.type === "nail" && f.head === "drywall" ? "flat" : f.head, drive: f.drive ?? "none", socket: f.driveWidth, tip } };
@@ -216,7 +218,8 @@ function sizeFirst(text) {
 }
 /** The text as it is, or with its size first when only that can be read as a part. */
 const tidy = (line) => { const text = clean(line); if (parse(text).type !== "text") return text; const turned = sizeFirst(text); return parse(turned).type === "text" ? text : turned; };
-export const fromText = (line) => parse(tidy(line));
+/** A | in a text starts a new line on the label. */
+export const fromText = (line) => { const s = parse(tidy(line)); return s.type === "text" && /[^\s|]\s*\|\s*[^\s|]/.test(s.text) ? { ...s, text: s.text.split("|").map((t) => t.trim()).filter(Boolean).join("\n") } : s; };
 function parse(text) {
   let m = text.match(/^M\s?(\d+(?:\.\d+)?)\s?[x×*]\s?(\d+(?:\.\d+)?)(?: ?mm)?(?: (.+))?$/i); const plain = text.replace(/\b(?:coach screw|lag (?:screw|bolt))s?\b/i, "wood hex");
   if (m) {
@@ -305,7 +308,7 @@ export function toLine(spec) {
   const start = spec.type === "nut" || spec.type === "washer" ? `${spec.thread} ${spec.type}` : `${spec.thread ?? spec.diameter}x${spec.length}`, nail = { flat: "nail", lost: "lost head nail", clout: "clout nail", drywall: "drywall nail" }[f.head];
   const heads = f.head === "cap" ? "" : ` ${f.head}`, names = { screw: tipped(spec) ? ["", ` ${f.head}`].flatMap((h) => [` ${spec.use}${h}`, ` ${spec.use}${h} ${word}`, ...exact.map((w) => ` ${spec.use}${h} ${w}`)]) : [heads, `${heads} ${word}`, ...exact.map((w) => `${heads} ${w}`)], nail: [` ${nail}`], nut: [""], washer: [""] }[spec.type] ?? [];
   const keys = Object.keys(KEYS[spec.type]); let best = null;
-  for (const text of [...(spec.text?.trim() ? [spec.text] : []), ...names.map((n) => (start + n).trim())]) {
+  for (const text of [...(spec.text?.trim() ? [spec.text.replaceAll("\n", " | ")] : []), ...names.map((n) => (start + n).trim())]) {
     const read = listSpecs(text); if (read.length !== 1 || read[0].type !== spec.type) continue;
     const g = full(read[0]), line = text + bracket(keys.filter((k) => f[k] !== undefined && f[k] !== g[k]).map((k) => [k, f[k]])), again = readJson(line);
     if (!again.errors.length && again.labels.length === 1 && same(again.labels[0], spec) && (!best || line.length < best.length)) best = line;
@@ -324,42 +327,42 @@ const within = (v, r) => (typeof v === "number" && v >= r.min - 1e-9 && v <= r.m
 export const usualSize = () => ({ height: 11, width: LABEL.width, clip: { ...CLIP } });
 export const usualClip = (clip) => Object.keys(CLIP).every((k) => clip[k] === CLIP[k]);
 /** What is wrong with the size of the label: [[key, message], ...]. */
-export function checkSize({ height, width, clip }) {
-  const bad = [["labelHeight", within(height, HEIGHT)], ["labelWidth", within(width, WIDTH)], ...Object.entries(CLIP_KEYS).map(([k, r]) => [k, within(clip[k], r)])].filter(([, m]) => m); if (bad.length) return bad;
+export function checkSize({ height, width, clip, margin }) {
+  const bad = [["labelHeight", within(height, HEIGHT)], ["labelWidth", within(width, WIDTH)], ["margin", margin === undefined ? "" : within(margin, MARGIN)], ...Object.entries(CLIP_KEYS).map(([k, r]) => [k, within(clip[k], r)])].filter(([, m]) => m); if (bad.length) return bad;
   const least = clip.grooveFromBack + clip.grooveHeight + LABEL.inlay; return clip.grooveDepth && clip.thickness < least - 1e-9 ? [["thickness", `must be ${Math.round(least * 100) / 100} mm or more: the groove needs ${LABEL.inlay} mm in front of it for the writing`]] : [];
 }
 /** Reads the JSON box: a list of labels, { labelHeight, labelWidth, clip, labels }, or a plain list of texts. */
 export function readJson(source) {
   const errors = []; let text = source.trim(), data; if (!/^[[{]/.test(text)) text = (text.match(/^[ \t]*```\w*\s*([\s\S]*?)```/m)?.[1] ?? text).trim(); // an answer of an AI agent often has marks or words around the JSON
   if (!text) return { labels: [], errors };
-  const start = text.search(/^[ \t]*[[{]\s*["[{]|[[{]\s*\{?\s*"(?:labels|type|label(?:Height|Width)|clip)"/m); // brackets inside an ordinary line are text
+  const start = text.search(/^[ \t]*[[{]\s*["[{]|[[{]\s*\{?\s*"(?:labels|type|label(?:Height|Width)|margin|clip)"/m); // brackets inside an ordinary line are text
   if (!/^[[{]/.test(text) && start >= 0) { const end = Math.max(text.lastIndexOf("}"), text.lastIndexOf("]")); if (end < start) return { labels: [], errors: ["The JSON is not complete: its end is missing."] }; text = text.slice(start, end + 1).trim(); }
   if (!/^[[{]/.test(text)) { const lines = rows(text.replace(/^\s*"(.*)",?\s*$/gm, "$1")), labels = lines.flatMap((row, i) => listSpecs(row).map((l) => { check(l).forEach(([k, m]) => errors.push(`${lines.length > 1 ? `Line ${i + 1}: ` : ""}${l.text === undefined || k !== "text" ? `${l.type[0].toUpperCase()}${l.type.slice(1)}${l.length ? ` of ${l.length} mm` : ""}: ${k}` : `"${String(l.text).slice(0, 24)}…"`} ${m}`)); return l; })); return { labels, errors }; }
   try { data = JSON.parse(text); } catch (e) { return { labels: [], errors: [`Not valid JSON, or its end is missing: ${e.message}`] }; }
   if (data.type && !data.labels) data = [data]; // one label alone
   let size; const list = Array.isArray(data) ? data : data?.labels;
   if (!Array.isArray(data)) {
-    for (const k of Object.keys(data)) if (!["labelHeight", "labelWidth", "clip", "labels"].includes(k)) errors.push(`${k}: is not known. Known: labelHeight, labelWidth, clip, labels`);
+    for (const k of Object.keys(data)) if (!["labelHeight", "labelWidth", "margin", "clip", "labels"].includes(k)) errors.push(`${k}: is not known. Known: labelHeight, labelWidth, margin, clip, labels`);
     const u = usualSize(), { labelHeight = u.height, labelWidth = u.width, clip = {} } = data, plain = clip && typeof clip === "object" && !Array.isArray(clip); if (!plain) errors.push(`clip: must be an object with ${Object.keys(CLIP).join(", ")}`);
     for (const k of plain ? Object.keys(clip) : []) if (!Object.hasOwn(CLIP, k)) errors.push(`clip.${k}: is not known. Known: ${Object.keys(CLIP).join(", ")}`);
-    const asked = { height: labelHeight, width: labelWidth, clip: Object.fromEntries(Object.keys(CLIP).map((k) => [k, plain && clip[k] !== undefined ? clip[k] : CLIP[k]])) }, bad = checkSize(asked); for (const [k, m] of bad) errors.push(`${k.startsWith("label") ? k : `clip.${k}`}: ${m}`);
-    if (!bad.length && plain && (data.labelHeight ?? data.labelWidth ?? data.clip) !== undefined) size = asked;
+    const asked = { height: labelHeight, width: labelWidth, clip: Object.fromEntries(Object.keys(CLIP).map((k) => [k, plain && clip[k] !== undefined ? clip[k] : CLIP[k]])), ...(data.margin === undefined ? {} : { margin: data.margin }) }, bad = checkSize(asked); for (const [k, m] of bad) errors.push(`${k.startsWith("label") || k === "margin" ? k : `clip.${k}`}: ${m}`);
+    if (!bad.length && plain && (data.labelHeight ?? data.labelWidth ?? data.margin ?? data.clip) !== undefined) size = asked;
   }
   if (!Array.isArray(list)) return { labels: [], errors: [...errors, "labels: must be a list"] };
   const labels = list.map((l, i) => { const spec = typeof l === "string" && l.trim() ? fromText(l) : l; for (const [k, m] of check(spec)) errors.push(`labels[${i}]${k && `.${k}`}: ${m}`); return spec; });
   return { labels, size, errors };
 }
 // ---------- a link with a list: #list=M3x12%0AM4+nut&width=78&sort=-length&view=list. Everything behind the list may be left out
-const SETTING = /(?:&(?:width|height|clip|sort|view)=[^&]*)+$/;
+const SETTING = /(?:&(?:width|height|margin|clip|sort|view)=[^&]*)+$/;
 export function writeLink(labels, size, { sort, view } = {}) {
-  const text = writeList(labels, size), clip = Object.keys(CLIP).map((k) => size.clip[k]), set = [["width", size.width], ...(size.height === 11 ? [] : [["height", size.height]]), ...(usualClip(size.clip) ? [] : [["clip", clip.join()]]), ...(sort ? [["sort", sort]] : []), ...(view ? [["view", view]] : [])];
+  const text = writeList(labels, size), clip = Object.keys(CLIP).map((k) => size.clip[k]), set = [["width", size.width], ...(size.height === 11 ? [] : [["height", size.height]]), ...(size.margin ? [["margin", size.margin]] : []), ...(usualClip(size.clip) ? [] : [["clip", clip.join()]]), ...(sort ? [["sort", sort]] : []), ...(view ? [["view", view]] : [])];
   return encodeURIComponent(text).replace(/%20/g, "+").replace(/%2C/g, ",") + set.map(([k, v]) => `&${k}=${v}`).join("");
 }
 /** { text, set }: set.size, set.sort (null = not sorted) and set.view, only what the link says. A wrong setting is left out. A link that gives a width comes with all of its settings: without sort it is not sorted. */
 export function readLink(hash) {
   const tail = hash.match(SETTING)?.[0] ?? "", get = new URLSearchParams(tail), set = {}; let text = ""; try { text = decodeURIComponent(hash.slice(0, hash.length - tail.length).replace(/\+/g, " ")); } catch { /* cut or broken */ }
-  if (get.has("width") || get.has("height") || get.has("clip")) {
-    const u = usualSize(), n = (get.get("clip") ?? "").split(",").map(Number), size = { height: +(get.get("height") ?? u.height), width: +(get.get("width") ?? u.width), clip: get.has("clip") ? Object.fromEntries(Object.keys(CLIP).map((k, i) => [k, n[i]])) : u.clip }; if (!checkSize(size).length) set.size = size;
+  if (get.has("width") || get.has("height") || get.has("margin") || get.has("clip")) {
+    const u = usualSize(), n = (get.get("clip") ?? "").split(",").map(Number), size = { height: +(get.get("height") ?? u.height), width: +(get.get("width") ?? u.width), clip: get.has("clip") ? Object.fromEntries(Object.keys(CLIP).map((k, i) => [k, n[i]])) : u.clip, ...(get.has("margin") ? { margin: +get.get("margin") } : {}) }; if (!checkSize(size).length) set.size = size;
     if (!get.has("sort")) set.sort = null;
   }
   const sort = get.get("sort"), view = get.get("view"); if (sort !== null && Object.hasOwn(ORDERS, sort.replace(/^-/, ""))) set.sort = sort; if (["grid", "list"].includes(view)) set.view = view; return { text, set };
@@ -367,7 +370,7 @@ export function readLink(hash) {
 
 const entry = (l) => `{ ${Object.entries(l).map(([k, v]) => `"${k}": ${JSON.stringify(v)}`).join(", ")} }`;
 /** Width and clip are written only where they are not the usual ones. */
-export const writeJson = (labels, { height, width, clip } = usualSize()) => `{\n  "labelHeight": ${height},${width === LABEL.width ? "" : `\n  "labelWidth": ${width},`}${usualClip(clip) ? "" : `\n  "clip": ${entry(clip)},`}\n  "labels": [${labels.map((l) => `\n    ${entry(l)}`).join(",")}\n  ]\n}`;
+export const writeJson = (labels, { height, width, clip, margin } = usualSize()) => `{\n  "labelHeight": ${height},${width === LABEL.width ? "" : `\n  "labelWidth": ${width},`}${margin ? `\n  "margin": ${margin},` : ""}${usualClip(clip) ? "" : `\n  "clip": ${entry(clip)},`}\n  "labels": [${labels.map((l) => `\n    ${entry(l)}`).join(",")}\n  ]\n}`;
 
 /** The same rules as check(), as text for an agent. */
 export function agentGuide() { return ["Write JSON for a page that makes labels for screws, nails, nuts and washers, drawn at real size.", "Answer with JSON only:", ...format()].join("\n"); }
@@ -390,7 +393,7 @@ ${link("M3x12 button; M4x16, 20 countersunk; M4 nut; 4x40 wood; Spare parts")}
 
 ${link("M3x12 button; 4x40 wood pozidriv; M4 nut; Zip ties")}&width=78&sort=type&view=list
 
-- Settings behind the list, each may be left out: width and height of the labels in mm, sort (${Object.keys(ORDERS).join(", ")}, with - in front of it for the other way round), view (grid or list). The person can change them.
+- Settings behind the list, each may be left out: width, height and margin of the labels in mm, sort (${Object.keys(ORDERS).join(", ")}, with - in front of it for the other way round), view (grid or list). The person can change them.
 - The list may be JSON as well, see below.
 
 - The list of the link takes the place of the list that the person had on the page. Undo brings it back.
@@ -428,6 +431,9 @@ This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from
     M4 nut
     M5 washer
     Spare parts                 anything else is written as it is
+    Kitchen salt | fine         a | starts a new line, 3 lines at most
+    Router [letters 4]          capitals of 4 mm, for paper and tape
+    M3x12 [copies 4]            four times in the file
 
 - Heads: cap (socket head, used when no head is named), button, pan, countersunk, cheese, hex. Threads M1 to M10.
 - Tool holes by name: torx, phillips, pozidriv, slot, square, combo, security hex, security torx, tri-wing, triangle, pentalobe, snake eye. By eye are the sizes of the last four, of Phillips below M1.6 and of Torx up to M1.6.
@@ -435,7 +441,7 @@ This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from
 - Another tool than the usual one: M3x8 pan torx T8, M4x10 pan square #1, M2x4 pan pentalobe P2, M3x8 pan triangle TA20. For hex: M3x8 pan hex socket [driveWidth 1.5]. A tool that does not fit the head gives only text. The number of a PH or PZ tool changes nothing: it fits holes of several widths.
 - A part that is not known here, such as a carriage bolt, an M12 or #8 screw, a threaded insert or a lock nut, becomes a label with only its text. Tell the person. If they can measure it, give its sizes in JSON.
 - What words cannot say stands in brackets, with the keys of the JSON: M3x20 button [side lines], screw [length 14, shank 3.5, headWidth 7, headHeight 2.5, head pan, text "Hinge"]. The page writes such lines itself.
-- A number of pieces is not needed: one entry is one label.
+- How many screws there are says nothing about the labels: one entry is one label. For the same label several times: [copies 4].
 - For bins wider than one unit: &width=78 in the link, or M3x12 [labelWidth 78] for one label.
 
 ## The list as JSON
@@ -451,7 +457,7 @@ ${format().join("\n")}
 }
 function format() {
   const lines = [writeJson([...EXAMPLE, { type: "screw", use: "wood", diameter: 4, length: 30, drive: "torx" }, { type: "nail", diameter: 2.5, length: 25, head: "flat", side: "length" }, { type: "nut", thread: "M4" }, { type: "screw", length: 16, head: "pan", shank: 3.5, headWidth: 7, headHeight: 2.6, drive: "torx", driveWidth: 3.35, text: "Hinge" }, { type: "text", text: "Spare parts" }]), "",
-    `labelHeight: 11 for bins made for Cullenect labels, 9, 15 or 18 for tape of 12, 18 or 24 mm in a label maker, ${HEIGHT.min} to ${HEIGHT.max} for others. labelWidth: 36 for a Gridfinity bin of 1 unit, 42 x units - 6 for others (15 for half a unit, 57 for 1.5 units, 78, 99, 120, 141, 162), ${WIDTH.min} to ${WIDTH.max}. Both are for the whole list; a label for another bin can have its own labelWidth and labelHeight. Leave both out to keep the size chosen on the page. If only one is given, the other is 11 or 36. clip: the edge that holds in the bin, leave it out unless the bins are not made for Cullenect labels. Its keys: ${Object.entries(CLIP_KEYS).map(([k, r]) => `${k} (${r.about}, ${r.min} to ${r.max}, usual ${CLIP[k]})`).join(", ")}. One entry in labels per label. All sizes are numbers in mm.`, "A text such as \"M3x20\", \"M3x20 button\", \"M3x20 pan torx\", \"4x40 wood\", \"3.5x35 drywall\", \"2.5x50 nail\", \"2x40 lost head nail\", \"M4 nut\" or \"M5 washer\" may stand for an object. cross is Phillips, pozi Pozidriv, combo a cross and a slot in one, square Robertson. hexpin and torxpin have a pin in the middle, against theft.",
+    `labelHeight: 11 for bins made for Cullenect labels, 9, 15 or 18 for tape of 12, 18 or 24 mm in a label maker, ${HEIGHT.min} to ${HEIGHT.max} for others. labelWidth: 36 for a Gridfinity bin of 1 unit, 42 x units - 6 for others (15 for half a unit, 57 for 1.5 units, 78, 99, 120, 141, 162), ${WIDTH.min} to ${WIDTH.max}. Both are for the whole list; a label for another bin can have its own labelWidth and labelHeight. Leave both out to keep the size chosen on the page. If only one is given, the other is 11 or 36. margin: white all round the drawing, ${MARGIN.min} to ${MARGIN.max}, for the whole list. Leave it out for bins: their labels need every bit of room. clip: the edge that holds in the bin, leave it out unless the bins are not made for Cullenect labels. Its keys: ${Object.entries(CLIP_KEYS).map(([k, r]) => `${k} (${r.about}, ${r.min} to ${r.max}, usual ${CLIP[k]})`).join(", ")}. One entry in labels per label. All sizes are numbers in mm.`, "A text such as \"M3x20\", \"M3x20 button\", \"M3x20 pan torx\", \"4x40 wood\", \"3.5x35 drywall\", \"2.5x50 nail\", \"2x40 lost head nail\", \"M4 nut\" or \"M5 washer\" may stand for an object. cross is Phillips, pozi Pozidriv, combo a cross and a slot in one, square Robertson. hexpin and torxpin have a pin in the middle, against theft.",
     "Leave side out unless a certain drawing is asked for: then a part that has no room is drawn as lines, and the page says so.",
     "Give a thread or a diameter for standard parts. Add sizes only for parts that are not standard. Never guess a size: ask for it.", ""];
   const key = (k, r) => `  ${k}: ${r.about}${r.list ? `. One of ${r.list.join(", ")}` : r.max ? `. ${r.min} to ${r.max}` : ""}`, shared = { ...PICTURES, ...TEXT };

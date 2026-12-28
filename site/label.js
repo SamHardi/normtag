@@ -13,6 +13,7 @@ export const WIDTHS = [36, 78, 120, 162]; // 1 to 4 units of Gridfinity
 export const BINS = [15, 36, 57, 78, 99, 120, 141, 162]; // the same with half units, for bins on a grid with half steps
 export const TAPES = { 12: 9, 18: 15, 24: 18 }; // height that label makers print on each tape. Brother P-touch: 18.0 on 24 mm, 15.8 on 18 mm
 export const HEIGHT = { min: 9, max: 30 }, WIDTH = { min: 15, max: 170 };
+export const LETTERS = { min: 2.5, max: 20 }, MARGIN = { min: 0.8, max: 10 }; // height of the capitals, white round the drawing. Below 5 mm letters are for paper and tape only
 const MARGIN_X = 0.8, MARGIN_Y = 0.6, MARGIN_TALL = 0.5, GAP_Y = 0.55, GAP_X = 1.1;
 const GAP_FRONT = 0.8, GAP_TIGHT = 0.5, MARGIN_TIGHT = 0.37; // a long M3: its shank just fits under the front view of its head
 const HEAD_LINE = 0.6; // outline of the head round its black socket, one wide line. 0 = the socket alone. A solid black head reads as a washer
@@ -174,12 +175,28 @@ export const washer = (s, x, y, floor = -99) => [cutBelow(circle(x + s.outer / 2
 
 // ---------- one label
 const mm = (n) => String(Math.round(n * 10) / 10);
+const largest = (height) => TEXT_MAX + Math.max(0, height - 11.15) * 0.55;
 /** Words of any size: as large as the width max and the label allow. x = left edge, left out: in the middle. */
 function large(text, height, max, x) {
   const top = height / 2 - MARGIN_Y, ink = write(text, 1, 0, 0).flat(2).map((p) => p[1]); if (!ink.length) return [];
-  const cap = Math.max(TEXT, Math.min(TEXT_MAX + Math.max(0, height - 11.15) * 0.55, (TEXT * max) / textWidth(text, TEXT), (2 * top) / (Math.max(...ink) - Math.min(...ink)))); // the last one: a low label
+  const cap = Math.max(TEXT, Math.min(largest(height), (TEXT * max) / textWidth(text, TEXT), (2 * top) / (Math.max(...ink) - Math.min(...ink)))); // the last one: a low label
   const words = write(text, cap, x ?? -textWidth(text, cap) / 2, -cap / 2), ys = words.flat(2).map((p) => p[1]), off = Math.min(0, top - Math.max(...ys)) || Math.max(0, -top - Math.min(...ys)); // accents and tails stay on the label
   return off ? words.map((rings) => rings.map((r) => r.map(([a, b]) => [a, b + off]))) : words;
+}
+/** Level lines, one below the other, in the middle. wish = height of the capitals that was asked for. The most room between them comes last: letters first. */
+function stack(lines, height, max, wish) {
+  const top = height / 2 - MARGIN_Y, ink = lines.map((t) => bounds(write(t, 1, 0, 0))), step = Math.max(1 + LEAD, ...ink.slice(1).map((b, i) => b[3] - ink[i][1] + LEAD)), over = ink[0][3] - ink.at(-1)[1], n = lines.length - 1;
+  const flat = (2 * top) / (over + n * step), cap = Math.min(wish ?? largest(height), n ? flat : Math.max(flat, Math.min(TEXT, wish ?? TEXT)), ...lines.map((t) => max / textWidth(t, 1))), gap = n && Math.min(Math.max(step, 1.45), ((2 * top) / cap - over) / n), foot = Math.max(-top / cap - ink.at(-1)[1] + n * gap, Math.min(top / cap - ink[0][3], (n * gap - 1) / 2)); // the capitals in the middle, accents and tails on the label
+  return { cap, words: (left) => lines.flatMap((t, i) => write(t, cap, left ? -max / 2 : -textWidth(t, cap) / 2, (foot - i * gap) * cap)) };
+}
+const LEAD = 0.12, LINES = 3; // white between two lines, for capitals of 1
+/** The ways to part a text at its spaces into n lines. */
+const splits = (words, n) => (n === 1 ? [[words.join(" ")]] : words.slice(0, words.length - n + 1).flatMap((_, i) => splits(words.slice(i + 1), n - 1).map((rest) => [words.slice(0, i + 1).join(" "), ...rest])));
+/** Words alone on the label, on the lines that were asked for or on those that give clearly larger letters. */
+function lay(lines, height, max, wish) {
+  if (lines.length > 1) return stack(lines, height, max, wish); let best = stack(lines, height, max, wish); const words = lines[0].split(/ +/); if (words.length > 12) return best;
+  for (let n = 2; n <= Math.min(LINES, words.length); n++) for (const s of splits(words, n)) { const o = stack(s, height, max, wish); if (o.cap > best.cap * (best.lines === n ? 1 + 1e-9 : 1.15)) best = Object.assign(o, { lines: n }); }
+  return best;
 }
 /** "M6 washer" or "M3x16" in two lines, both at the usual size, parted at a space or before the x of a length, where it takes the least width. Only the letters below the first line need to be low: the h of washer stands to the right of it. After a longer first line, M2.5, the second one starts further right for that. null: no room. */
 function twoLines(text, x, max, most) {
@@ -196,14 +213,19 @@ function parted(one, two, x, max, most) {
   return null;
 }
 /** The start of a text that fits. A number stays whole or goes: M10x16 becomes M10, never M10x1. */
-function fitted(text, max) {
-  let t = text; while (t && textWidth(t.trimEnd(), TEXT) > max) t = t.slice(0, -1);
+function fitted(text, max, cap = TEXT) {
+  let t = text; while (t && textWidth(t.trimEnd(), cap) > max) t = t.slice(0, -1);
   for (const m of text.matchAll(/(?:\bM\s?|[x×*]\s?|[#Øø]\s?)?\d+(?:[.,/-]\d+)*/gi)) if (m.index < t.length && t.length < m.index + m[0].length) { t = text.slice(0, m.index); break; }
   return t.trimEnd();
 }
 const NO_DRAWING = "No room for a drawing beside the whole text.";
 /** item comes from spec.js: kind, text, length and s, the sizes. side = auto (shape, or lines where the shape would be cut), shape, outline, lines, length, width or none. front = left out: the whole head, or its tool hole where that has no room, true: the whole head first, so an automatic side view gives way to it, "hole": the tool hole without the edge of the head, false: none. show = "drawing": without words. Text alone comes here as kind text. The picture always comes after the words, never to the left of them. art = side (side view, nut or washer) + front (head from the front) + words. notes: what is not as asked. alone: the tool hole stands without its head. losses: those of the notes that say something is missing, words: short. cut: the picture is not complete. */
-export function drawLabel(item, height, width = LABEL.width) {
+export function drawLabel(item, height, width = LABEL.width, margin = 0) {
+  if (margin > MARGIN_X) { // more white all round: the drawing of a smaller label, in the middle of this one
+    const tenth = (v) => Math.floor(v * 10 + 1e-6) / 10, x = Math.max(MARGIN_X, Math.min(margin, tenth((width - 12) / 2))), y = Math.max(MARGIN_Y, Math.min(margin, tenth((height - 6.6) / 2))); // 6.6: capitals of 5 with tails
+    const o = drawLabel(item, height - 2 * (y - MARGIN_Y), width - 2 * (x - MARGIN_X)), less = y < margin - 1e-6 ? `above and below: it is ${mm(y)} mm there` : x < margin - 1e-6 ? `at the sides: it is ${mm(x)} mm there` : "";
+    return { ...o, height, width, notes: [...(less ? [`No room for a margin of ${mm(margin)} mm ${less}.`] : []), ...o.notes] };
+  }
   if (item.front === true && item.kind === "screw") { // the head was asked for by name
     const { front, ...rest } = item, free = (item.side ?? "auto") === "auto" && item.s.shape !== "none", as = (way) => drawLabel({ ...rest, ...way }, height, width), usual = as({}), drawn = (o) => o.front.length > 0 && !o.alone && !o.losses.some((l) => l.word === "text cut");
     if (item.s.shape === "none" || drawn(usual)) return usual; const gave = "No room for the side view beside the head.";
@@ -212,8 +234,8 @@ export function drawLabel(item, height, width = LABEL.width) {
   }
   const notes = [...(item.notes || [])], W = width / 2 - MARGIN_X, top = height / 2 - MARGIN_Y, floor = -top, tallest = height - 2 * MARGIN_TALL, E = 1e-6, room = 2 * W, s = item.s; const auto = (item.side ?? "auto") === "auto"; let mode = auto ? "shape" : item.side; const v = mode === "length" ? lengthLine : s; // v = what is seen from the side, s = the real part
   if (mode === "outline" && s.shape === "none") mode = "lines"; const shaped = mode === "shape" || mode === "outline", view = (...a) => (mode === "outline" ? headLines(...a) : sideView(...a).map((p) => [p])); // outline takes the same room as the whole shape
-  let text = known(item.text), kind = item.kind, side = [], seen = [], words = [], cut = false, alone = false; const losses = [], lose = (word, note) => { losses.push({ word, note }); notes.push(note); };
-  const lost = [...new Set([...item.text].filter((c) => !GLYPHS[c]))].join(" ");
+  const lines = String(item.text).split("\n").map(known).filter((t) => t.trim()); let text = lines.join(" "), kind = item.kind, side = [], seen = [], words = [], cut = false, alone = false, smaller, high; const losses = [], lose = (word, note) => { losses.push({ word, note }); notes.push(note); };
+  const lost = [...new Set([...item.text].filter((c) => !GLYPHS[c] && c !== "\n"))].join(" ");
   if (lost && item.show !== "drawing") notes.push(`Not in the font, left out: ${lost}`);
   const shorten = (max) => { const full = text; text = fitted(text, max + E); if (text !== full) { cut = true; lose("text cut", `Too long: "${full.slice(text.length).trim()}" is left out.`); } };
   const keyed = kind === "screw" && s.drive !== "none" && s.shape !== "none" && item.front !== false, asked = kind === "screw" && item.front !== false && !(keyed && item.front === "hole"); // asked: the whole head from the front. keyed: there is a tool hole to show, with or without the head
@@ -314,13 +336,18 @@ export function drawLabel(item, height, width = LABEL.width) {
   }
   if (kind === "text") {
     if (item.missing) lose("no drawing", item.missing);
-    const lines = textWidth(text, TEXT) > room + E ? twoLines(text, -W, room, 2 * top) : null, b = lines && bounds(lines);
-    if (!lines && item.short && textWidth(text, TEXT) > room + E && textWidth(item.short, TEXT) <= room + E) { lose("no word", `No room for the word "${text.split(" ")[1]}", so the label says ${item.short}.`); text = item.short; }
-    if (!lines && textWidth(text, TEXT) > room) {
-      const full = text; text = fitted(text, room);
-      cut = true; lose("text cut", `Too long: capitals would be smaller than ${TEXT} mm. "${full.slice(text.length).trim()}" is left out.`);
+    const least = Math.min(TEXT, item.letters ?? TEXT), left = item.align === "left", centred = (w) => { const b = w && bounds(w); return w && w.map((g) => g.map((r) => r.map(([x, y]) => [x - (left ? b[0] + W : (b[0] + b[2]) / 2), y]))); };
+    let o = lines.length ? lay(lines, height, room, item.letters) : null, split = null; const parts = lines.length;
+    if (o && o.cap < least - E) split = lines.length === 2 ? centred(parted(...lines, -W, room, 2 * top)) : lines.length === 1 ? centred(twoLines(text, -W, room, 2 * top)) : null;
+    if (split && lines.length === 2) { const b = bounds(split); if (b[2] - b[0] > 0.8 * textWidth(lines.join(" "), least)) split = null; } // the second line would stand beside the first, only a little lower
+    if (split) { words = split; high = TEXT; } else if (o) {
+      if (o.cap < least - E && Math.floor(o.cap * 10) / 10 >= LETTERS.min) smaller = Math.floor(o.cap * 10) / 10;
+      if (o.cap < least - E && lines.length > 1) { const flat = lay([text], height, room, item.letters); if (flat.cap >= least - E || lines.every((t) => textWidth(t, least) <= room + E)) { lose("one line only", `No room for ${parts} lines: ${parts} lines need a higher label.`); o = flat; } }
+      if (o.cap < least - E && item.short && textWidth(item.short, least) <= room + E) { lose("no word", `No room for the word "${text.split(" ")[1]}", so the label says ${item.short}.`); text = item.short; o = lay([text], height, room, item.letters); }
+      if (o.cap < least - E) { const full = text; text = fitted(text, room, least); cut = true; lose("text cut", `Too long: capitals would be smaller than ${mm(least)} mm. "${full.slice(text.length).trim()}" is left out.`); o = text ? stack([text], height, room, item.letters) : null; }
+      else if (item.letters && o.cap < item.letters - 0.05) lose("smaller letters", `No room for letters of ${mm(item.letters)} mm: they are ${mm(Math.floor(o.cap * 10) / 10)} mm high.`);
+      if (o) { words = o.words(left); high = o.cap; }
     }
-    words = lines ? lines.map((g) => g.map((r) => r.map(([x, y]) => [x - (b[0] + b[2]) / 2, y]))) : large(text, height, room); // both lines in the middle
   }
   if (item.kind === "screw" && auto && !item.beside && losses.some((l) => CUTS.includes(l.word))) { // automatic: the lines show the real length where the full shape would be cut
     const note = "No room for the full shape: length and width only, at real size.", o = drawLabel({ ...item, side: "lines", notes: [...(item.notes || []), note] }, height, width);
@@ -337,13 +364,20 @@ export function drawLabel(item, height, width = LABEL.width) {
   const first = losses.map((l) => l.note), rest = notes.filter((n) => !first.includes(n)), given = rest.splice(0, (item.notes || []).length); // what is missing comes first
   if (losses.some((l) => l.word === "head cut") && losses.some((l) => l.word === "shortened")) { first.splice(0, first.length, `Too long for the label, and the head is too wide: ${mm(item.length)} mm long, the head is ${mm(v.head)} mm wide.`, ...losses.filter((l) => !["head cut", "shortened"].includes(l.word)).map((l) => l.note)); rest.length = 0; for (const l of losses) if (["head cut", "shortened"].includes(l.word)) l.note = first[0]; }
   notes.splice(0, notes.length, ...given, ...first, ...rest);
-  return { ...item, notes, losses, alone, mode, kind, label: text, side, front: seen, words, art: [...side, ...seen, ...words], cut, height, width };
+  return { ...item, notes, losses, alone, mode, kind, label: text, side, front: seen, words, art: [...side, ...seen, ...words], cut, smaller, letters: high, height, width };
 }
 
 /** What shows this part whole when its drawing is not: { lines: true } = as length and width on this label, { width } = on a wider label, one of widths, with the head from the front as well if a label has room for it. */
-export function ways(item, height, width = LABEL.width, widths = WIDTHS) {
-  const asked = (it) => ((it.side ?? "auto") === "auto" ? "shape" : it.side), whole = (it, w) => { const o = drawLabel(it, height, w); return !o.losses.length && o.mode === asked(it); }; const now = drawLabel(item, height, width), faced = (o) => item.front === false || item.front === "hole" || item.s.shape === "none" || (o.front.length > 0 && !o.alone); if (item.kind !== "screw" || (!now.losses.length && now.mode === asked(item) && faced(now))) return {};
-  return { ...(now.mode !== "lines" && ["shape", "outline"].includes(asked(item)) && whole({ ...item, side: "lines" }, width) ? { lines: true } : {}), ...(((w) => (w ? { width: w } : {}))(widths.find((w) => w > width && whole(item, w) && faced(drawLabel(item, height, w))) ?? (now.losses.length || now.mode !== asked(item) ? widths.find((w) => w > width && whole(item, w)) : 0))) };
+export function ways(item, height, width = LABEL.width, widths = WIDTHS, margin = 0) {
+  const asked = (it) => ((it.side ?? "auto") === "auto" ? "shape" : it.side), whole = (it, w) => { const o = drawLabel(it, height, w, margin); return !o.losses.length && o.mode === asked(it); }; const now = drawLabel(item, height, width, margin), faced = (o) => item.front === false || item.front === "hole" || item.s.shape === "none" || (o.front.length > 0 && !o.alone); if (item.kind !== "screw" || (!now.losses.length && now.mode === asked(item) && faced(now))) return {};
+  return { ...(now.mode !== "lines" && ["shape", "outline"].includes(asked(item)) && whole({ ...item, side: "lines" }, width) ? { lines: true } : {}), ...(((w) => (w ? { width: w } : {}))(widths.find((w) => w > width && whole(item, w) && faced(drawLabel(item, height, w, margin))) ?? (now.losses.length || now.mode !== asked(item) ? widths.find((w) => w > width && whole(item, w)) : 0))) };
+}
+
+/** The shortest label that shows all of it as well as a long one does, in whole mm. Nothing if there is none. */
+export function shortest(item, height, margin = 0) {
+  const long = drawLabel(item, height, WIDTH.max, margin), side = Math.max(margin, MARGIN_X), same = (o) => !o.losses.length && o.mode === long.mode && o.kind === long.kind && o.alone === long.alone && o.front.length === long.front.length && o.label === long.label;
+  if (long.kind === "text") { const one = drawLabel({ ...item, align: undefined }, height, WIDTH.max, margin), b = bounds(one.art); return one.losses.some((l) => l.word === "text cut") ? undefined : Math.min(WIDTH.max, Math.max(WIDTH.min, Math.ceil(b[2] - b[0] + 2 * side - 0.01))); }
+  for (let w = WIDTH.min; w < WIDTH.max; w++) if (same(drawLabel(item, height, w, margin))) return w;
 }
 
 // ---------- meshes

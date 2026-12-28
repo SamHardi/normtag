@@ -62,15 +62,17 @@
         <div data-made="tape"><label for="tape" class="name">Tape</label><select id="tape"><option value="9">12 mm, prints 9 mm high</option><option value="15">18 mm, prints 15 mm high</option><option value="18">24 mm, prints 18 mm high</option></select></div>
         <div data-made="tape free"><label for="own-width" class="name" id="own-width-name">Width</label><span class="unit"><input id="own-width" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
         <div data-made="free"><label for="own-height" class="name">Height</label><span class="unit"><input id="own-height" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
+        <div data-made="tape free" id="margin-field"><label for="own-margin" class="name">Margin, all labels</label><span class="unit"><input id="own-margin" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
       </div>
       <p id="size-wrong" class="wrong" role="alert"></p>
       <p id="size-note" class="help"></p>
-      <button type="button" id="size-all" class="quiet to-all" hidden>Apply to all labels</button>
+      <div class="fits"><button type="button" id="fit" class="to-all">Shortest that fits</button><button type="button" id="fit-all" class="to-all">Shortest for each label</button><button type="button" id="size-all" class="quiet to-all" hidden>Apply to all labels</button></div>
     </div>
     </div>
     <div id="intro" class="intro">
       <h2>Labels that show the real screw</h2>
       <p>Every part is drawn at its real size. Found a screw on the floor? Lay it on the label and see where it belongs. Print the labels in 3D for Gridfinity bins, on paper, or with a label maker.</p>
+      <button type="button" id="words-first" class="to-all">Label something else</button>
     </div>
     <div class="show">
       <div class="about"><p id="what"></p><dl id="facts"></dl></div>
@@ -118,7 +120,7 @@
           <fieldset id="lengths" class="lengths" hidden><legend class="hide">Lengths in mm</legend><div id="length-boxes"></div><p id="known" class="help" aria-live="polite"></p></fieldset>
         </div>
         <div data-for="screw nail" class="pick"><span id="head-name" class="name">Head</span><button type="button" id="head" aria-labelledby="head-name head"></button></div>
-        <div class="field" data-for="text"><label for="words" class="name">Text</label><input id="words" type="text" maxlength="60" value="Spare parts" aria-describedby="wrong"></div>
+        <div class="field" data-for="text"><label for="words" class="name">Text, up to 3 lines</label><textarea id="words" class="words" rows="2" maxlength="60" aria-describedby="wrong">Spare parts</textarea></div>
         </div>
 
         <div class="group" role="group" aria-labelledby="tool-group"><h3 id="tool-group">Tool</h3>
@@ -138,6 +140,14 @@
 
         <div id="own-words" class="field"></div>
 
+        <div class="group" id="type-setting" role="group" aria-labelledby="letters-group"><h3 id="letters-group">Letters</h3>
+        <div class="pair">
+          <div class="pick"><span id="letters-name" class="name"><span class="hide">Letters </span>Height</span><button type="button" id="letters" aria-labelledby="letters-name letters"></button></div>
+          <div class="field"><span id="align-name" class="name">Align</span><div class="chips" role="radiogroup" aria-labelledby="align-name"><label><input type="radio" name="align" value="left">Left</label><label><input type="radio" name="align" value="center" checked>Centre</label></div></div>
+        </div>
+        <button type="button" id="letters-all" class="to-all" hidden>Apply to all text labels</button>
+        </div>
+
         <label class="switch" data-for="screw nail nut washer"><span>Custom sizes</span><input type="checkbox" id="custom" role="switch"></label>
         <div id="own" hidden>
           <div id="drawing" class="paper"></div>
@@ -153,7 +163,7 @@
         <div class="copybox"><textarea id="source" aria-label="Your labels, one per line" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="read-count list-help" placeholder="M3x6, 8, 10, 12&#10;M4x16, 20 countersunk&#10;M3, M4 nut&#10;4x40 wood&#10;2.5x50 nail&#10;Spare parts"></textarea><button type="button" id="copy-text" class="icon" aria-label="Copy the list" title="Copy the list"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
         <p id="read-count" class="help" role="status"></p>
         <ul id="read" class="read"></ul>
-        <p id="list-help" class="help">M3x6, 8, 10 makes three labels.</p>
+        <p id="list-help" class="help">M3x6, 8, 10 makes three labels. In a text, | starts a new line. Rows copied from a spreadsheet work too.</p>
         <details id="agents">
           <summary>JSON, for scripts and AI agents</summary>
           <p class="help">Give the guide and your list of parts to an AI agent, then paste its answer above. An agent that can open pages finds it at <a href="llms.txt">llms.txt</a>.</p>
@@ -213,6 +223,7 @@
         <div><span class="name" id="file-name">File</span><select id="file" aria-labelledby="file-name"><option value="3mf">3MF: Bambu Studio, OrcaSlicer</option><option value="stl">STL: other slicers</option></select></div>
         <div><span class="name" id="bed-name">Plate</span><select id="bed" aria-labelledby="bed-name"><option value="180">180 x 180 mm, fits most printers</option><option value="220">220 x 220 mm</option><option value="256">256 x 256 mm, most Bambu Lab</option></select></div>
         <div><span class="name" id="space-name">Space between labels</span><select id="space" aria-labelledby="space-name"><option value="1">1 mm</option><option value="2">2 mm</option><option value="3">3 mm, usual</option><option value="5">5 mm</option><option value="10">10 mm</option></select></div>
+        <p id="small-note" class="note" hidden></p>
         <label class="switch"><span>Firmer hold<small>Labels of 11 mm become 11.15 mm high. For labels that sit loose.</small></span><input type="checkbox" id="firm" role="switch"></label>
         <details id="clip">
           <summary>Clip on the back <b id="clip-now"></b></summary>
@@ -244,6 +255,7 @@
       <div class="export-bar"><label><input type="checkbox" id="export-all">All labels</label>
         <div id="export-sorting" class="sorting"><button type="button" id="export-sort" class="quiet" aria-haspopup="menu" aria-expanded="false" aria-controls="export-orders"><svg aria-hidden="true"><use href="#i-sort"/></svg><span id="export-sort-now">Sort</span><svg class="way" aria-hidden="true"><use href="#i-up"/></svg></button><div id="export-orders" class="orders" role="menu" aria-label="Sort" hidden></div></div></div>
       <table>
+      <thead><tr><th colspan="4"><span class="hide">Label</span></th><th class="copies">Copies</th></tr></thead>
       <tbody id="export-rows"></tbody>
     </table></div>
   </div>
@@ -266,7 +278,7 @@
     <h3>On paper</h3>
     <p>Print the PDF at 100 %, not "fit to page": only then are the parts at real size. Measure the line at the foot of the page, it must be 50 mm long. Then cut along the grey lines.</p>
     <h3>With a label maker</h3>
-    <p>Open the pictures in the program of your label maker and print them at their own size. Tape of 12 mm prints only about 9 mm of its height: choose "Label maker" above the preview, then your tape.</p>
+    <p>Open the pictures in the program of your label maker and print them at their own size. Tape of 12 mm prints only about 9 mm of its height: choose "Label maker" above the preview, then your tape. "Shortest that fits" saves tape.</p>
   </div>
   <div>
     <h2>Read a label</h2>

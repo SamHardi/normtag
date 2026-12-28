@@ -35,6 +35,9 @@ Choose screws, nails, nuts and washers, or give your own sizes, and print the la
 - "Select" ticks several labels, Shift + click takes all between two: set their width, copy, export or remove them together.
 - "Share" copies a link that opens the page with this list, in the same size, order and view, or the list as text.
 - Undo and Redo for every change, also for "Clear all". What was just done is said, with an Undo beside it. The list is kept in the browser.
+- Labels for anything else: a text of up to three lines, the height of its letters (automatic, or the same for all), at the left or in the middle. `https://samhardi.github.io/normtag/#text` opens the page there. Letters below 5 mm are for paper and tape: a 0.4 mm nozzle does not print them cleanly, the export says so.
+- Margin round every label, 0.8 to 10 mm. "Shortest that fits" makes a label as short as what is on it, for one or for all: it saves tape.
+- Copies: how often each label is printed, in the export window. A label maker asks for that in its own program.
 - The front view is always to the right of the text. Where the whole head has no room, the tool hole is drawn alone, still at its real size. If even that does not fit, the page says so: use lines for the side view, or a higher label. The whole head can be asked for by name ("front": true): then an automatic side view gives way to it.
 - A part that would be cut under the text is drawn beside it when it fits there whole. With the automatic side view, a screw that would still be cut is drawn as lines, length and width at real size, when these fit whole. What does not fit either way is cut at a zigzag edge and reported on the page, with a way out: draw it as lines, or use wider labels. Pointed parts are broken in the middle, so the tip stays.
 
@@ -65,7 +68,7 @@ Then open http://localhost:8137.
 }
 ```
 
-A thread, or a diameter for nails, wood and drywall screws, sets every size from the standard. A size that is given replaces it. Wrong entries are named one by one, such as `labels[2].head: must be one of cap, button, pan, countersunk, cheese, hex, round, bugle, none`. The button "Copy the guide" copies all keys and limits as text. They live in `KEYS` in `site/spec.js`. `labelWidth` and `clip` are optional: `"labelWidth": 78, "clip": { "thickness": 1.2, "grooveDepth": 0.2, "grooveHeight": 0.6, "grooveFromBack": 0.2 }`. They are for the whole list. A label can have its own `labelWidth` and `labelHeight`. `side` is `shape`, `outline`, `lines`, `length`, `width` or `none`; `front` is `true`, `"hole"` or `false`.
+A thread, or a diameter for nails, wood and drywall screws, sets every size from the standard. A size that is given replaces it. Wrong entries are named one by one, such as `labels[2].head: must be one of cap, button, pan, countersunk, cheese, hex, round, bugle, none`. The button "Copy the guide" copies all keys and limits as text. They live in `KEYS` in `site/spec.js`. `labelWidth`, `margin` and `clip` are optional: `"labelWidth": 78, "clip": { "thickness": 1.2, "grooveDepth": 0.2, "grooveHeight": 0.6, "grooveFromBack": 0.2 }`. They are for the whole list. A label can have its own `labelWidth` and `labelHeight`. `side` is `shape`, `outline`, `lines`, `length`, `width` or `none`; `front` is `true`, `"hole"` or `false`.
 
 ## For AI agents and scripts
 
@@ -94,6 +97,7 @@ A link can carry a list: `https://samhardi.github.io/normtag/#list=` followed by
 `node --test tests/*.test.mjs` needs only Node. The other checks need Python with trimesh, manifold3d, shapely and lxml:
 
 - `tests/page.js`, pasted in the console of a local copy, uses the page as a visitor does, from an empty list
+- `tests/contrast.js`, pasted the same way, opens every menu, panel and window and names each text that is too faint to read (WCAG 2.2: 4.5 to 1)
 - `tests/make.mjs OUT "list or JSON" 11` writes the same files as the page
 - `tests/check_mesh.py [78x1.6] FILE.3mf` checks the meshes with a second program, width x thickness if they are not 36 x 1.2
 - `tests/slice_x2d.py` and `tests/toolpaths.py` wrap a plate in printer settings for a test slice and look at the first layer
