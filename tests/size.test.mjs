@@ -42,3 +42,9 @@ test("labels of several sizes share the plates and never touch", () => {
   }
   assert.equal(arrange([...Array(8).fill({ width: 162, height: 11 }), ...Array(8).fill({ width: 36, height: 11 })]).length, 1);
 });
+test("the space between labels is kept on the plate, and no plate grows", () => {
+  for (const gap of [1, 2, 3, 5, 10]) for (const width of [15, 36, 78, 170]) {
+    const plates = arrange(Array.from({ length: 60 }, (_, id) => ({ id, width, height: id % 2 ? 11 : 9 })), gap); assert.equal(plates.flat().length, 60);
+    for (const p of plates) p.forEach(({ label: l, at }, k) => { assert.ok(Math.abs(at[0]) + l.width / 2 <= 85 + 1e-6 && Math.abs(at[1]) + l.height / 2 <= 85 + 1e-6); for (const o of p.slice(k + 1)) assert.ok(Math.abs(o.at[0] - at[0]) >= width + gap - 1e-6 || Math.abs(o.at[1] - at[1]) >= (l.height + o.label.height) / 2 + gap - 1e-6); });
+  }
+});

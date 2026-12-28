@@ -26,6 +26,8 @@
   <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 5h7v5.5H4zm9 0h7v5.5h-7zm-9 8.5h7V19H4zm9 0h7V19h-7z"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="m12 4.6 6.6 6.6-1.6 1.6-3.9-3.9v10.5h-2.2V8.9L7 12.8l-1.6-1.6z"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="m12 15.6-6.6-6.6L7 7.4l5 5 5-5L18.6 9z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m8.400 12 6.6-6.6L16.600 7l-5 5 5 5-1.600 1.600z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M15.600 12 9 5.400 7.400 7l5 5-5 5L9 18.600z"/></symbol>
   <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 5.5h16v2.2H4zm0 5.4h11v2.2H4zm0 5.4h6v2.2H4z"/></symbol>
   <symbol id="i-rows" viewBox="0 0 24 24"><path d="M4 5.5h16v2.2H4zm0 5.4h16v2.2H4zm0 5.4h16v2.2H4z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9.5 4 4 9.2l5.5 5.2v-4H15a3.8 3.8 0 0 1 0 7.6H8v2h7a5.8 5.8 0 0 0 0-11.6H9.5z"/></symbol>
@@ -206,6 +208,7 @@
       <div data-use="3d">
         <p class="help">For bins with a slot for <a href="https://github.com/CullenJWebb/Cullenect-Labels">Cullenect</a> labels, and a printer that prints two colours.</p>
         <div><span class="name" id="file-name">File</span><select id="file" aria-labelledby="file-name"><option value="3mf">3MF: Bambu Studio, OrcaSlicer</option><option value="stl">STL: other slicers</option></select></div>
+        <div><span class="name" id="space-name">Space between labels</span><select id="space" aria-labelledby="space-name"><option value="1">1 mm</option><option value="2">2 mm</option><option value="3">3 mm, usual</option><option value="5">5 mm</option><option value="10">10 mm</option></select></div>
         <label class="switch"><span>Firmer hold<small>Labels of 11 mm become 11.15 mm high. For labels that sit loose.</small></span><input type="checkbox" id="firm" role="switch"></label>
         <details id="clip">
           <summary>Clip on the back <b id="clip-now"></b></summary>
@@ -218,8 +221,9 @@
         </details>
       </div>
       <div data-use="paper" hidden>
-        <p class="help">A PDF with the labels edge to edge and lines to cut along. Print it at 100 %, not "fit to page".</p>
+        <p class="help">A PDF with lines to cut along. Print it at 100 %, not "fit to page".</p>
         <div><span class="name" id="page-name">Page</span><select id="page" aria-labelledby="page-name"><option value="A4">A4</option><option value="Letter">Letter</option></select></div>
+        <div><span class="name" id="gap-name">Space between labels</span><select id="gap" aria-labelledby="gap-name"><option value="0">0 mm, shared cuts</option><option value="1">1 mm</option><option value="2">2 mm</option><option value="3">3 mm</option><option value="5">5 mm</option><option value="10">10 mm</option></select></div>
       </div>
       <div data-use="tape" hidden>
         <p class="help">A black and white picture (PNG) of each label. Open it in the program of your label maker and print it at its own size.</p>
@@ -227,8 +231,15 @@
         <div id="tape-note" class="note" hidden><p>Tape of 12 mm prints only about 9 mm of its height. <span id="tape-high"></span></p><button type="button" id="tape-fit" class="link">Make all my labels 9 mm high</button></div>
       </div>
     </div>
-    <div class="export-list" tabindex="-1"><table>
-      <thead><tr><th><input type="checkbox" id="export-all"></th><th colspan="2"><label for="export-all">All labels</label></th><th>Size</th></tr></thead>
+    <section id="leaf" class="leaf" aria-label="Preview">
+      <div id="leaf-view"></div>
+      <div class="leaf-turn"><button type="button" id="leaf-back" class="icon" aria-label="Previous" title="Previous"><svg aria-hidden="true"><use href="#i-back"/></svg></button><p id="leaf-now"></p><button type="button" id="leaf-next" class="icon" aria-label="Next" title="Next"><svg aria-hidden="true"><use href="#i-next"/></svg></button></div>
+      <p id="leaf-note" class="help">Seen from the front. On the plate the writing lies face down.</p>
+    </section>
+    <div class="export-list" tabindex="-1">
+      <div class="export-bar"><label><input type="checkbox" id="export-all">All labels</label>
+        <div id="export-sorting" class="sorting"><button type="button" id="export-sort" class="quiet" aria-haspopup="menu" aria-expanded="false" aria-controls="export-orders"><svg aria-hidden="true"><use href="#i-sort"/></svg><span id="export-sort-now">Sort</span><svg class="way" aria-hidden="true"><use href="#i-up"/></svg></button><div id="export-orders" class="orders" role="menu" aria-label="Sort" hidden></div></div></div>
+      <table>
       <tbody id="export-rows"></tbody>
     </table></div>
   </div>

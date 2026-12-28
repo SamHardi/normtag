@@ -3,10 +3,10 @@ import test from "node:test"; import assert from "node:assert/strict"; import { 
 import { PAGES, dots, makePdf, makePng, png, plainName, sheets } from "../site/paper.js"; import { drawLabel } from "../site/label.js"; import { near, parseItem } from "./help.mjs";
 const label = (t, h = 11, w = 36) => drawLabel(parseItem(t), h, w), bytes = async (b) => Buffer.from(await b.arrayBuffer());
 test("sheets: every label once, inside the page, none on another", () => {
-  for (const page of Object.keys(PAGES)) for (const n of [1, 5, 130, 300]) {
-    const all = Array.from({ length: n }, (_, i) => ({ i, width: [36, 36, 78, 170, 15][n === 130 ? 0 : i % 5], height: [11, 9, 30][n === 130 ? 0 : i % 3] })), out = sheets(all, page), [w, h] = PAGES[page];
-    assert.deepEqual(out.flat().map((x) => x.label.i).sort((a, b) => a - b), all.map((l) => l.i)); if (n === 130) assert.equal(out.length, 2);
-    for (const list of out) list.forEach(({ label: l, at }, k) => { assert.ok(at[0] - l.width / 2 >= 10 - 1e-6 && at[0] + l.width / 2 <= w - 10 + 1e-6 && at[1] + l.height / 2 <= h - 10 + 1e-6 && at[1] - l.height / 2 >= 20 - 1e-6); for (const o of list.slice(k + 1)) assert.ok(Math.abs(o.at[0] - at[0]) >= (l.width + o.label.width) / 2 - 1e-6 || Math.abs(o.at[1] - at[1]) >= (l.height + o.label.height) / 2 - 1e-6); });
+  for (const page of Object.keys(PAGES)) for (const n of [1, 5, 130, 300]) for (const gap of [0, 1, 10]) {
+    const all = Array.from({ length: n }, (_, i) => ({ i, width: [36, 36, 78, 170, 15][n === 130 ? 0 : i % 5], height: [11, 9, 30][n === 130 ? 0 : i % 3] })), out = sheets(all, page, gap), [w, h] = PAGES[page];
+    assert.deepEqual(out.flat().map((x) => x.label.i).sort((a, b) => a - b), all.map((l) => l.i)); if (n === 130 && !gap) assert.equal(out.length, 2);
+    for (const list of out) list.forEach(({ label: l, at }, k) => { assert.ok(at[0] - l.width / 2 >= 10 - 1e-6 && at[0] + l.width / 2 <= w - 10 + 1e-6 && at[1] + l.height / 2 <= h - 10 + 1e-6 && at[1] - l.height / 2 >= 20 - 1e-6); for (const o of list.slice(k + 1)) assert.ok(Math.abs(o.at[0] - at[0]) >= (l.width + o.label.width) / 2 + gap - 1e-6 || Math.abs(o.at[1] - at[1]) >= (l.height + o.label.height) / 2 + gap - 1e-6); });
   }
 });
 test("PDF: the places of its objects are right, the page and the drawing are at real size", async () => {

@@ -24,7 +24,7 @@ export async function zip(files) {
 }
 
 /** More labels than one plate holds: one file for each plate, together in a zip. */
-export const byPlate = (labels) => arrange(labels).map((p) => p.map((x) => x.label));
+export const byPlate = (labels, gap) => arrange(labels, gap).map((p) => p.map((x) => x.label));
 /** One plate after the other, with a pause between them: the page stays alive. */
 async function each(plates, files) {
   const all = {}; for (const [i, l] of plates.entries()) { await new Promise((next) => setTimeout(next)); for (const [name, data] of await files(l, i + 1)) all[name] = data; } return all;
@@ -38,11 +38,11 @@ const BED = 128; // middle of the plate. Slicers move the labels to the middle o
 /** One object per label, made of two parts: label = filament 1, writing = filament 2.
  *  The part list in model_settings.config is how Bambu Studio and OrcaSlicer store that. No colours on purpose: with colours in a file
  *  that is not its own, Bambu Studio asks to match them and drops the filament numbers. */
-export async function make3mf(all) {
-  const plates = byPlate(all); if (plates.length > 1) return zip(await each(plates, async (l, n) => [[`plate-${n}.3mf`, await make3mf(l)]]));
+export async function make3mf(all, gap) {
+  const plates = byPlate(all, gap); if (plates.length > 1) return zip(await each(plates, async (l, n) => [[`plate-${n}.3mf`, await make3mf(l, gap)]]));
   const objects = [], items = [], config = [], plate = [];
   const mesh = (id, m, name) => `<object id="${id}" type="model" name="${esc(name)}"><mesh><vertices>${m.v.map((p) => `<vertex x="${p[0]}" y="${p[1]}" z="${p[2]}"/>`).join("")}</vertices><triangles>${m.t.map((t) => `<triangle v1="${t[0]}" v2="${t[1]}" v3="${t[2]}"/>`).join("")}</triangles></mesh></object>`;
-  arrange(all)[0].forEach(({ label: l, at }, i) => {
+  arrange(all, gap)[0].forEach(({ label: l, at }, i) => {
     const m = labelMeshes(l), id = 1 + 3 * i, name = l.label || "blank", two = m.inlay.t.length > 0, parts = [[id, "label", 1], ...(two ? [[id + 1, "writing", 2]] : [])];
     objects.push(mesh(id, m.body, "label") + (two ? mesh(id + 1, m.inlay, "writing") : ""), `<object id="${id + 2}" type="model" name="${esc(name)}"><components>${parts.map((p) => `<component objectid="${p[0]}"/>`).join("")}</components></object>`);
     items.push(`<item objectid="${id + 2}" transform="1 0 0 0 1 0 0 0 1 ${BED + at[0]} ${BED + at[1]} 0"/>`);
@@ -68,11 +68,11 @@ function stl(meshes) {
   }
   return new Uint8Array(b);
 }
-export async function makeStl(list) {
-  const plates = byPlate(list); if (plates.length > 1) return zip(await each(plates, (l, n) => Object.entries(stlFiles(l)).map(([name, bytes]) => [`plate-${n}/${name}`, bytes])));
-  return zip(stlFiles(list));
+export async function makeStl(list, gap) {
+  const plates = byPlate(list, gap); if (plates.length > 1) return zip(await each(plates, (l, n) => Object.entries(stlFiles(l, gap)).map(([name, bytes]) => [`plate-${n}/${name}`, bytes])));
+  return zip(stlFiles(list, gap));
 }
-function stlFiles(labels) {
-  const all = arrange(labels)[0].map(({ label, at }) => ({ ...labelMeshes(label), at }));
+function stlFiles(labels, gap) {
+  const all = arrange(labels, gap)[0].map(({ label, at }) => ({ ...labelMeshes(label), at }));
   return { "labels.stl": stl(all.map((a) => ({ m: a.body, at: a.at }))), "writing.stl": stl(all.map((a) => ({ m: a.inlay, at: a.at }))) };
 }

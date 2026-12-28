@@ -10,8 +10,8 @@ import {
   LABEL, CLIP, HEIGHT, WIDTH, WIDTHS,
 } from "./label.js";
 import { make3mf, makeStl } from "./files.js";
-import { PAGES, sheets, makePdf, makePng, plainName } from "./paper.js";
-import { el, icon, picture, ruler, measures, sheet, little, drawing, clipDrawing, LETTER } from "./draw.js";
+import { PAGES, RULE, sheets, makePdf, makePng, plainName } from "./paper.js";
+import { el, icon, picture, printout, ruler, measures, sheet, little, drawing, clipDrawing, LETTER } from "./draw.js";
 import { showTables, showTools } from "./tables.js";
 
 const $ = (id) => document.getElementById(id), STORE = "fastener-labels"; // the first name of this page: another key would lose the lists that people have
@@ -119,7 +119,7 @@ function acts(button, all = {}, keys) {
 /** The keys of a menu: arrows, Home and End move, Escape and Tab close it. */
 function menuKeys(e, box, close) {
   const all = [...box.children], i = all.indexOf(document.activeElement), to = { ArrowDown: (i + 1) % all.length, ArrowUp: (i - 1 + all.length) % all.length, Home: 0, End: all.length - 1 }[e.key];
-  if (to !== undefined) { e.preventDefault(); all[to].focus(); } else if (e.key === "Escape" || e.key === "Tab") { if (e.key === "Escape") e.stopPropagation(); close(); }
+  if (to !== undefined) { e.preventDefault(); all[to].focus(); } else if (e.key === "Escape" || e.key === "Tab") { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); } close(); }
 }
 /** A button with a menu under it. run gets the button that was pressed. */
 function dropdown(button, box, run) {
@@ -223,7 +223,8 @@ $("find-clear").addEventListener("click", () => { unsift(); $("find").focus(); }
 
 function orders(on) { $("orders").hidden = !on; $("sort").setAttribute("aria-expanded", on); }
 const act = (b) => b.addEventListener("click", () => sort(b.dataset.by)), way = () => { const svg = icon("up"); svg.classList.add("way"); return svg; };
-$("orders").append(...[...Object.entries(ORDERS), ["", ""]].map(([k, name]) => { const b = el("button", { type: "button", role: "menuitemradio", tabindex: "-1", "data-by": k }, name ? `By ${name}` : "Not sorted", ...(k ? [way()] : [])); act(b); return b; }));
+const orderItems = (run) => [...Object.entries(ORDERS), ["", ""]].map(([k, name]) => { const b = el("button", { type: "button", role: "menuitemradio", tabindex: "-1", "data-by": k }, name ? `By ${name}` : "Not sorted", ...(k ? [way()] : [])); run?.(b); return b; });
+$("orders").append(...orderItems(act)); $("export-orders").append(...orderItems());
 /** by = what to sort by. The same again turns the order round. */
 function sort(by) {
   const next = !by ? null : by !== sortedBy() || order[0] === "-" ? by : `-${by}`, was = changed(); if (!$("orders").hidden) { orders(false); $("sort").focus({ preventScroll: true }); } if (next === order) return;
@@ -232,8 +233,9 @@ function sort(by) {
 const WAYS = { type: ["from screws to text", "from text to screws"], diameter: ["from small to large", "from large to small"], length: ["from short to long", "from long to short"] };
 /** Shows the order in the menu and at the top of the columns. */
 function showOrder() {
-  const by = sortedBy(), down = order?.[0] === "-"; $("sort-now").replaceChildren("Sort", ...(by ? [el("span", {}, ": "), el("b", {}, ORDERS[by])] : [])); $("sorting").classList.toggle("by", !!by); $("sorting").classList.toggle("down", down); $("heads").classList.toggle("down", down); $("sort").classList.toggle("on", !!by);
-  for (const b of $("orders").children) b.setAttribute("aria-checked", b.dataset.by === by);
+  const by = sortedBy(), down = order?.[0] === "-"; $("heads").classList.toggle("down", down);
+  for (const at of ["", "export-"]) { $(`${at}sort-now`).replaceChildren("Sort", ...(by ? [el("span", {}, ": "), el("b", {}, ORDERS[by])] : [])); $(`${at}sorting`).classList.toggle("by", !!by); $(`${at}sorting`).classList.toggle("down", down); $(`${at}sort`).classList.toggle("on", !!by); }
+  for (const b of document.querySelectorAll(".orders [data-by]")) b.setAttribute("aria-checked", b.dataset.by === by);
   for (const b of $("heads").querySelectorAll("button")) { const on = b.dataset.by === by; b.classList.toggle("on", on); b.setAttribute("aria-label", `Sort by ${ORDERS[b.dataset.by]}${on ? `. Now ${WAYS[by][+down]}` : ""}`); }
 }
 /** The list as a table reads down, then goes on in the next column. Every column has its own head. 40 and 28 = the margins and the gap in the style. */
@@ -795,20 +797,25 @@ $("clip-reset").addEventListener("click", () => { setSize({ clip: { ...CLIP } })
 
 // ---------- the files
 let making = false;
-let how = { use: "3d", file: "3mf", firm: false, page: /^America/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) && /-(US|CA|MX)\b/i.test(navigator.language) ? "Letter" : "A4", maker: "ptouch" }; // how the labels were printed the last time
+let how = { use: "3d", file: "3mf", firm: false, page: /^America/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) && /-(US|CA|MX)\b/i.test(navigator.language) ? "Letter" : "A4", gap: "0", space: "3", maker: "ptouch" }; // how the labels were printed the last time
 const DPI = { ptouch: 180, ql: 300, manager: 180, writer: 300, niimbot: 203, phomemo: 203, other: 300 }, TAPE = ["ptouch", "manager"]; // these print on tape of 12 mm, and not on its edges
-const HOW = { use: ["3d", "paper", "tape"], file: ["3mf", "stl"], firm: [true, false], page: Object.keys(PAGES), maker: Object.keys(DPI) };
+const HOW = { use: ["3d", "paper", "tape"], file: ["3mf", "stl"], firm: [true, false], page: Object.keys(PAGES), gap: [...$("gap").options].map((o) => o.value), space: [...$("space").options].map((o) => o.value), maker: Object.keys(DPI) };
 try { const kept = JSON.parse(localStorage.getItem(`${STORE}-export`)) ?? {}; for (const [k, list] of Object.entries(HOW)) if (list.includes(kept[k])) how[k] = kept[k]; } catch { /* as it is */ }
 const name = (end) => `normtag-${sample ? "examples" : "labels"}${end}`, some = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** The label as it is printed in 3D: with the firmer hold it is a little higher. */
 const solid = (spec) => { const s = sizeOf(spec, size), l = draw(spec); return how.firm && s.height === 11 ? { ...drawLabel(toItem(spec), 11.15, s.width), clip: size.clip } : l; };
-const plates = (list) => arrange(list.map((l) => { const s = sizeOf(l, size); return how.firm && s.height === 11 ? { ...s, height: 11.15 } : s; })).length;
+/** Where each label lies, page by page or plate by plate: only with the sizes, nothing is drawn yet. */
+function laid(list) {
+  const all = list.map((spec) => { const { width, height } = sizeOf(spec, size); return { spec, width, height: how.use === "3d" && how.firm && height === 11 ? 11.15 : height }; });
+  return how.use === "paper" ? sheets(all, how.page, +how.gap) : how.use === "3d" ? arrange(all, +how.space) : [];
+}
+const plates = (list) => laid(list).length;
 /** For each format: its name on the button, how many parts it has, how it is made, how the file is called and what comes next. */
 const FORMATS = {
-  "3mf": { button: "3MF", parts: (list) => (plates(list) > 1 ? some(plates(list), "plate") : ""), make: (list) => make3mf(list.map(solid)), file: (list) => name(plates(list) > 1 ? `-${plates(list)}-plates.zip` : ".3mf"),
+  "3mf": { button: "3MF", parts: (list) => some(plates(list), "plate"), make: (list) => make3mf(list.map(solid), +how.space), file: (list) => name(plates(list) > 1 ? `-${plates(list)}-plates.zip` : ".3mf"),
     next: (list) => `${plates(list) > 1 ? "Unzip it, then open each plate" : "Open it"} in Bambu Studio or OrcaSlicer. Filament 1 is the label, filament 2 the writing.` },
-  stl: { button: "STL", parts: (list) => (plates(list) > 1 ? some(plates(list), "plate") : ""), make: (list) => makeStl(list.map(solid)), file: (list) => name(plates(list) > 1 ? `-stl-${plates(list)}-plates.zip` : "-stl.zip"), next: () => "Unzip it and load both files together, as one object with two parts." },
-  paper: { button: "PDF", parts: (list) => some(sheets(list.map((l) => sizeOf(l, size)), how.page).length, "page"), make: (list) => makePdf(list.map(draw), how.page), file: () => name(`-${how.page}.pdf`), next: () => 'Print it at 100 %, not "fit to page".' },
+  stl: { button: "STL", parts: (list) => some(plates(list), "plate"), make: (list) => makeStl(list.map(solid), +how.space), file: (list) => name(plates(list) > 1 ? `-stl-${plates(list)}-plates.zip` : "-stl.zip"), next: () => "Unzip it and load both files together, as one object with two parts." },
+  paper: { button: "PDF", parts: (list) => some(laid(list).length, "page"), make: (list) => makePdf(list.map(draw), how.page, +how.gap), file: () => name(`-${how.page}.pdf`), next: () => 'Print it at 100 %, not "fit to page".' },
   tape: { button: "PNG", parts: () => "", make: (list) => makePng(list.map(draw), DPI[how.maker]), file: (list) => (list.length > 1 ? name(`-${DPI[how.maker]}dpi.zip`) : `${plainName(draw(list[0]).label)}.png`), next: (list) => `${list.length > 1 ? "Unzip it, then open the pictures" : "Open it"} in the program of your label maker.` },
 };
 const format = () => FORMATS[how.use === "3d" ? how.file : how.use];
@@ -831,15 +838,24 @@ const ticks = () => [...$("export-rows").querySelectorAll("input")], taken = () 
 function counted() {
   const all = ticks().length, list = taken(), n = list.length, f = format(), parts = n ? f.parts(list) : ""; $("export-all").checked = n === all; $("export-all").indeterminate = n > 0 && n < all;
   $("export-count").textContent = !n ? "Choose at least one label." : `${n === all ? count(n) : `${n} of ${count(all)}`}${parts ? `, ${parts}` : ""}`; $("export-get").disabled = !n; $("export-get").textContent = `Download ${f.button}`;
-  const high = list.filter((l) => sizeOf(l, size).height > 9).length; $("tape-note").hidden = !high || !TAPE.includes(how.maker); $("tape-high").textContent = high === n ? "These labels are higher." : `${high} of these labels ${high === 1 ? "is" : "are"} higher.`;
+  const high = list.filter((l) => sizeOf(l, size).height > 9).length; $("tape-note").hidden = !high || !TAPE.includes(how.maker); $("tape-high").textContent = high === n ? "These labels are higher." : `${high} of these labels ${high === 1 ? "is" : "are"} higher.`; leaves();
 }
+let leaf = 0; // the page or the plate in the preview
+const BED = [256, 256]; // mm: the plate that the 3MF is made for
+function leaves() {
+  const paper = how.use === "paper", all = laid(taken()), word = paper ? "Page" : "Plate"; $("leaf").hidden = how.use === "tape"; if ($("leaf").hidden) return; leaf = Math.max(0, Math.min(leaf, all.length - 1));
+  const now = `${word} ${leaf + 1} of ${Math.max(1, all.length)}`, items = (all[leaf] ?? []).map(({ label, at }) => ({ label: paper ? draw(label.spec) : solid(label.spec), at }));
+  $("leaf-view").replaceChildren(printout(items, paper ? PAGES[how.page] : BED, { name: `${now}, ${count(items.length)}`, ...(paper ? { rule: RULE, number: all.length > 1 ? `${leaf + 1} / ${all.length}` : "" } : {}) }));
+  $("leaf-now").textContent = now; $("leaf-note").hidden = paper; for (const [id, off] of [["leaf-back", leaf === 0], ["leaf-next", leaf >= all.length - 1]]) { $(id).hidden = all.length < 2; $(id).setAttribute("aria-disabled", off); }
+}
+for (const [id, step] of [["leaf-back", -1], ["leaf-next", 1]]) $(id).addEventListener("click", () => { leaf += step; leaves(); });
 /** Shows what belongs to the way of printing, and keeps it for the next time. */
 function showHow() {
   for (const b of document.querySelectorAll("[name=use]")) b.checked = b.value === how.use; for (const d of document.querySelectorAll("[data-use]")) d.hidden = d.dataset.use !== how.use;
-  for (const k of ["file", "page", "maker"]) $(k).value = how[k]; $("firm").checked = how.firm; counted();
+  for (const k of ["file", "page", "gap", "space", "maker"]) $(k).value = how[k]; $("firm").checked = how.firm; counted();
 }
 $("export").addEventListener("change", (e) => {
-  const k = e.target.name || e.target.id; if (!Object.hasOwn(HOW, k)) return; how = { ...how, [k]: k === "firm" ? e.target.checked : e.target.value };
+  const k = e.target.name || e.target.id; if (!Object.hasOwn(HOW, k)) return; how = { ...how, [k]: k === "firm" ? e.target.checked : e.target.value }; if (k === "use") leaf = 0;
   try { localStorage.setItem(`${STORE}-export`, JSON.stringify(how)); } catch { /* only for this visit */ } showHow();
 });
 $("tape-fit").addEventListener("click", () => {
@@ -850,16 +866,18 @@ let unticked = new Set(); // labels without a tick the last time
 /** only = these alone are ticked, for this time. */
 let special = false;
 function choose(only) {
-  special = Boolean(only); const found = only ? labels.map((l) => only.includes(l)) : $("find").value && !sample ? [...$("labels").children].map((li) => !li.hidden) : null;
+  leaf = 0;   special = Boolean(only); const found = only ? labels.map((l) => only.includes(l)) : $("find").value && !sample ? [...$("labels").children].map((li) => !li.hidden) : null;
   listed((spec, i) => (found ? found[i] : !unticked.has(spec))); if (!usualClip(size.clip)) $("clip").open = true; showHow(); $("export").showModal(); document.querySelector(".export-list").scrollTop = 0; $("export-get").focus({ focusVisible: false });
 }
 function listed(ticked) {
-  $("export-rows").replaceChildren(...labels.map((spec, i) => {
+  $("export-sorting").hidden = $("sorting").hidden; $("export-rows").replaceChildren(...labels.map((spec, i) => {
     const l = draw(spec), what = describe(spec), on = ticked(spec, i), size = `${l.width} x ${l.height} mm`;
     return el("tr", {}, el("td", {}, el("input", { type: "checkbox", ...(on ? { checked: "" } : {}), "aria-label": `${l.label}, ${what}, ${size}` })), el("td", {}, picture(l)), el("td", {}, el("b", {}, l.label), ` ${what}`, ...(missing(l).length ? [el("em", {}, ` ${missing(l).join(", ")}`)] : [])), el("td", {}, size));
   }));
   counted();
 }
+/** The same order as the list on the page: it also says where each label lies on the page or the plate. */
+dropdown($("export-sort"), $("export-orders"), (b) => { const off = new Set(labels.filter((_, i) => !ticks()[i].checked)); sort(b.dataset.by); leaf = 0; listed((spec) => !off.has(spec)); document.querySelector(".export-list").scrollTop = 0; });
 $("export-all").addEventListener("change", (e) => { for (const t of ticks()) t.checked = e.target.checked; counted(); });
 $("export-rows").addEventListener("change", counted);
 $("export-rows").addEventListener("click", (e) => { if (!e.target.closest("input")) e.target.closest("tr")?.querySelector("input").click(); }); // anywhere on the row

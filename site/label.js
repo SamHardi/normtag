@@ -373,9 +373,9 @@ export function labelMeshes({ art, height, width = LABEL.width, clip = CLIP }) {
 export const PLATE = { columns: 4, rows: 10, gap: 3, room: 173 };
 const columns = (width) => Math.min(PLATE.columns, Math.floor(PLATE.room / (width + PLATE.gap)));
 export const plateMax = (height, width = LABEL.width) => columns(width) * Math.min(PLATE.rows, Math.floor(PLATE.room / (height + PLATE.gap)));
-/** Puts labels of any size on as few plates as it can, each in the first row with room for it: one list of { label, at } for each plate, at = its middle, around 0, 0. The first label lies at the back left. */
-export function arrange(labels) {
-  const plates = [], { gap } = PLATE, end = PLATE.room + 1e-9;
+/** Puts labels of any size on as few plates as it can, each in the first row with room for it: one list of { label, at } for each plate, at = its middle, around 0, 0. The first label lies at the back left. gap = mm between two labels. */
+export function arrange(labels, gap = PLATE.gap) {
+  const plates = [], end = PLATE.room - PLATE.gap + gap + 1e-9;
   for (const label of labels) {
     const w = (label.width ?? LABEL.width) + gap, h = label.height + gap;
     const put = (rows) => { let row = rows.find((r) => r.all.length < PLATE.columns && r.w + w <= end && h <= r.h + 1e-9); if (!row && rows.length < PLATE.rows && rows.reduce((s, r) => s + r.h, h) <= end) rows.push(row = { w: 0, h, all: [] }); if (row) { row.all.push({ label, x: row.w + (w - gap) / 2 }); row.w += w; } return row; };
