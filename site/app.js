@@ -451,6 +451,7 @@ function toolSizes(known, drive, note, largest = largestHole) {
 let frontMenu; // the same for the front views
 let sideMenu; // writes the list of side views, with what automatic draws for the part in the form
 function lists() {
+  if (!turned()) return; // a nut, a washer, an insert and a text have no views to choose
   const { part, front, drive } = headLists(); if (group() === "metal" && type() === "screw") { const now = part.shape === "none" && drive !== "none" ? "set" : "metal"; if (now !== $("use").value) { $("use").value = now; fill(); } } // a machine screw without a head and with a hole is a set screw
   const nail = type() === "nail", view = VIEWS[type()], each = (rings) => rings.map((p) => [p]);
   const sides = {
