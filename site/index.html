@@ -6,10 +6,30 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
 <title>NormTag: labels that show the real screw</title>
 <meta name="description" content="Make labels for screws, nails, nuts, washers and heat-set inserts, with each part drawn at real size. For a 3D printer (Gridfinity bins), for paper, or for a label maker.">
+<link rel="canonical" href="https://samhardi.github.io/normtag/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="NormTag: labels that show the real screw">
+<meta property="og:description" content="Labels for screws, nails, nuts, washers and inserts, drawn at real size. For Gridfinity bins, paper or a label maker. Free, in your browser.">
+<meta property="og:url" content="https://samhardi.github.io/normtag/">
+<meta property="og:image" content="https://samhardi.github.io/normtag/preview.jpg">
+<meta property="og:image:alt" content="The page: a list of labels, one label shown large, and the form for a new one">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 6h8v7h18v6H11v7H3z' fill='%23e8590c'/%3E%3C/svg%3E">
 <link rel="preload" href="vendor/barlow-condensed-600.woff" as="font" type="font/woff" crossorigin>
 <link rel="alternate" type="text/plain" href="llms.txt" title="Guide for AI agents and scripts">
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="fasteners.js">
+<link rel="modulepreload" href="spec.js">
+<link rel="modulepreload" href="label.js">
+<link rel="modulepreload" href="font.js">
+<link rel="modulepreload" href="codes.js">
+<link rel="modulepreload" href="vendor/earcut.js">
+<link rel="modulepreload" href="files.js">
+<link rel="modulepreload" href="paper.js">
+<link rel="modulepreload" href="draw.js">
+<link rel="modulepreload" href="tables.js">
+<link rel="modulepreload" href="picker.js">
 </head>
 <body>
 <svg class="defs" aria-hidden="true">
@@ -60,13 +80,12 @@
   <section class="stage" aria-label="Preview">
     <div id="own-size" class="sizes">
       <button type="button" id="size" class="quiet" aria-expanded="false" aria-controls="size-panel"><svg aria-hidden="true"><use href="#i-size"/></svg><span id="made-name">Label size</span><b id="size-now"></b><small id="size-for"></small></button>
-      <div class="made scale"><span id="scale-name">Drawing, all labels</span><div class="chips" role="radiogroup" aria-labelledby="scale-name"><label><input type="radio" name="scale" value="real" checked>Real size</label><label><input type="radio" name="scale" value="free">Shape only</label></div></div>
     <div id="size-panel" class="panel" hidden>
       <fieldset class="made"><legend class="hide">What the label is for</legend>
         <div class="chips"><label><input type="radio" name="made" value="grid" checked>Gridfinity</label><label><input type="radio" name="made" value="tape">Label maker</label><label><input type="radio" name="made" value="free">Other</label></div>
       </fieldset>
       <div class="grid">
-        <div data-made="grid"><label for="width" class="name">Bin width</label><select id="width"><option value="15">0.5 unit, 15 x 11 mm</option><option value="36" selected>1 unit, 36 x 11 mm</option><option value="57">1.5 units, 57 x 11 mm</option><option value="78">2 units, 78 x 11 mm</option><option value="99">2.5 units, 99 x 11 mm</option><option value="120">3 units, 120 x 11 mm</option><option value="141">3.5 units, 141 x 11 mm</option><option value="162">4 units, 162 x 11 mm</option></select></div>
+        <div data-made="grid"><label for="width" class="name">Bin width</label><select id="width"><option value="15">0.5 unit, 15 mm</option><option value="36" selected>1 unit, 36 mm</option><option value="57">1.5 units, 57 mm</option><option value="78">2 units, 78 mm</option><option value="99">2.5 units, 99 mm</option><option value="120">3 units, 120 mm</option><option value="141">3.5 units, 141 mm</option><option value="162">4 units, 162 mm</option></select></div>
         <div data-made="tape"><label for="tape" class="name">Tape</label><select id="tape"><option value="9">12 mm, prints 9 mm high</option><option value="15">18 mm, prints 15 mm high</option><option value="18">24 mm, prints 18 mm high</option><option value="other">Other…</option></select></div>
         <div data-made="tape free"><label for="own-width" class="name" id="own-width-name">Width</label><span class="unit"><input id="own-width" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
         <div data-made="free" id="height-field"><label for="own-height" class="name" id="own-height-name">Height</label><span class="unit"><input id="own-height" type="number" inputmode="decimal" step="any" aria-describedby="size-wrong"> mm</span></div>
@@ -77,6 +96,7 @@
       <p id="size-cost" class="help" role="status"></p>
       <div class="fits"><button type="button" id="fit" class="to-all">Shortest that fits</button><button type="button" id="fit-all" class="to-all">Shortest for each label</button><button type="button" id="size-high" class="to-all" hidden></button><button type="button" id="size-all" class="to-all" hidden>Apply to all labels</button></div>
     </div>
+      <div class="made scale"><span id="scale-name">Drawing, all labels</span><div class="chips" role="radiogroup" aria-labelledby="scale-name"><label><input type="radio" name="scale" value="real" checked>Real size</label><label><input type="radio" name="scale" value="free">Shape only</label></div></div>
     </div>
     <div id="intro" class="intro">
       <h2>Labels that show the real screw</h2>
@@ -130,6 +150,7 @@
           <div class="pick"><button type="button" id="length" aria-labelledby="length-name length"></button></div>
           <div id="other-row" hidden><label for="other" class="hide">Other length in mm</label><span class="unit"><input id="other" type="number" inputmode="decimal" min="2" max="200" step="any" aria-describedby="wrong"> mm</span></div>
           <fieldset id="lengths" class="lengths" hidden><legend class="hide">Lengths in mm</legend><div id="length-boxes"></div><p id="known" class="help" aria-live="polite"></p><div class="more-length"><label for="length-more" class="name">Another length</label><span class="unit"><input id="length-more" type="number" inputmode="decimal" min="2" max="200" step="any" aria-describedby="length-wrong"> mm <button type="button" id="length-add" class="plain">Add length</button></span><p id="length-wrong" class="wrong" role="alert"></p></div></fieldset>
+          <p id="length-help" class="help"></p>
           <p id="insert-help" class="help" hidden>There is no standard for heat-set inserts. These are the sizes of ruthex and CNC Kitchen. Yours is another one? Measure it and use custom sizes.</p>
         </div>
         <div data-for="screw nail" class="pick"><span id="head-name" class="name">Head</span><button type="button" id="head" aria-labelledby="head-name head"></button></div>
@@ -245,13 +266,13 @@
         <label><input type="radio" name="use" value="tape"><svg aria-hidden="true"><use href="#i-tape"/></svg>Label maker</label>
       </fieldset>
       <div data-use="3d">
-        <p class="help">For bins with a slot for <a href="https://github.com/CullenJWebb/Cullenect-Labels">Cullenect</a> labels, and a printer that prints two colours.</p>
+        <p class="help">For bins with a slot for <a href="https://github.com/CullenJWebb/Cullenect-Labels">Cullenect</a> labels, and a printer that prints two colours. With one colour, choose Paper.</p>
         <div><span class="name" id="file-name">File</span><select id="file" aria-labelledby="file-name"><option value="3mf">3MF: Bambu Studio, OrcaSlicer</option><option value="stl">STL: other slicers</option></select></div>
         <div><span class="name" id="bed-name">Plate</span><select id="bed" aria-labelledby="bed-name"><option value="180">180 x 180 mm, fits most printers</option><option value="220">220 x 220 mm</option><option value="256">256 x 256 mm, most Bambu Lab</option><option value="other">Other…</option></select><span class="unit" hidden><input id="bed-own" type="number" inputmode="decimal" step="any" min="180" max="500" aria-label="Width of the plate in mm" aria-describedby="how-wrong"> x <input id="bed-deep" type="number" inputmode="decimal" step="any" min="150" max="500" aria-label="Depth of the plate in mm" aria-describedby="how-wrong"> mm</span></div>
         <div><span class="name" id="space-name">Space between labels</span><select id="space" aria-labelledby="space-name"><option value="1">1 mm</option><option value="2">2 mm</option><option value="3">3 mm, usual</option><option value="5">5 mm</option><option value="10">10 mm</option><option value="other">Other…</option></select><span class="unit" hidden><input id="space-own" type="number" inputmode="decimal" step="any" aria-label="Space between labels in mm" aria-describedby="how-wrong"> mm</span></div>
         <p id="small-note" class="note" hidden></p>
         <p id="code-note" class="note" hidden></p>
-        <label class="switch"><span>Firmer hold<small>Labels of 11 mm become 11.15 mm high. For labels that sit loose.</small></span><input type="checkbox" id="firm" role="switch"></label>
+        <label class="switch"><span>Firmer hold<small id="firm-note">Labels of 11 mm become 11.15 mm high. For labels that sit loose.</small></span><input type="checkbox" id="firm" role="switch"></label>
         <details id="clip">
           <summary>Clip on the back <b id="clip-now"></b></summary>
           <p class="help">The ribs in the slot of the bin click into a groove round the label. Change it only for bins with another slot. All sizes in mm.</p>
@@ -283,13 +304,12 @@
     <div class="export-list" tabindex="-1">
       <div class="export-bar"><label><input type="checkbox" id="export-all">All labels</label>
         <div id="export-sorting" class="sorting"><button type="button" id="export-sort" class="quiet" aria-haspopup="menu" aria-expanded="false" aria-controls="export-orders"><svg aria-hidden="true"><use href="#i-sort"/></svg><span id="export-sort-now">Sort</span><svg class="way" aria-hidden="true"><use href="#i-up"/></svg></button><div id="export-orders" class="orders" role="menu" aria-label="Sort" hidden></div></div></div>
-      <p id="copies-wrong" class="wrong" role="alert"></p>
       <table>
       <thead><tr><th colspan="3"><span class="hide">Label</span></th><th class="copies"><label for="copies-all">Copies</label><input id="copies-all" type="number" inputmode="numeric" min="1" max="99" step="1" placeholder="All" aria-label="Copies of every ticked label" aria-describedby="copies-wrong"></th></tr></thead>
       <tbody id="export-rows"></tbody>
     </table></div>
   </div>
-  <div class="export-foot go"><p id="export-count" class="help" role="status"></p><p id="told-export" class="hide" role="status"></p><button type="button" id="export-cancel" class="plain">Cancel</button><button type="button" id="export-get" class="main">Download</button></div>
+  <div class="export-foot go"><p id="copies-wrong" class="wrong" role="alert"></p><p id="export-count" class="help" role="status"></p><p id="told-export" class="hide" role="status"></p><button type="button" id="export-cancel" class="plain">Cancel</button><button type="button" id="export-get" class="main">Download</button></div>
 </dialog>
 
 <dialog id="info" class="info" aria-labelledby="info-name">
@@ -348,7 +368,7 @@
   <p>Label shape: <a href="https://github.com/CullenJWebb/Cullenect-Labels">Cullenect Labels</a> by Cullen J Webb, <a href="vendor/cullenect-LICENSE.txt">MIT licence</a>. This page is not affiliated with that project. Font of the labels: Barlow Condensed, <a href="vendor/barlow-OFL.txt">SIL Open Font License</a>. Triangles: <a href="vendor/earcut-LICENSE.txt">earcut</a>, ISC licence.</p>
 </footer>
 </dialog>
-<div id="toast" class="toast" role="status"></div>
+<div id="toast" class="toast"></div>
 <p id="told" class="hide" role="status"></p>
 <p id="broken" class="broken">This page did not start. It needs JavaScript and a recent browser: Chrome or Edge 110, Safari 16.4, Firefox 121 or later.</p>
 <script type="module" src="app.js"></script>

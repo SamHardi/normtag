@@ -56,12 +56,12 @@ This writes labels.3mf, and labels.zip with the STL files. PDF and PNG come from
     M4 spring washer            split. Also split lock washer
     M3 insert                   heat-set, the usual length, or M3x4 insert
     Spare parts                 anything else is written as it is
-    Kitchen salt | fine         a | starts a new line, 6 lines at most
+    Salt | fine [letters 3]     a | starts a new line, 6 lines at most. On a label of 11 mm two lines need low letters
     Router [letters 4]          capitals of 4 mm, for paper and tape
     M3x12 [copies 4]            four times in the file
     M8x40 hex [realSize false]  shape only, not to scale
     M3x12 [qr]                  with a QR code that says M3x12
-    M3x12 [barcode, codeText "WS-10416"]
+    M3x12 [barcode, codeText "WS-10416", labelWidth 78]
     Router [qr, codeText "https://example.com/r"]
 
 - Heads: cap (socket head, used when no head is named), button, pan, countersunk, cheese, hex, or set screw for none. Threads M1 to M10.

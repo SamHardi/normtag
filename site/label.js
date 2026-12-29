@@ -245,17 +245,17 @@ function large(text, height, max, x) {
   return Object.assign(off ? words.map((rings) => rings.map((r) => r.map(([a, b]) => [a, b + off]))) : words, { cap });
 }
 /** Level lines, one below the other, in the middle. wish = height of the capitals that was asked for. The most room between them comes last: letters first. */
-function stack(lines, height, max, wish) {
+function stack(lines, height, max, wish, loose = false) {
   const top = height / 2 - MARGIN_Y, ink = lines.map((t) => bounds(write(t, 1, 0, 0))), step = Math.max(1 + LEAD, ...ink.slice(1).map((b, i) => b[3] - ink[i][1] + LEAD)), over = ink[0][3] - ink.at(-1)[1], n = lines.length - 1;
-  const flat = (2 * top) / (over + n * step), cap = Math.min(wish ?? largest(height), n ? flat : Math.max(flat, Math.min(TEXT, wish ?? TEXT)), ...lines.map((t) => max / textWidth(t, 1))), gap = n && Math.min(Math.max(step, 1.45), ((2 * top) / cap - over) / n), foot = Math.max(-top / cap - ink.at(-1)[1] + n * gap, Math.min(top / cap - ink[0][3], (n * gap - 1) / 2)); // the capitals in the middle, accents and tails on the label
+  const flat = (2 * top) / (over + n * step), cap = Math.min(wish ?? largest(height), n ? flat : Math.max(flat, Math.min(TEXT, wish ?? TEXT, loose ? Infinity : (height - 2 * MARGIN_TIGHT) / over)), ...lines.map((t) => max / textWidth(t, 1))), gap = n && Math.min(Math.max(step, 1.45), ((2 * top) / cap - over) / n), foot = !n && over * cap > 2 * top ? -(ink[0][3] + ink[0][1]) / 2 : Math.max(-top / cap - ink.at(-1)[1] + n * gap, Math.min(top / cap - ink[0][3], (n * gap - 1) / 2)); // the capitals in the middle, accents and tails on the label
   return { cap, words: (align) => lines.flatMap((t, i) => write(t, cap, align === "left" ? -max / 2 : align === "right" ? max / 2 - textWidth(t, cap) : -textWidth(t, cap) / 2, (foot - i * gap) * cap)) };
 }
 const LEAD = 0.12, LINES = 3; // white between two lines, for capitals of 1
 /** The ways to part a text at its spaces into n lines. */
 const splits = (words, n) => (n === 1 ? [[words.join(" ")]] : words.slice(0, words.length - n + 1).flatMap((_, i) => splits(words.slice(i + 1), n - 1).map((rest) => [words.slice(0, i + 1).join(" "), ...rest])));
 /** Words alone on the label, on the lines that were asked for or on those that give clearly larger letters. */
-function lay(lines, height, max, wish) {
-  if (lines.length > 1) return stack(lines, height, max, wish); let best = stack(lines, height, max, wish); const words = lines[0].split(/ +/); if (words.length > 12) return best;
+function lay(lines, height, max, wish, over) {
+  if (lines.length > 1) return stack(lines, height, max, wish); let best = stack(lines, height, max, wish, over); const words = lines[0].split(/ +/); if (words.length > 12) return best;
   for (let n = 2; n <= Math.min(LINES, words.length); n++) for (const s of splits(words, n)) { const o = stack(s, height, max, wish); if (o.cap > best.cap * (best.lines === n ? 1 + 1e-9 : 1.15)) best = Object.assign(o, { lines: n }); }
   return best;
 }
@@ -284,6 +284,11 @@ const leftOut = (text, short) => { const kept = short.split(" "); return text.sp
 const NO_DRAWING = "No room for a drawing beside the whole text.";
 /** item comes from spec.js: kind, text, length and s, the sizes. side = auto (shape, or lines where the shape would be cut), shape, outline, lines, length, width or none. front = left out: the whole head, or its tool hole where that has no room, true: the whole head first, so an automatic side view gives way to it, "hole": the tool hole without the edge of the head, false: none. show = "drawing": without words. Text alone comes here as kind text. The picture always comes after the words, never to the left of them. art = side (side view, nut or washer) + front (head from the front) + words. notes: what is not as asked. alone: the tool hole stands without its head. losses: those of the notes that say something is missing, words: short. cut: the picture is not complete. */
 export function drawLabel(item, height, width = LABEL.width, margin = 0) {
+  const o = placed(item, height, width, margin), b = !item.over && o.words.length && bounds(o.words), most = height / 2 - 0.3; if (!b || Math.max(b[3], -b[1]) <= most) return o;
+  const k = Math.min(1, (height - 2 * MARGIN_TIGHT) / (b[3] - b[1])), words = o.words.map((g) => g.map((r) => r.map(([x, y]) => [b[0] + (x - b[0]) * k, (y - (b[1] + b[3]) / 2) * k]))), note = `No room for letters of ${mm(o.letters)} mm: they are ${mm(Math.floor(o.letters * k * 10) / 10)} mm high.`; // an accent and a tail in one word beside a drawing on a low label
+  return { ...o, words, art: [...o.side, ...o.front, ...words, ...o.art.slice(o.side.length + o.front.length + o.words.length)], letters: o.letters * k, ...(k < 1 ? { notes: [...o.notes, note], losses: [...o.losses, { word: "smaller letters", note }] } : {}) };
+}
+function placed(item, height, width, margin) {
   if (wished || !item.letters || item.kind === "text" || item.show === "drawing") return laidOut(item, height, width, margin);
   const cut = (o) => o.losses.some((l) => l.word === "text cut"), over = (o) => { const b = o.words.length && bounds(o.words); return b && (b[3] > height / 2 - MARGIN_TIGHT + 1e-6 || b[1] < MARGIN_TIGHT - height / 2 - 1e-6); }; let o, cap = item.letters;
   try { // letters beside a drawing: the whole layout with this height in the place of the usual one, or with the largest that leaves the text whole
@@ -295,8 +300,10 @@ export function drawLabel(item, height, width = LABEL.width, margin = 0) {
 function laidOut(item, height, width, margin) {
   if (item.code) return withCode(item, height, width, margin);
   if (margin > MARGIN_X) { // more white all round: the drawing of a smaller label, in the middle of this one
-    const tenth = (v) => Math.floor(v * 10 + 1e-6) / 10, x = Math.max(MARGIN_X, Math.min(margin, tenth((width - 12) / 2))), y = Math.max(MARGIN_Y, Math.min(margin, tenth((height - 6.6) / 2))); // 6.6: capitals of 5 with tails
-    const o = drawLabel(item, height - 2 * (y - MARGIN_Y), width - 2 * (x - MARGIN_X)), less = y < margin - 1e-6 ? `above and below: it is ${mm(y)} mm there` : x < margin - 1e-6 ? `at the sides: it is ${mm(x)} mm there` : "";
+    const tenth = (v) => Math.floor(v * 10 + 1e-6) / 10, x = Math.max(MARGIN_X, Math.min(margin, tenth((width - 12) / 2))); let y = Math.max(MARGIN_Y, Math.min(margin, tenth((height - 6.6) / 2))); // 6.6: capitals of 5 with tails
+    const inner = () => drawLabel({ ...item, over: y > MARGIN_Y + 1e-6 }, height - 2 * (y - MARGIN_Y), width - 2 * (x - MARGIN_X)), white = (o) => { const b = bounds(o.art); return o.art.length ? height / 2 - Math.max(b[3], -b[1]) : Infinity; };
+    let o = inner(); while (white(o) < MARGIN_TIGHT - 1e-6 && y > MARGIN_Y + 1e-6) { y = Math.max(MARGIN_Y, y - 0.1); o = inner(); } // an accent on a capital, higher than what was counted
+    const least = Math.min(y, white(o)), less = least < margin - 0.25 || y < margin - 1e-6 ? `above and below: it is ${mm(tenth(least > y - 0.25 ? y : least))} mm there` : x < margin - 1e-6 ? `at the sides: it is ${mm(x)} mm there` : "";
     return { ...o, height, width, notes: [...(less ? [`No room for a margin of ${mm(margin)} mm ${less}.`] : []), ...o.notes] };
   }
   if (item.free && item.kind !== "text") return shapeOnly(item, height, width);
@@ -420,14 +427,15 @@ function laidOut(item, height, width, margin) {
   if (kind === "text") {
     if (item.missing) lose("no drawing", item.missing);
     const least = Math.min(USUAL_TEXT, item.letters ?? USUAL_TEXT), centred = (w) => { const b = w && bounds(w); return w && w.map((g) => g.map((r) => r.map(([x, y]) => [x - (item.align === "left" ? b[0] + W : item.align === "right" ? b[2] - W : (b[0] + b[2]) / 2), y]))); };
-    let o = lines.length ? lay(lines, height, room, item.letters) : null, split = null; const parts = lines.length;
+    let o = lines.length ? lay(lines, height, room, item.letters, item.over) : null, split = null; const parts = lines.length;
     if (o && o.cap < least - E) split = lines.length === 2 ? centred(parted(...lines, -W, room, 2 * top)) : lines.length === 1 ? centred(twoLines(text, -W, room, 2 * top)) : null;
     if (split && lines.length === 2) { const b = bounds(split); if (b[2] - b[0] > 0.8 * textWidth(lines.join(" "), least)) split = null; } // the second line would stand beside the first, only a little lower
     if (split) { const k = Math.min(1, (item.letters ?? TEXT) / TEXT); words = k < 1 ? centred(split.map((g) => g.map((q) => q.map(([x, y]) => [x * k, y * k])))) : split; high = TEXT * k; if (item.letters > TEXT + 0.05) lose("smaller letters", `No room for letters of ${mm(item.letters)} mm: they are ${mm(TEXT)} mm high.`); } else if (o) {
       if (o.cap < least - E && Math.floor(o.cap * 10) / 10 >= LETTERS.min) smaller = Math.floor(o.cap * 10) / 10;
-      if (o.cap < least - E && lines.length > 1) { const flat = lay([text], height, room, item.letters); if (flat.cap >= least - E || lines.every((t) => textWidth(t, least) <= room + E)) { lose("one line only", `No room for ${parts} lines: ${parts} lines need a higher label.`); o = flat; } }
+      if (o.cap < least - E && lines.length > 1) { const flat = lay([text], height, room, item.letters); if (flat.cap >= least - E || lines.every((t) => textWidth(t, least) <= room + E)) { lose("one line only", `No room for ${parts} lines: ${parts} lines need ${o.cap >= LETTERS.min - E ? "lower letters or " : ""}a higher label.`); o = flat; } }
       const short = [item.brief, item.plain, item.short].find((t) => t && textWidth(t, least) <= room + E); if (o.cap < least - E && short) { const gone = leftOut(text, short); lose("no word", `No room for ${short === item.plain ? "the length" : `the word${gone.includes(" ") ? "s" : ""} "${gone}"`}, so the label says ${short}.`); text = short; o = lay([text], height, room, item.letters); }
-      if (o.cap < least - E) { const full = text; text = fitted(text, room, least); cut = true; lose("text cut", `Too long: capitals would be smaller than ${mm(least)} mm. "${full.slice(text.length).trim()}" is left out.`); o = text ? stack([text], height, room, item.letters) : null; }
+      if (o.cap < least - E && Math.floor(o.cap * 10) / 10 >= LETTERS.min && (textWidth(text, least) <= room + E || !fitted(text, room, least))) { smaller = undefined; lose("smaller letters", `No room for letters of ${mm(least)} mm: they are ${mm(Math.floor(o.cap * 10) / 10)} mm high.`); } // accents and tails on a low label, or one long number: whole, or there would be nothing left
+      else if (o.cap < least - E) { const full = text; text = fitted(text, room, least); cut = true; lose("text cut", `Too long: capitals would be smaller than ${mm(least)} mm. "${full.slice(text.length).trim()}" is left out.`); o = text ? stack([text], height, room, item.letters) : null; }
       else if (item.letters && o.cap < item.letters - 0.05) lose("smaller letters", `No room for letters of ${mm(item.letters)} mm: they are ${mm(Math.floor(o.cap * 10) / 10)} mm high.`);
       if (o) { words = o.words(item.align); high = o.cap; }
     }

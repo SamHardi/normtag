@@ -32,7 +32,7 @@ jobs:
       - run: |
           v=$(git rev-parse --short HEAD)
           sed -i.old -E "s#(from \"\./[^\"?]+\.js)\"#\1?v=$v\"#g" site/*.js
-          sed -i.old -E "s#(href=\"style\.css|src=\"app\.js)\"#\1?v=$v\"#" site/index.html
+          sed -i.old -E "s#(href=\"style\.css|src=\"app\.js|modulepreload\" href=\"[a-z/]+\.js)\"#\1?v=$v\"#" site/index.html
           rm site/*.old
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

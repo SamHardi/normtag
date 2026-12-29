@@ -4,7 +4,7 @@ Choose screws, nails, nuts, washers and heat-set inserts, or give your own sizes
 
 **Open it: https://samhardi.github.io/normtag/**
 
-![The page](docs/preview.jpg)
+![The page](site/preview.jpg)
 
 - Export: one window for the three ways to print, with the settings that belong to each and a preview of every page or plate. The labels lie there in the order of the list, which can be sorted in the window too.
   - 3D printer: 3MF in two colours for Bambu Studio and OrcaSlicer (filament 1 = label, filament 2 = writing), or STL for other slicers. Plate: 180 x 180 mm holds 40 labels of 36 x 11 mm and fits most printers, 220 x 220 mm holds 60, 256 x 256 mm holds 90; the two larger ones keep the back free for the purge tower. Any other plate can be typed in, 180 to 500 mm wide and 150 to 500 mm deep, with the same strip free. Space between labels: 3 mm, or any other from 0.5 to 50 mm. More labels than one plate holds give a zip with one file for each plate. A firmer hold (11.15 mm instead of 11 mm: the ribs of the slot stand 10.9 mm apart) and the clip on the back are set here.
@@ -75,13 +75,13 @@ Then open http://localhost:8137.
 }
 ```
 
-A thread, or a diameter for nails, wood and drywall screws, sets every size from the standard. A size that is given replaces it. Wrong entries are named one by one, such as `labels[2].head: must be one of cap, button, pan, countersunk, cheese, hex, round, bugle, none`. The button "Copy the guide" copies all keys and limits as text. They live in `KEYS` in `site/spec.js`. `labelWidth`, `margin` and `clip` are optional: `"labelWidth": 78, "clip": { "thickness": 1.2, "grooveDepth": 0.2, "grooveHeight": 0.6, "grooveFromBack": 0.2 }`. They are for the whole list. A label can have its own `labelWidth` and `labelHeight`. `side` is `shape`, `outline`, `lines`, `length`, `width` or `none`; `front` is `true`, `"hole"` or `false`.
+A thread, or a diameter for nails, wood and drywall screws, sets every size from the standard. A size that is given replaces it. Wrong entries are named one by one, such as `labels[2].head: must be one of cap, button, pan, countersunk, cheese, hex, round, bugle, none`. The button "Copy the guide" copies all keys and limits as text. They live in `KEYS` in `site/spec.js`. `labelWidth`, `margin` and `clip` are optional: `"labelWidth": 78, "clip": { "thickness": 1.2, "grooveDepth": 0.2, "grooveHeight": 0.6, "grooveFromBack": 0.2 }`. They are for the whole list. A label can have its own `labelWidth` and `labelHeight`. `side` is `shape`, `outline`, `lines`, `length`, `width` or `none`; `front` is `true`, `"hole"`, `"inside"` or `false`. `"realSize": false` draws the shape only, for the whole list or for one label.
 
 ## For AI agents and scripts
 
 [`llms.txt`](https://samhardi.github.io/normtag/llms.txt) says how to use the page, with every key, limit and size. It is written from the code by `node tools/build_guide.mjs`, a test checks that it is up to date.
 
-A link can carry a list: `https://samhardi.github.io/normtag/#list=` followed by the list, as text or JSON, encoded as in `encodeURIComponent`. The page opens with these labels, ready to download. What stands behind `#` is not sent to the server. The list takes the place of the one that was there, Undo brings that back. Settings may stand behind the list, each may be left out: `&width=78&height=11.15&clip=1.2,0.2,0.6,0.2` (thickness, then depth, height and place of the groove), `&sort=-length`, `&view=list`. "Share" writes such a link. A link is a copy: later changes are not in it.
+A link can carry a list: `https://samhardi.github.io/normtag/#list=` followed by the list, as text or JSON, encoded as in `encodeURIComponent`. The page opens with these labels, ready to download. What stands behind `#` is not sent to the server. The list takes the place of the one that was there, Undo brings that back. Settings may stand behind the list, each may be left out: `&width=78&height=11.15&clip=1.2,0.2,0.6,0.2` (thickness, then depth, height and place of the groove), `&margin=2`, `&realSize=false`, `&sort=-length`, `&view=list`. A setting that is wrong is left out and named, the others count. "Share" writes such a link. A link is a copy: later changes are not in it.
 
 ## Files
 

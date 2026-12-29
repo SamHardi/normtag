@@ -30,7 +30,7 @@ async function each(plates, files) {
   const all = {}; for (const [i, l] of plates.entries()) { await new Promise((next) => setTimeout(next)); for (const [name, data] of await files(l, i + 1)) all[name] = data; } return all;
 }
 
-const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const esc = (s) => s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const NS = 'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"';
 // Settings of the labels only, the rest stays as chosen in the slicer. Arachne walls: they also fill edges thinner than one line
 const SETTINGS = Object.entries({ layer_height: "0.2", wall_generator: "arachne" }).map(([k, v]) => `<metadata key="${k}" value="${v}"/>`).join("");

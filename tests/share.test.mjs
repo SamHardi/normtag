@@ -8,7 +8,7 @@ test("a link brings back the labels, their size, the order and the view", () => 
 });
 test("old, hand-made and broken links", () => {
   assert.deepEqual(readLink("M3x12%3B%20M4%20nut"), { text: "M3x12; M4 nut", set: {} }); // it says nothing about the settings: they stay
-  assert.deepEqual(readLink("Salt+&+pepper"), { text: "Salt & pepper", set: {} }); assert.deepEqual(readLink("a&sort=no&view=x&width=5"), { text: "a", set: {} });
+  assert.deepEqual(readLink("Salt+&+pepper"), { text: "Salt & pepper", set: {} }); assert.deepEqual(readLink("a&sort=no&view=x&width=5"), { text: "a", set: { wrong: ["width"] } });
   assert.deepEqual(readLink("%E0%A4%A&view=list"), { text: "", set: { view: "list" } }); assert.equal(readLink("a&sort=constructor").set.sort, undefined);
 });
 test("every link in the page for agents can be read", () => {

@@ -59,6 +59,6 @@ export function picker(button, { search = true } = {}) {
   button.addEventListener("keydown", key); find.addEventListener("keydown", key);
   return (next, value) => { // off: a choice that is not possible now, it stays in the list
     choices = next; button.value = choices.some((c) => c.value === value) ? value : choices[0].value; button.disabled = choices.length < 2; if (button.disabled) toggle(false);
-    list.replaceChildren(...choices.map((c, i) => el("li", { role: "option", id: `${list.id}-${i}`, "aria-label": c.note ? `${c.name}, ${c.note}` : c.name, ...(c.off ? { "aria-disabled": "true" } : {}), ...(c.group && c.group !== choices[i - 1]?.group ? { "data-group": c.group } : {}) }, ...inside(c)))); show(); if (open()) filter();
+    list.replaceChildren(...choices.map((c, i) => el("li", { role: "option", id: `${list.id}-${i}`, "aria-label": [c.name, c.note, c.group].filter(Boolean).join(", "), ...(c.off ? { "aria-disabled": "true" } : {}), ...(c.group && c.group !== choices[i - 1]?.group ? { "data-group": c.group } : {}) }, ...inside(c)))); show(); if (open()) filter();
   };
 }
