@@ -39,6 +39,12 @@
   <symbol id="i-page" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M5 2.5h9.5L19 7v14.5H5zm2 2v15h10V8h-3.5V4.5zM9 11h6v1.800H9zm0 3.6h6v1.800H9z"/></symbol>
   <symbol id="i-tape" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 7h14.5l1.6 1.6L19.7 7l1.6 1.6L20 10l1.3 1.3L20 12.6l1.3 1.4L20 15.4 18.100 17l-1.6-1.6L14.9 17H2zm2 2v6h10V9zm1.5 2h7v2h-7z"/></symbol>
   <symbol id="i-size" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 7h20v10H2zm2 2v6h16V9h-2v3h-1.6V9H14v4h-1.6V9H10v3H8.4V9H6v3H4.4V9z"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 4h10v2H4zm0 4h16v2H4zm0 4h10v2H4z"/></symbol>
+  <symbol id="i-center" viewBox="0 0 24 24"><path d="M4 5h16v2H4zm3 4h10v2H7zm-3 4h16v2H4zm3 4h10v2H7z"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 5h16v2H4zm6 4h10v2H10zm-6 4h16v2H4zm6 4h10v2H10z"/></symbol>
+  <symbol id="i-top" viewBox="0 0 24 24"><path d="M4 3h16v2H4zm8 4 4.500 4.500h-3.500V21h-2v-9.500H7.500z"/></symbol>
+  <symbol id="i-middle" viewBox="0 0 24 24"><path d="M4 11h16v2H4zm8-1L8 6h3V2h2v4h3zm0 4 4 4h-3v4h-2v-4H8z"/></symbol>
+  <symbol id="i-bottom" viewBox="0 0 24 24"><path d="M4 19h16v2H4zm8-2-4.500-4.500H11V3h2v9.500h3.500z"/></symbol>
 </svg>
 <a class="skip" href="#count">Skip to your labels</a>
 <header class="top">
@@ -150,13 +156,10 @@
         <div id="own-words" class="field"></div>
 
         <div class="group" id="type-setting" role="group" aria-labelledby="letters-group"><h3 id="letters-group">Letters</h3>
-        <div class="pair"><div class="pick"><span id="letters-name" class="name"><span class="hide">Letters </span>Height</span><button type="button" id="letters" aria-labelledby="letters-name letters"></button></div>
-        <div id="letters-row" hidden><label for="letters-own" class="name">Height in mm</label><input id="letters-own" type="number" inputmode="decimal" step="any" aria-describedby="letters-wrong"></div></div>
+        <div class="lettering"><div class="pick"><span id="letters-name" class="name"><span class="hide">Letters </span>Height</span><button type="button" id="letters" aria-labelledby="letters-name letters"></button></div>
+        <div id="letters-row" hidden><label for="letters-own" class="name">Height in mm</label><input id="letters-own" type="number" inputmode="decimal" step="any" aria-describedby="letters-wrong"></div>
+        <div id="places"><span class="name" aria-hidden="true">Align</span><div class="ways"><div class="chips" role="radiogroup" aria-label="Align"><label title="Left"><input type="radio" name="align" value="left" aria-label="Left"><svg aria-hidden="true"><use href="#i-left"/></svg></label><label title="Centre"><input type="radio" name="align" value="center" aria-label="Centre" checked><svg aria-hidden="true"><use href="#i-center"/></svg></label><label title="Right"><input type="radio" name="align" value="right" aria-label="Right"><svg aria-hidden="true"><use href="#i-right"/></svg></label></div><div class="chips" role="radiogroup" aria-label="Position"><label title="Top"><input type="radio" name="vertical" value="top" aria-label="Top"><svg aria-hidden="true"><use href="#i-top"/></svg></label><label title="Middle"><input type="radio" name="vertical" value="middle" aria-label="Middle" checked><svg aria-hidden="true"><use href="#i-middle"/></svg></label><label title="Bottom"><input type="radio" name="vertical" value="bottom" aria-label="Bottom"><svg aria-hidden="true"><use href="#i-bottom"/></svg></label></div></div></div></div>
         <p id="letters-wrong" class="wrong" role="alert"></p><p id="letters-note" class="help" hidden>Below 5 mm: for paper and tape, too small for a 3D printer.</p>
-        <div class="pair" id="places">
-          <div class="field"><span id="align-name" class="name">Align</span><div class="chips" role="radiogroup" aria-labelledby="align-name"><label><input type="radio" name="align" value="left">Left</label><label><input type="radio" name="align" value="center" checked>Centre</label><label><input type="radio" name="align" value="right">Right</label></div></div>
-          <div class="field"><span id="vertical-name" class="name">Position</span><div class="chips" role="radiogroup" aria-labelledby="vertical-name"><label><input type="radio" name="vertical" value="top">Top</label><label><input type="radio" name="vertical" value="middle" checked>Middle</label><label><input type="radio" name="vertical" value="bottom">Bottom</label></div></div>
-        </div>
         <p id="places-help" class="help" hidden></p>
         <button type="button" id="letters-all" class="to-all" hidden>Apply to all text labels</button>
         </div>
